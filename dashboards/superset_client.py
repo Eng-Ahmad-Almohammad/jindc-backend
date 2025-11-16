@@ -13,7 +13,12 @@ logger = logging.getLogger(__name__)
 class SupersetClient:
     """Client for interacting with Superset API."""
 
-    def __init__(self: "SupersetClient", base_url: str, username: str, password: str) -> None:
+    def __init__(
+        self: "SupersetClient",
+        base_url: str,
+        username: str,
+        password: str,
+    ) -> None:
         """Initialize Superset client."""
         self.base_url = base_url.rstrip("/")
         self.username = username
@@ -94,7 +99,8 @@ class SupersetClient:
         }
 
     def list_dashboards(
-        self: "SupersetClient", filters: Optional[Dict[str, Any]] = None,
+        self: "SupersetClient",
+        filters: Optional[Dict[str, Any]] = None,
     ) -> List[Dict[str, Any]]:
         """Fetch dashboards from Superset with optional filters."""
         if not self._is_token_valid():
@@ -112,7 +118,10 @@ class SupersetClient:
 
         try:
             response = self.session.get(
-                dashboards_url, headers=headers, params=params, timeout=30,
+                dashboards_url,
+                headers=headers,
+                params=params,
+                timeout=30,
             )
             response.raise_for_status()
 
@@ -127,7 +136,10 @@ class SupersetClient:
             logger.error(f"Failed to fetch dashboards: {e}")
             raise Exception(f"Failed to fetch dashboards: {e}")
 
-    def get_dashboard_by_id(self: "SupersetClient", dashboard_id: int) -> Dict[str, Any]:
+    def get_dashboard_by_id(
+        self: "SupersetClient",
+        dashboard_id: int,
+    ) -> Dict[str, Any]:
         """Fetch details of a specific dashboard by ID."""
         if not self._is_token_valid():
             self._authenticate()
@@ -165,7 +177,10 @@ class SupersetClient:
 
         try:
             response = self.session.post(
-                embed_url, json=embed_data, headers=headers, timeout=30,
+                embed_url,
+                json=embed_data,
+                headers=headers,
+                timeout=30,
             )
             response.raise_for_status()
 
@@ -186,7 +201,9 @@ class SupersetClient:
             raise Exception(f"Failed to enable embedding: {e}")
 
     def generate_guest_token(
-        self: "SupersetClient", dashboard_id: str, user_info: Dict[str, Any],
+        self: "SupersetClient",
+        dashboard_id: str,
+        user_info: Dict[str, Any],
     ) -> Dict[str, Any]:
         """Generate a guest token for embedding a dashboard."""
         if not self._is_token_valid():
@@ -208,7 +225,10 @@ class SupersetClient:
 
         try:
             response = self.session.post(
-                guest_token_url, json=guest_token_data, headers=headers, timeout=30,
+                guest_token_url,
+                json=guest_token_data,
+                headers=headers,
+                timeout=30,
             )
             response.raise_for_status()
 
@@ -230,7 +250,8 @@ class SupersetClient:
             raise Exception(f"Failed to generate guest token: {e}")
 
     def list_datasets(
-        self: "SupersetClient", filters: Optional[Dict[str, Any]] = None,
+        self: "SupersetClient",
+        filters: Optional[Dict[str, Any]] = None,
     ) -> List[Dict[str, Any]]:
         """Fetch datasets from Superset with optional filters."""
         if not self._is_token_valid():
@@ -248,7 +269,10 @@ class SupersetClient:
 
         try:
             response = self.session.get(
-                datasets_url, headers=headers, params=params, timeout=30,
+                datasets_url,
+                headers=headers,
+                params=params,
+                timeout=30,
             )
             response.raise_for_status()
 
@@ -285,7 +309,9 @@ class SupersetClient:
             raise Exception(f"Failed to fetch dataset: {e}")
 
     def get_dataset_data(
-        self: "SupersetClient", dataset_id: int, query_context: Optional[Dict[str, Any]] = None,
+        self: "SupersetClient",
+        dataset_id: int,
+        query_context: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Get actual data from a dataset using chart/data endpoint."""
         if not self._is_token_valid():
@@ -314,7 +340,10 @@ class SupersetClient:
 
         try:
             response = self.session.post(
-                data_url, json=query_context, headers=headers, timeout=30,
+                data_url,
+                json=query_context,
+                headers=headers,
+                timeout=30,
             )
             response.raise_for_status()
 
@@ -334,9 +363,9 @@ class SupersetClientManager:
     @staticmethod
     def get_client() -> SupersetClient:
         """Get configured Superset client."""
-        from .models import SupersetConfiguration
+        from superset_integration.models import SupersetConfig
 
-        config = SupersetConfiguration.objects.filter(is_active=True).first()
+        config = SupersetConfig.objects.filter(is_active=True).first()
         if not config:
             raise Exception("No active Superset configuration found")
 
@@ -394,7 +423,8 @@ class SupersetClientManager:
 
     @staticmethod
     def generate_guest_token(
-        dashboard_id: str, user_info: Dict[str, Any],
+        dashboard_id: str,
+        user_info: Dict[str, Any],
     ) -> Dict[str, Any]:
         """Generate guest token using client."""
         try:
@@ -440,7 +470,8 @@ class SupersetClientManager:
 
     @staticmethod
     def get_dataset_data(
-        dataset_id: int, query_context: Optional[Dict[str, Any]] = None,
+        dataset_id: int,
+        query_context: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Get dataset data using client."""
         try:

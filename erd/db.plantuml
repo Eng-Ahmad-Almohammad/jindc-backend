@@ -1,0 +1,93 @@
+@startuml
+title JINDC Portal – Hierarchy + Superset Integration
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam classFontSize 13
+
+package "Core Hierarchy" {
+    class ContentNode {
+        +id: ULID
+        +type: enum("topic","section","folder")
+        +name_en: str
+        +name_ar: str
+        +description_en: str
+        +description_ar: str
+        +metadata: JSON
+        +parent_id → ContentNode
+    }
+    ContentNode "1" -- "0..*" ContentNode : parent/children
+}
+
+package "Metadata Extensions" {
+    class TopicMetadata {
+        +id: ULID
+        +quality_standards_file: File
+        +icon: str
+        +logo: Image
+        +banner: Image
+    }
+
+    class SectionMetadata {
+        +id: ULID
+        +methodology_en: text
+        +methodology_ar: text
+        +metadata_file: File(PDF/CSV/Excel)
+    }
+
+    ContentNode "1" -- "0..1" TopicMetadata : has
+    ContentNode "1" -- "0..1" SectionMetadata : has
+}
+
+package "Superset Integration" {
+    class SupersetConfig {
+        +id: ULID
+        +name: str
+        +base_url: URL
+        +username: str
+        +password: str
+        +is_active: bool
+    }
+
+    class Dataset {
+        +id: ULID
+        +superset_dataset_id: str
+        +name_en: str
+        +name_ar: str
+        +selected_columns: JSON[string]
+        +is_published: bool
+    }
+
+    ContentNode "1" -- "0..*" Dataset : contains (folders only)
+}
+
+package "KPIs" {
+    class KPI {
+        +id: ULID
+        +identifier: str (unique)
+        +name_en: str
+        +name_ar: str
+        +arrow_color: enum("red","green")
+    }
+    ContentNode "1" -- "0..*" KPI : configured for
+}
+
+package "Calendar" {
+    class CalendarEvent {
+        +id: ULID
+        +name_en: str
+        +name_ar: str
+        +date: date
+        +description_en: str
+        +description_ar: str
+    }
+    ContentNode "1" -- "0..*" CalendarEvent : optionally linked
+    note top of CalendarEvent
+        Can exist without node
+        → Global events appear in main calendar
+    end note
+}
+
+@enduml

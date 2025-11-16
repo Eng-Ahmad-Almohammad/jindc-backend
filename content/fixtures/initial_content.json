@@ -1,0 +1,296 @@
+[
+  {
+    "model": "content.contentnode",
+    "pk": "01JDQK0001TOPIC0000000001",
+    "fields": {
+      "name_en": "Healthcare",
+      "name_ar": "الرعاية الصحية",
+      "description_en": "Healthcare services and medical facilities across the kingdom",
+      "description_ar": "خدمات الرعاية الصحية والمرافق الطبية في جميع أنحاء المملكة",
+      "type": "topic",
+      "parent": null,
+      "metadata": {
+        "icon_color": "#4CAF50",
+        "priority": 1
+      },
+      "created_at": "2024-01-01T10:00:00Z",
+      "updated_at": "2024-01-01T10:00:00Z"
+    }
+  },
+  {
+    "model": "content.contentnode",
+    "pk": "01JDQK0002TOPIC0000000002",
+    "fields": {
+      "name_en": "Education",
+      "name_ar": "التعليم",
+      "description_en": "Educational institutions and learning programs",
+      "description_ar": "المؤسسات التعليمية وبرامج التعلم",
+      "type": "topic",
+      "parent": null,
+      "metadata": {
+        "icon_color": "#2196F3",
+        "priority": 2
+      },
+      "created_at": "2024-01-01T10:05:00Z",
+      "updated_at": "2024-01-01T10:05:00Z"
+    }
+  },
+  {
+    "model": "content.contentnode",
+    "pk": "01JDQK0003TOPIC0000000003",
+    "fields": {
+      "name_en": "Transportation",
+      "name_ar": "النقل",
+      "description_en": "Public and private transportation infrastructure",
+      "description_ar": "البنية التحتية للنقل العام والخاص",
+      "type": "topic",
+      "parent": null,
+      "metadata": {
+        "icon_color": "#FF9800",
+        "priority": 3
+      },
+      "created_at": "2024-01-01T10:10:00Z",
+      "updated_at": "2024-01-01T10:10:00Z"
+    }
+  },
+  {
+    "model": "content.contentnode",
+    "pk": "01JDQK0004TOPIC0000000004",
+    "fields": {
+      "name_en": "Housing",
+      "name_ar": "الإسكان",
+      "description_en": "Residential housing and urban development",
+      "description_ar": "الإسكان السكني والتنمية العمرانية",
+      "type": "topic",
+      "parent": null,
+      "metadata": {
+        "icon_color": "#9C27B0",
+        "priority": 4
+      },
+      "created_at": "2024-01-01T10:15:00Z",
+      "updated_at": "2024-01-01T10:15:00Z"
+    }
+  },
+  {
+    "model": "content.contentnode",
+    "pk": "01JDQK0005TOPIC0000000005",
+    "fields": {
+      "name_en": "Economy",
+      "name_ar": "الاقتصاد",
+      "description_en": "Economic indicators and business development",
+      "description_ar": "المؤشرات الاقتصادية وتطوير الأعمال",
+      "type": "topic",
+      "parent": null,
+      "metadata": {
+        "icon_color": "#F44336",
+        "priority": 5
+      },
+      "created_at": "2024-01-01T10:20:00Z",
+      "updated_at": "2024-01-01T10:20:00Z"
+    }
+  },
+  {
+    "model": "content.contentnode",
+    "pk": "01JDQK1001SECTION00000001",
+    "fields": {
+      "name_en": "Hospitals",
+      "name_ar": "المستشفيات",
+      "description_en": "Public and private hospitals",
+      "description_ar": "المستشفيات الحكومية والخاصة",
+      "type": "section",
+      "parent": "01JDQK0001TOPIC0000000001",
+      "metadata": {
+        "section_type": "facilities"
+      },
+      "created_at": "2024-01-01T11:00:00Z",
+      "updated_at": "2024-01-01T11:00:00Z"
+    }
+  },
+  {
+    "model": "content.contentnode",
+    "pk": "01JDQK1002SECTION00000002",
+    "fields": {
+      "name_en": "Primary Healthcare Centers",
+      "name_ar": "مراكز الرعاية الصحية الأولية",
+      "description_en": "Community health centers and clinics",
+      "description_ar": "المراكز الصحية المجتمعية والعيادات",
+      "type": "section",
+      "parent": "01JDQK0001TOPIC0000000001",
+      "metadata": {
+        "section_type": "facilities"
+      },
+      "created_at": "2024-01-01T11:05:00Z",
+      "updated_at": "2024-01-01T11:05:00Z"
+    }
+  },
+  {
+    "model": "content.contentnode",
+    "pk": "01JDQK1003SECTION00000003",
+    "fields": {
+      "name_en": "Medical Staff",
+      "name_ar": "الكوادر الطبية",
+      "description_en": "Doctors, nurses, and healthcare professionals",
+      "description_ar": "الأطباء والممرضون والمهنيون الصحيون",
+      "type": "section",
+      "parent": "01JDQK0001TOPIC0000000001",
+      "metadata": {
+        "section_type": "personnel"
+      },
+      "created_at": "2024-01-01T11:10:00Z",
+      "updated_at": "2024-01-01T11:10:00Z"
+    }
+  },
+  {
+    "model": "content.contentnode",
+    "pk": "01JDQK1004SECTION00000004",
+    "fields": {
+      "name_en": "Schools",
+      "name_ar": "المدارس",
+      "description_en": "Primary and secondary schools",
+      "description_ar": "المدارس الابتدائية والثانوية",
+      "type": "section",
+      "parent": "01JDQK0002TOPIC0000000002",
+      "metadata": {
+        "section_type": "institutions"
+      },
+      "created_at": "2024-01-01T11:15:00Z",
+      "updated_at": "2024-01-01T11:15:00Z"
+    }
+  },
+  {
+    "model": "content.contentnode",
+    "pk": "01JDQK1005SECTION00000005",
+    "fields": {
+      "name_en": "Universities",
+      "name_ar": "الجامعات",
+      "description_en": "Higher education institutions",
+      "description_ar": "مؤسسات التعليم العالي",
+      "type": "section",
+      "parent": "01JDQK0002TOPIC0000000002",
+      "metadata": {
+        "section_type": "institutions"
+      },
+      "created_at": "2024-01-01T11:20:00Z",
+      "updated_at": "2024-01-01T11:20:00Z"
+    }
+  },
+  {
+    "model": "content.contentnode",
+    "pk": "01JDQK1006SECTION00000006",
+    "fields": {
+      "name_en": "Students & Enrollment",
+      "name_ar": "الطلاب والتسجيل",
+      "description_en": "Student enrollment and attendance statistics",
+      "description_ar": "إحصائيات تسجيل الطلاب والحضور",
+      "type": "section",
+      "parent": "01JDQK0002TOPIC0000000002",
+      "metadata": {
+        "section_type": "statistics"
+      },
+      "created_at": "2024-01-01T11:25:00Z",
+      "updated_at": "2024-01-01T11:25:00Z"
+    }
+  },
+  {
+    "model": "content.contentnode",
+    "pk": "01JDQK1007SECTION00000007",
+    "fields": {
+      "name_en": "Public Transportation",
+      "name_ar": "وسائل النقل العام",
+      "description_en": "Buses, trains, and metro services",
+      "description_ar": "خدمات الحافلات والقطارات والمترو",
+      "type": "section",
+      "parent": "01JDQK0003TOPIC0000000003",
+      "metadata": {
+        "section_type": "services"
+      },
+      "created_at": "2024-01-01T11:30:00Z",
+      "updated_at": "2024-01-01T11:30:00Z"
+    }
+  },
+  {
+    "model": "content.contentnode",
+    "pk": "01JDQK1008SECTION00000008",
+    "fields": {
+      "name_en": "Roads & Highways",
+      "name_ar": "الطرق والطرق السريعة",
+      "description_en": "Road network and highway infrastructure",
+      "description_ar": "شبكة الطرق والبنية التحتية للطرق السريعة",
+      "type": "section",
+      "parent": "01JDQK0003TOPIC0000000003",
+      "metadata": {
+        "section_type": "infrastructure"
+      },
+      "created_at": "2024-01-01T11:35:00Z",
+      "updated_at": "2024-01-01T11:35:00Z"
+    }
+  },
+  {
+    "model": "content.contentnode",
+    "pk": "01JDQK1009SECTION00000009",
+    "fields": {
+      "name_en": "Residential Units",
+      "name_ar": "الوحدات السكنية",
+      "description_en": "Apartments, villas, and housing units",
+      "description_ar": "الشقق والفلل والوحدات السكنية",
+      "type": "section",
+      "parent": "01JDQK0004TOPIC0000000004",
+      "metadata": {
+        "section_type": "inventory"
+      },
+      "created_at": "2024-01-01T11:40:00Z",
+      "updated_at": "2024-01-01T11:40:00Z"
+    }
+  },
+  {
+    "model": "content.contentnode",
+    "pk": "01JDQK1010SECTION00000010",
+    "fields": {
+      "name_en": "Housing Projects",
+      "name_ar": "المشاريع السكنية",
+      "description_en": "New housing developments and projects",
+      "description_ar": "التطورات والمشاريع السكنية الجديدة",
+      "type": "section",
+      "parent": "01JDQK0004TOPIC0000000004",
+      "metadata": {
+        "section_type": "projects"
+      },
+      "created_at": "2024-01-01T11:45:00Z",
+      "updated_at": "2024-01-01T11:45:00Z"
+    }
+  },
+  {
+    "model": "content.contentnode",
+    "pk": "01JDQK1011SECTION00000011",
+    "fields": {
+      "name_en": "GDP & Growth",
+      "name_ar": "الناتج المحلي الإجمالي والنمو",
+      "description_en": "Economic growth indicators and GDP statistics",
+      "description_ar": "مؤشرات النمو الاقتصادي وإحصائيات الناتج المحلي الإجمالي",
+      "type": "section",
+      "parent": "01JDQK0005TOPIC0000000005",
+      "metadata": {
+        "section_type": "indicators"
+      },
+      "created_at": "2024-01-01T11:50:00Z",
+      "updated_at": "2024-01-01T11:50:00Z"
+    }
+  },
+  {
+    "model": "content.contentnode",
+    "pk": "01JDQK1012SECTION00000012",
+    "fields": {
+      "name_en": "Employment",
+      "name_ar": "التوظيف",
+      "description_en": "Employment rates and job market statistics",
+      "description_ar": "معدلات التوظيف وإحصائيات سوق العمل",
+      "type": "section",
+      "parent": "01JDQK0005TOPIC0000000005",
+      "metadata": {
+        "section_type": "labor"
+      },
+      "created_at": "2024-01-01T11:55:00Z",
+      "updated_at": "2024-01-01T11:55:00Z"
+    }
+  }
+]
