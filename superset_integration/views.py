@@ -3,13 +3,16 @@
 import logging
 from typing import Any, Dict, List, Optional, Type
 
+from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import Serializer
 from rest_framework.views import APIView
 
+from .filters import DatasetFilter
 from .models import KPI, Dataset
 from .serializers import (
     DatasetCreateSerializer,
@@ -186,29 +189,46 @@ class DatasetColumnsView(APIView):
         return Response(serializer.data)
 
 
-class PublishDatasetView(APIView):
-    """Publish a dataset from Superset into the local system."""
+class DatasetViewSet(viewsets.ModelViewSet):
+    """ViewSet for managing datasets."""
 
-    def post(
-        self: "PublishDatasetView",
+    queryset = (
+        Dataset.objects.all()
+        .select_related("node", "node__parent", "node__parent__parent")
+        .order_by("-created_at")
+    )
+    pagination_class = LimitOffsetPagination
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = DatasetFilter
+
+    def get_serializer_class(self: "DatasetViewSet") -> Type[Serializer]:
+        """Return appropriate serializer based on action."""
+        if self.action == "list":
+            return DatasetListSerializer
+        elif self.action in ["create"]:
+            return DatasetCreateSerializer
+        return DatasetDetailSerializer
+
+    def create(
+        self: "DatasetViewSet",
         request: Request,
+        *args: object,
+        **kwargs: object,
     ) -> Response:
-        """Create a local dataset record based on Superset metadata."""
-        serializer = PublishDatasetSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        """Publish a Superset dataset into the local system (moved from PublishDatasetView)."""
+        publish_serializer = PublishDatasetSerializer(data=request.data)
+        publish_serializer.is_valid(raise_exception=True)
 
-        superset_id = serializer.validated_data["superset_id"]
-        node = serializer.validated_data["node"]
-        name_en = serializer.validated_data.get("name_en")
-        name_ar = serializer.validated_data.get("name_ar")
-        selected_columns = serializer.validated_data["selected_columns"]
+        superset_id = publish_serializer.validated_data["superset_id"]
+        node = publish_serializer.validated_data["node"]
+        name_en = publish_serializer.validated_data.get("name_en")
+        name_ar = publish_serializer.validated_data.get("name_ar")
+        selected_columns = publish_serializer.validated_data["selected_columns"]
 
         try:
             dataset_details = (
-                serializer.dataset_details
-                or SupersetClientManager.get_dataset_by_id(
-                    superset_id,
-                )
+                publish_serializer.dataset_details
+                or SupersetClientManager.get_dataset_by_id(superset_id)
             )
         except Exception as exc:  # pragma: no cover - relies on external service
             return Response(
@@ -229,21 +249,12 @@ class PublishDatasetView(APIView):
         )
 
         response_serializer = DatasetDetailSerializer(dataset)
-        return Response(response_serializer.data, status=status.HTTP_201_CREATED)
-
-
-class DatasetViewSet(viewsets.ModelViewSet):
-    """ViewSet for managing datasets."""
-
-    queryset = Dataset.objects.all().select_related("node").order_by("-created_at")
-
-    def get_serializer_class(self: "DatasetViewSet") -> Type[Serializer]:
-        """Return appropriate serializer based on action."""
-        if self.action == "list":
-            return DatasetListSerializer
-        elif self.action in ["create"]:
-            return DatasetCreateSerializer
-        return DatasetDetailSerializer
+        headers = self.get_success_headers(response_serializer.data)
+        return Response(
+            response_serializer.data,
+            status=status.HTTP_201_CREATED,
+            headers=headers,
+        )
 
     @action(detail=False, methods=["get"], url_path="by-folder/(?P<folder_id>[^/.]+)")
     def by_folder(

@@ -1,6 +1,7 @@
 """Search service."""
 
 from .providers.content_nodes import ContentNodeSearchProvider
+from .providers.dataset import DatasetSearchProvider
 
 
 class SearchService:
@@ -11,6 +12,7 @@ class SearchService:
         # Register all providers here
         self.available_providers = {
             "content_nodes": ContentNodeSearchProvider(),
+            "datasets": DatasetSearchProvider(),
         }
 
     def search(

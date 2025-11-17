@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     # 3ed parties
     "rest_framework",
     "corsheaders",
+    "django_filters",
     # local apps
     "content",
     "superset_integration",

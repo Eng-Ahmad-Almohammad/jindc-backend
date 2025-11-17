@@ -18,7 +18,7 @@ All routes are mounted under the Superset integration namespace:
 
 ### Publish Dataset
 
-**POST** `/datasets/publish/`
+**POST** `/datasets/`
 
 Creates a `Dataset` record based on metadata fetched from Superset. The endpoint validates the incoming payload, retrieves Superset details, and persists the dataset if it is not already published.
 

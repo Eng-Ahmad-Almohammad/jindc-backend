@@ -12,8 +12,7 @@ from .models import KPI, Dataset
 class DatasetListSerializer(serializers.ModelSerializer):
     """Lightweight serializer for listing datasets."""
 
-    node_name_en = serializers.CharField(source="node.name_en", read_only=True)
-    node_name_ar = serializers.CharField(source="node.name_ar", read_only=True)
+    node_hierarchy = serializers.SerializerMethodField()
 
     class Meta:
         """Meta options."""
@@ -26,19 +25,23 @@ class DatasetListSerializer(serializers.ModelSerializer):
             "name_ar",
             "is_published",
             "node",
-            "node_name_en",
-            "node_name_ar",
+            "node_hierarchy",
+            "selected_columns",
             "created_at",
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
 
+    def get_node_hierarchy(self: "DatasetListSerializer", obj: Dataset) -> dict | None:
+        """Return folder -> section -> topic as a nested object with parent recursion."""
+        node = getattr(obj, "node", None)
+        return _serialize_node_with_parents(node) if node else None
+
 
 class DatasetDetailSerializer(serializers.ModelSerializer):
     """Detailed serializer for datasets."""
 
-    node_name_en = serializers.CharField(source="node.name_en", read_only=True)
-    node_name_ar = serializers.CharField(source="node.name_ar", read_only=True)
+    node_hierarchy = serializers.SerializerMethodField()
 
     class Meta:
         """Meta options."""
@@ -47,8 +50,7 @@ class DatasetDetailSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "node",
-            "node_name_en",
-            "node_name_ar",
+            "node_hierarchy",
             "superset_dataset_id",
             "name_en",
             "name_ar",
@@ -58,6 +60,14 @@ class DatasetDetailSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
+
+    def get_node_hierarchy(
+        self: "DatasetDetailSerializer",
+        obj: Dataset,
+    ) -> dict | None:
+        """Return folder -> section -> topic as a nested object with parent recursion."""
+        node = getattr(obj, "node", None)
+        return _serialize_node_with_parents(node) if node else None
 
     def validate_node(
         self: "DatasetDetailSerializer",
@@ -107,6 +117,29 @@ class SupersetDatasetColumnsSerializer(serializers.Serializer):
 
     superset_id = serializers.IntegerField()
     columns = serializers.ListField(child=serializers.CharField(), allow_empty=True)
+
+
+def _serialize_node_with_parents(node: ContentNode | None) -> dict | None:
+    """Serialize a node and its parents recursively as an object chain.
+
+    Shape:
+    {
+      "id": ...,
+      "type": "folder|section|topic",
+      "title_en": "...",
+      "title_ar": "...",
+      "parent": { ... } | null
+    }
+    """
+    if node is None:
+        return None
+    return {
+        "id": node.id,
+        "type": node.type,
+        "title_en": node.name_en,
+        "title_ar": node.name_ar,
+        "parent": _serialize_node_with_parents(node.parent),
+    }
 
 
 class PublishDatasetSerializer(serializers.Serializer):

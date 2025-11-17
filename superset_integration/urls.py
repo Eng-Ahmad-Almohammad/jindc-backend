@@ -3,7 +3,7 @@
 from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
-from .views import AvailableDatasetsView, DatasetColumnsView, DatasetViewSet, KPIViewSet, PublishDatasetView
+from .views import AvailableDatasetsView, DatasetColumnsView, DatasetViewSet, KPIViewSet
 
 # Create router
 router = SimpleRouter()
@@ -21,6 +21,5 @@ urlpatterns = [
         DatasetColumnsView.as_view(),
         name="available-dataset-details",
     ),
-    path("datasets/publish/", PublishDatasetView.as_view(), name="publish-dataset"),
     path("", include(router.urls)),
 ]

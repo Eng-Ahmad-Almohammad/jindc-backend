@@ -40,10 +40,15 @@ def test_search_view_calls_service_with_params(api_factory):
         response = SearchView.as_view()(request)
 
     assert response.status_code == 200
-    assert response.data == {"count": 1, "results": mock_results}
+    # Check pagination structure
+    assert response.data["count"] == 1
+    assert response.data["results"] == mock_results
+    assert "next" in response.data
+    assert "previous" in response.data
+    # SearchView uses max_results_per_provider=100 internally for pagination support
     mock_service_cls.return_value.search.assert_called_once_with(
         query="education",
-        limit=5,
+        limit=100,
         provider_names=["content_nodes", "topics"],
         type="section",
     )
