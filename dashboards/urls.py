@@ -19,8 +19,11 @@ urlpatterns = [
         views.PublishedDashboardsView.as_view(),
         name="published_dashboards",
     ),
-    path("<int:superset_id>/embed-token/", views.EmbedTokenView.as_view(), name="embed_token"),
-
+    path(
+        "<int:superset_id>/embed-token/",
+        views.EmbedTokenView.as_view(),
+        name="embed_token",
+    ),
     # Dataset endpoints
     path(
         "datasets/available/",

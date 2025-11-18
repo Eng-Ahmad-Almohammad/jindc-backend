@@ -24,6 +24,7 @@ env = environ.Env(
     ALLOWED_HOSTS=(list, ["*"]),
     TIME_ZONE=(str, "UTC"),
     CORS_ALLOWED_ORIGINS=(list, []),
+    USE_MINIO=(bool, True),  # Default to True for production, can be disabled for tests
 )
 
 # Quick-start development settings - unsuitable for production
@@ -48,9 +49,19 @@ INSTALLED_APPS = [
     # 3ed parties
     "rest_framework",
     "corsheaders",
+    "django_filters",
     # local apps
+    "content",
+    "superset_integration",
     "dashboards",
+    "storage_utils",
+    "search",
 ]
+
+# Add storages only when MinIO is enabled (production/dev)
+# For tests, this can be disabled to use local filesystem
+if env("USE_MINIO"):
+    INSTALLED_APPS.append("storages")
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

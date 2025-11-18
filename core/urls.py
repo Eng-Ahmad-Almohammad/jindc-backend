@@ -17,15 +17,16 @@ Including another URLconf
 
 from django.conf import settings
 from django.contrib import admin
-from django.urls import include, path, register_converter
-from ulid_django.converters import ULIDConverter
-
-# Register ULID converter for URL patterns
-register_converter(ULIDConverter, "ulid")
+from django.urls import include, path
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/dashboards/", include("dashboards.urls")),
+    path("api/v1/content/", include("content.urls")),
+    path("api/v1/superset/", include("superset_integration.urls")),
+    path("api/v1/search/", include("search.urls")),
+    # Storage proxy for MinIO files
+    path("", include("storage_utils.urls")),
 ]
 
 if settings.DEBUG:

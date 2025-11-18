@@ -2,7 +2,9 @@
 
 from rest_framework import serializers
 
-from .models import PublishedDashboard, PublishedDataset, SupersetConfiguration
+from superset_integration.models import SupersetConfig
+
+from .models import PublishedDashboard, PublishedDataset
 
 
 class SupersetConfigurationSerializer(serializers.ModelSerializer):
@@ -11,7 +13,7 @@ class SupersetConfigurationSerializer(serializers.ModelSerializer):
     class Meta:
         """Meta options for SupersetConfigurationSerializer."""
 
-        model = SupersetConfiguration
+        model = SupersetConfig
         fields = [
             "id",
             "name",
@@ -107,11 +109,19 @@ class DatasetColumnSerializer(serializers.Serializer):
     id = serializers.IntegerField(required=False)
     column_name = serializers.CharField()
     type = serializers.CharField(required=False)
-    verbose_name = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    verbose_name = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+    )
     is_dttm = serializers.BooleanField(required=False)
     filterable = serializers.BooleanField(required=False)
     groupby = serializers.BooleanField(required=False)
-    expression = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    expression = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+    )
 
 
 class DatasetMetricSerializer(serializers.Serializer):
@@ -119,10 +129,26 @@ class DatasetMetricSerializer(serializers.Serializer):
 
     id = serializers.IntegerField(required=False)
     metric_name = serializers.CharField()
-    metric_type = serializers.CharField(required=False, allow_blank=True, allow_null=True)
-    expression = serializers.CharField(required=False, allow_blank=True, allow_null=True)
-    verbose_name = serializers.CharField(required=False, allow_blank=True, allow_null=True)
-    description = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    metric_type = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+    )
+    expression = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+    )
+    verbose_name = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+    )
+    description = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+    )
 
 
 class DatasetDetailsSerializer(serializers.Serializer):
