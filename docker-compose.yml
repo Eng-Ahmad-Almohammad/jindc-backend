@@ -1,0 +1,12 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        DJANGO_ENV_ARG: testing
+    command: /code/entrypoint.sh
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"

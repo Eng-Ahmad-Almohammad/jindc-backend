@@ -19,6 +19,8 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 
+from . import views
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/v1/dashboards/", include("dashboards.urls")),
@@ -27,6 +29,7 @@ urlpatterns = [
     path("api/v1/search/", include("search.urls")),
     # Storage proxy for MinIO files
     path("", include("storage_utils.urls")),
+    path("health/", views.health_check, name="health_check"),
 ]
 
 if settings.DEBUG:

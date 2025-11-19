@@ -1,0 +1,90 @@
+# Git
+.git
+.gitignore
+.gitattributes
+static
+
+# Docker
+Dockerfile
+.docker
+.dockerignore
+docker-compose*
+# Byte-compiled / optimized / DLL files
+**/__pycache__/
+**/*.py[cod]
+
+# Distribution / packaging
+.Python
+env/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest*
+setup.cfg
+.env.prod
+.env.staging
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.coverage
+.cache
+nosetests.xml
+coverage.xml
+
+# Translations
+*.mo
+*.pot
+
+# Django stuff:
+*.log
+
+# Sphinx documentation
+docs/_build/
+
+# PyBuilder
+target/
+
+# Virtual environment
+.venv/
+venv/
+db/
+# PyCharm
+.idea
+
+# Python mode for VIM
+.ropeproject
+**/.ropeproject
+
+# Vim swap files
+**/*.swp
+
+# VS Code
+.vscode/
+tests
+performance_tests
+docker
+.githooks
+.github
+accounting_adjustments
+bin
+data_adjustments
+cron.d
+log
+
+# DB
+*.sqlite3
