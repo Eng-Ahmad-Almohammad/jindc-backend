@@ -10,6 +10,9 @@ from pathlib import Path
 import environ
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
+# storage.py is in core/settings/components/, so we need 4 levels up to reach project root
+# common.py defines BASE_DIR with 3 levels (core/settings/common.py -> project root)
+# Since storage.py is one level deeper, we need 4 levels
 BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent
 
 environ.Env.read_env(os.path.join(BASE_DIR, ".env"))
@@ -89,6 +92,5 @@ else:
         },
     }
 
-# Static files configuration (always local)
-STATIC_URL = "/static/"
-STATIC_ROOT = BASE_DIR / "staticfiles"
+# Note: STATIC_URL and STATIC_ROOT are already defined in common.py
+# No need to redefine them here
