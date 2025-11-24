@@ -1,10 +1,6 @@
 services:
   backend:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        DJANGO_ENV_ARG: testing
+    image: 172.16.2.36:80/jindc/jindc-backend:test
     command: /code/entrypoint.sh
     env_file:
       - .env

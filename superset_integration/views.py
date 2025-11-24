@@ -33,7 +33,6 @@ from .serializers import (
     SupersetDatasetSerializer,
 )
 from .superset_client import SupersetClientManager
-from line_profiler import profile
 logger = logging.getLogger(__name__)
 
 
@@ -364,7 +363,6 @@ class KPIRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
 
 class DatasetDataView(APIView):
     """Get actual data from a published dataset."""
-    @profile
     def get(self: "DatasetDataView", request: Request, dataset_id: str) -> Response:
         """Get data for a dataset with optional query context."""
         try:
