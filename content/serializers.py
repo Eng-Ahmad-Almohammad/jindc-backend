@@ -8,15 +8,56 @@ from rest_framework import serializers
 from utils.exceptions import FileSizeExceededError, InvalidFileTypeError
 from utils.file import validate_file_by_size_and_mime_type
 
-from .models import CalendarEvent, ContentNode, SectionMetadata, TopicMetadata
+from .models import (
+    CalendarEvent,
+    ContentNode,
+    District,
+    Governorate,
+    Region,
+    SectionMetadata,
+    TopicMetadata,
+)
+
+
+class TopicMetadataListSerializer(serializers.ModelSerializer):
+    """Lightweight serializer for topic metadata in list views."""
+
+    class Meta:
+        """Meta options."""
+
+        model = TopicMetadata
+        fields = [
+            "id",
+            "icon",
+            "logo",
+            "banner",
+            "quality_standards_file",
+        ]
+        read_only_fields = ["id", "icon", "logo", "banner", "quality_standards_file"]
+
+
+class SectionMetadataListSerializer(serializers.ModelSerializer):
+    """Lightweight serializer for section metadata in list views."""
+
+    class Meta:
+        """Meta options."""
+
+        model = SectionMetadata
+        fields = [
+            "id",
+            "methodology_en",
+            "methodology_ar",
+            "metadata_file",
+        ]
+        read_only_fields = ["id", "methodology_en", "methodology_ar", "metadata_file"]
 
 
 class ContentNodeListSerializer(serializers.ModelSerializer):
     """Lightweight serializer for listing content nodes."""
 
     children_count = serializers.SerializerMethodField()
-    kpi_count = serializers.SerializerMethodField()
     has_metadata = serializers.SerializerMethodField()
+    topic_metadata = serializers.SerializerMethodField()
 
     class Meta:
         """Meta options."""
@@ -31,8 +72,8 @@ class ContentNodeListSerializer(serializers.ModelSerializer):
             "description_ar",
             "parent",
             "children_count",
-            "kpi_count",
             "has_metadata",
+            "topic_metadata",
             "created_at",
             "updated_at",
         ]
@@ -42,9 +83,6 @@ class ContentNodeListSerializer(serializers.ModelSerializer):
         """Get count of direct children."""
         return obj.children.count()
 
-    def get_kpi_count(self: "ContentNodeListSerializer", obj: ContentNode) -> int:
-        """Get count of KPIs linked to this node."""
-        return obj.kpis.count()
 
     def get_has_metadata(self: "ContentNodeListSerializer", obj: ContentNode) -> bool:
         """Check if node has associated metadata."""
@@ -54,14 +92,24 @@ class ContentNodeListSerializer(serializers.ModelSerializer):
             return hasattr(obj, "section_meta")
         return False
 
+    def get_topic_metadata(
+        self: "ContentNodeListSerializer",
+        obj: ContentNode,
+    ) -> dict | None:
+        """Get topic metadata if node is a topic."""
+        if obj.type == "topic" and hasattr(obj, "topic_meta"):
+            return TopicMetadataListSerializer(obj.topic_meta).data
+        return None
+
 
 class ContentNodeDetailSerializer(serializers.ModelSerializer):
     """Detailed serializer for content nodes."""
 
     children_count = serializers.SerializerMethodField()
-    kpi_count = serializers.SerializerMethodField()
     folder_count = serializers.SerializerMethodField()
     dataset_count = serializers.SerializerMethodField()
+    topic_metadata = serializers.SerializerMethodField()
+    children_hierarchy = serializers.SerializerMethodField()
 
     class Meta:
         """Meta options."""
@@ -77,9 +125,10 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
             "parent",
             "metadata",
             "children_count",
-            "kpi_count",
             "folder_count",
             "dataset_count",
+            "topic_metadata",
+            "children_hierarchy",
             "created_at",
             "updated_at",
         ]
@@ -92,9 +141,6 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
         """Get count of direct children."""
         return obj.children.count()
 
-    def get_kpi_count(self: "ContentNodeDetailSerializer", obj: ContentNode) -> int:
-        """Get count of KPIs linked to this node."""
-        return obj.kpis.count()
 
     def get_folder_count(self: "ContentNodeDetailSerializer", obj: ContentNode) -> int:
         """Get count of folders (only for sections)."""
@@ -107,6 +153,95 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
         if obj.type == "folder":
             return obj.datasets.count()
         return 0
+
+    def get_topic_metadata(
+        self: "ContentNodeDetailSerializer",
+        obj: ContentNode,
+    ) -> dict | None:
+        """Get topic metadata if node is a topic."""
+        if obj.type == "topic" and hasattr(obj, "topic_meta"):
+            return TopicMetadataListSerializer(obj.topic_meta).data
+        return None
+
+    def get_children_hierarchy(
+        self: "ContentNodeDetailSerializer",
+        obj: ContentNode,
+    ) -> list | None:
+        """Get nested children hierarchy based on node type."""
+        if obj.type == "topic":
+            # Return sections with folders and datasets
+            sections = obj.children.filter(type="section").prefetch_related(
+                "children__datasets",
+                "section_meta",
+            )
+            return [
+                {
+                    "id": section.id,
+                    "name_en": section.name_en,
+                    "name_ar": section.name_ar,
+                    "description_en": section.description_en,
+                    "description_ar": section.description_ar,
+                    "metadata": (
+                        SectionMetadataListSerializer(section.section_meta).data
+                        if hasattr(section, "section_meta")
+                        else None
+                    ),
+                    "folders": [
+                        {
+                            "id": folder.id,
+                            "name_en": folder.name_en,
+                            "name_ar": folder.name_ar,
+                            "datasets": [
+                                {
+                                    "id": dataset.id,
+                                    "name_en": dataset.name_en,
+                                    "name_ar": dataset.name_ar,
+                                    "superset_dataset_id": dataset.superset_dataset_id,
+                                    "is_published": dataset.is_published,
+                                }
+                                for dataset in folder.datasets.all()
+                            ],
+                        }
+                        for folder in section.children.filter(type="folder")
+                    ],
+                }
+                for section in sections
+            ]
+        elif obj.type == "section":
+            # Return folders with datasets
+            folders = obj.children.filter(type="folder").prefetch_related("datasets")
+            return [
+                {
+                    "id": folder.id,
+                    "name_en": folder.name_en,
+                    "name_ar": folder.name_ar,
+                    "datasets": [
+                        {
+                            "id": dataset.id,
+                            "name_en": dataset.name_en,
+                            "name_ar": dataset.name_ar,
+                            "superset_dataset_id": dataset.superset_dataset_id,
+                            "is_published": dataset.is_published,
+                        }
+                        for dataset in folder.datasets.all()
+                    ],
+                }
+                for folder in folders
+            ]
+        elif obj.type == "folder":
+            # Return datasets
+            datasets = obj.datasets.all()
+            return [
+                {
+                    "id": dataset.id,
+                    "name_en": dataset.name_en,
+                    "name_ar": dataset.name_ar,
+                    "superset_dataset_id": dataset.superset_dataset_id,
+                    "is_published": dataset.is_published,
+                }
+                for dataset in datasets
+            ]
+        return None
 
 
 class ContentNodeCreateSerializer(serializers.ModelSerializer):
@@ -564,6 +699,18 @@ class ContentTreeSerializer(serializers.ModelSerializer):
     """Serializer for nested content hierarchy."""
 
     sections = serializers.SerializerMethodField()
+    metadata = serializers.SerializerMethodField()
+
+    def get_metadata(
+        self: "ContentTreeSerializer",
+        obj: ContentNode,
+    ) -> dict | None:
+        """Get metadata based on node type (topic or section)."""
+        if obj.type == "topic" and hasattr(obj, "topic_meta"):
+            return TopicMetadataListSerializer(obj.topic_meta).data
+        elif obj.type == "section" and hasattr(obj, "section_meta"):
+            return SectionMetadataListSerializer(obj.section_meta).data
+        return None
 
     class Meta:
         """Meta options."""
@@ -576,12 +723,14 @@ class ContentTreeSerializer(serializers.ModelSerializer):
             "description_en",
             "description_ar",
             "sections",
+            "metadata",
         ]
 
     def get_sections(self: "ContentTreeSerializer", obj: ContentNode) -> list:
-        """Get nested sections with their folders and datasets."""
+        """Get nested sections with their folders, datasets, and metadata."""
         sections = obj.children.filter(type="section").prefetch_related(
             "children__datasets",
+            "section_meta",
         )
 
         return [
@@ -591,6 +740,11 @@ class ContentTreeSerializer(serializers.ModelSerializer):
                 "name_ar": section.name_ar,
                 "description_en": section.description_en,
                 "description_ar": section.description_ar,
+                "metadata": (
+                    SectionMetadataListSerializer(section.section_meta).data
+                    if hasattr(section, "section_meta")
+                    else None
+                ),
                 "folders": [
                     {
                         "id": folder.id,
@@ -612,3 +766,87 @@ class ContentTreeSerializer(serializers.ModelSerializer):
             }
             for section in sections
         ]
+
+
+class RegionSerializer(serializers.ModelSerializer):
+    """Serializer for Region."""
+
+    class Meta:
+        """Meta options."""
+
+        model = Region
+        fields = [
+            "id",
+            "name_en",
+            "name_ar",
+            "description_en",
+            "description_ar",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class DistrictSerializer(serializers.ModelSerializer):
+    """Serializer for District."""
+
+    class Meta:
+        """Meta options."""
+
+        model = District
+        fields = [
+            "id",
+            "name_en",
+            "name_ar",
+            "description_en",
+            "description_ar",
+            "governorate",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+class NearestGovernorateSerializer(serializers.ModelSerializer):
+    """Lightweight serializer for nearest governorates."""
+
+    class Meta:
+        """Meta options."""
+
+        model = Governorate
+        fields = [
+            "id",
+            "name_en",
+            "name_ar",
+            "code",
+        ]
+        read_only_fields = ["id", "name_en", "name_ar", "code"]
+
+class GovernorateListSerializer(serializers.ModelSerializer):
+    """Serializer for listing and retrieving governorates with all related data."""
+
+    region = RegionSerializer(read_only=True)
+    districts = DistrictSerializer(many=True, read_only=True)
+    nearest_governorates = NearestGovernorateSerializer(
+        source="nearest_governorate", many=True, read_only=True
+    )
+
+    class Meta:
+        """Meta options."""
+
+        model = Governorate
+        fields = [
+            "id",
+            "name_en",
+            "name_ar",
+            "description_en",
+            "description_ar",
+            "code",
+            "area",
+            "region",
+            "districts",
+            "nearest_governorates",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+

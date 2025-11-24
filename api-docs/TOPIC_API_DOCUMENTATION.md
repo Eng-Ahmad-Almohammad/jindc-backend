@@ -31,6 +31,12 @@ All endpoints are under `/api/v1/content/` (exact base path may vary based on yo
     "children_count": 2,
     "kpi_count": 5,
     "has_metadata": true,
+    "topic_metadata": {
+      "id": 1,
+      "icon": "economy",
+      "logo": "/media/topics/logos/logo.png",
+      "banner": "/media/topics/banners/banner.png"
+    },
     "created_at": "2024-01-01T00:00:00Z",
     "updated_at": "2024-01-01T00:00:00Z"
   }
@@ -49,6 +55,11 @@ All endpoints are under `/api/v1/content/` (exact base path may vary based on yo
 - `children_count`: Integer (computed, read-only)
 - `kpi_count`: Integer (computed, read-only)
 - `has_metadata`: Boolean (computed, read-only)
+- `topic_metadata`: Object or null (read-only) - Topic metadata if available, null otherwise
+  - `id`: Integer - Metadata ID
+  - `icon`: String - Lucide icon name
+  - `logo`: String - Logo file URL
+  - `banner`: String - Banner file URL
 - `created_at`: ISO 8601 datetime (read-only)
 - `updated_at`: ISO 8601 datetime (read-only)
 
@@ -208,10 +219,24 @@ All endpoints are under `/api/v1/content/` (exact base path may vary based on yo
   "kpi_count": 5,
   "folder_count": 0,
   "dataset_count": 0,
+  "topic_metadata": {
+    "id": 1,
+    "icon": "economy",
+    "logo": "/media/topics/logos/logo.png",
+    "banner": "/media/topics/banners/banner.png"
+  },
   "created_at": "2024-01-01T00:00:00Z",
   "updated_at": "2024-01-01T00:00:00Z"
 }
 ```
+
+**Field Descriptions:**
+
+- `topic_metadata`: Object or null (read-only) - Topic metadata if available, null otherwise
+  - `id`: Integer - Metadata ID
+  - `icon`: String - Lucide icon name
+  - `logo`: String - Logo file URL
+  - `banner`: String - Banner file URL
 
 **Error Responses:**
 

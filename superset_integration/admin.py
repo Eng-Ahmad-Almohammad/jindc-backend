@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 
-from .models import KPI, Dataset, SupersetConfig
+from .models import KPI, KPIPlacement, Dataset, SupersetConfig
 
 
 @admin.register(SupersetConfig)
@@ -86,33 +86,50 @@ class DatasetAdmin(admin.ModelAdmin):
     ]
 
 
+class KPIPlacementInline(admin.TabularInline):
+    """Inline admin for KPI Placements within KPI."""
+
+    model = KPIPlacement
+    extra = 0
+    readonly_fields = ["id", "content_type", "object_id", "entity_display"]
+    show_change_link = True
+
+    def entity_display(self: "KPIPlacementInline", obj: KPIPlacement) -> str:
+        """Display entity information in a readable format."""
+        if obj.entity:
+            return str(obj.entity)
+        return f"{obj.content_type} - {obj.object_id}"
+
+    entity_display.short_description = "Entity"
+
+
 @admin.register(KPI)
 class KPIAdmin(admin.ModelAdmin):
     """Admin interface for KPI."""
 
     list_display = [
         "name_en",
-        "identifier",
-        "node",
-        "arrow_color",
+        "superset_dataset_id",
+        "has_arrow",
+        "last_value",
         "created_at",
     ]
-    list_filter = ["arrow_color", "created_at"]
+    list_filter = ["has_arrow", "created_at"]
     search_fields = [
         "name_en",
         "name_ar",
-        "identifier",
-        "arrow_color",
-        "node__name_en",
-        "node__name_ar",
+        "superset_dataset_id",
+        "description_en",
+        "description_ar",
+        "last_value",
     ]
-    list_select_related = ["node"]
     readonly_fields = ["id", "created_at", "updated_at"]
+    inlines = [KPIPlacementInline]
     fieldsets = [
         (
             "Basic Information",
             {
-                "fields": ["id", "identifier", "node"],
+                "fields": ["id"],
             },
         ),
         (
@@ -130,13 +147,13 @@ class KPIAdmin(admin.ModelAdmin):
         (
             "Superset Integration",
             {
-                "fields": ["superset_metric"],
+                "fields": ["superset_dataset_id"],
             },
         ),
         (
             "Arrow Indicator Settings",
             {
-                "fields": ["has_arrow", "arrow_up_color", "arrow_down_color"],
+                "fields": ["has_arrow", "last_value"],
             },
         ),
         (

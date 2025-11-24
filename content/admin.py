@@ -2,14 +2,23 @@
 
 from django.contrib import admin
 
-from .models import CalendarEvent, ContentNode, SectionMetadata, TopicMetadata
+from .models import (
+    CalendarEvent,
+    ContentNode,
+    District,
+    Governorate,
+    MainPage,
+    Region,
+    SectionMetadata,
+    TopicMetadata,
+)
 
 
 @admin.register(ContentNode)
 class ContentNodeAdmin(admin.ModelAdmin):
     """Admin interface for ContentNode."""
 
-    list_display = ["name_en", "type", "parent", "created_at", "updated_at"]
+    list_display = ["name_en", "id", "type", "parent", "created_at", "updated_at"]
     list_filter = ["type", "created_at"]
     search_fields = ["name_en", "name_ar", "description_en", "description_ar"]
     list_select_related = ["parent"]
@@ -162,6 +171,161 @@ class CalendarEventAdmin(admin.ModelAdmin):
             "Arabic Content",
             {
                 "fields": ["name_ar", "description_ar"],
+            },
+        ),
+        (
+            "Timestamps",
+            {
+                "fields": ["created_at", "updated_at"],
+                "classes": ["collapse"],
+            },
+        ),
+    ]
+
+
+@admin.register(Region)
+class RegionAdmin(admin.ModelAdmin):
+    """Admin interface for Region."""
+
+    list_display = ["name_en", "name_ar", "created_at", "updated_at"]
+    list_filter = ["created_at"]
+    search_fields = ["name_en", "name_ar", "description_en", "description_ar"]
+    readonly_fields = ["id", "created_at", "updated_at"]
+    fieldsets = [
+        (
+            "Basic Information",
+            {
+                "fields": ["id"],
+            },
+        ),
+        (
+            "English Content",
+            {
+                "fields": ["name_en", "description_en"],
+            },
+        ),
+        (
+            "Arabic Content",
+            {
+                "fields": ["name_ar", "description_ar"],
+            },
+        ),
+        (
+            "Timestamps",
+            {
+                "fields": ["created_at", "updated_at"],
+                "classes": ["collapse"],
+            },
+        ),
+    ]
+
+
+class DistrictInline(admin.TabularInline):
+    """Inline admin for Districts within Governorate."""
+
+    model = District
+    extra = 0
+    fields = ["name_en", "name_ar"]
+    readonly_fields = ["id"]
+    show_change_link = True
+
+
+@admin.register(Governorate)
+class GovernorateAdmin(admin.ModelAdmin):
+    """Admin interface for Governorate."""
+
+    list_display = ["name_en", "id", "code", "region", "area", "created_at"]
+    list_filter = ["region", "created_at"]
+    search_fields = ["name_en", "name_ar", "code", "description_en", "description_ar"]
+    list_select_related = ["region"]
+    readonly_fields = ["id", "created_at", "updated_at"]
+    filter_horizontal = ["nearest_governorate"]
+    inlines = [DistrictInline]
+    fieldsets = [
+        (
+            "Basic Information",
+            {
+                "fields": ["id", "code", "region", "area"],
+            },
+        ),
+        (
+            "English Content",
+            {
+                "fields": ["name_en", "description_en"],
+            },
+        ),
+        (
+            "Arabic Content",
+            {
+                "fields": ["name_ar", "description_ar"],
+            },
+        ),
+        (
+            "Relationships",
+            {
+                "fields": ["nearest_governorate"],
+            },
+        ),
+        (
+            "Timestamps",
+            {
+                "fields": ["created_at", "updated_at"],
+                "classes": ["collapse"],
+            },
+        ),
+    ]
+
+
+@admin.register(District)
+class DistrictAdmin(admin.ModelAdmin):
+    """Admin interface for District."""
+
+    list_display = ["name_en", "governorate", "created_at"]
+    list_filter = ["governorate__region", "governorate", "created_at"]
+    search_fields = ["name_en", "name_ar", "description_en", "description_ar"]
+    list_select_related = ["governorate", "governorate__region"]
+    readonly_fields = ["id", "created_at", "updated_at"]
+    fieldsets = [
+        (
+            "Basic Information",
+            {
+                "fields": ["id", "governorate"],
+            },
+        ),
+        (
+            "English Content",
+            {
+                "fields": ["name_en", "description_en"],
+            },
+        ),
+        (
+            "Arabic Content",
+            {
+                "fields": ["name_ar", "description_ar"],
+            },
+        ),
+        (
+            "Timestamps",
+            {
+                "fields": ["created_at", "updated_at"],
+                "classes": ["collapse"],
+            },
+        ),
+    ]
+
+
+@admin.register(MainPage)
+class MainPageAdmin(admin.ModelAdmin):
+    """Admin interface for MainPage."""
+
+    list_display = ["id", "created_at", "updated_at"]
+    list_filter = ["created_at"]
+    readonly_fields = ["id", "created_at", "updated_at"]
+    fieldsets = [
+        (
+            "Basic Information",
+            {
+                "fields": ["id"],
             },
         ),
         (

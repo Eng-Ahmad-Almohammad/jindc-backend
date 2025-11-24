@@ -25,6 +25,7 @@ env = environ.Env(
     TIME_ZONE=(str, "UTC"),
     CORS_ALLOWED_ORIGINS=(list, []),
     USE_MINIO=(bool, True),  # Default to True for production, can be disabled for tests
+    IS_MOCK_KPI=(bool, False),
 )
 
 # Quick-start development settings - unsuitable for production
@@ -140,3 +141,5 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # cors headers config
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
+
+IS_MOCK_KPI = env("IS_MOCK_KPI")

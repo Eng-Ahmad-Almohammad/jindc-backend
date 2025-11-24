@@ -4,19 +4,24 @@ from typing import Any, List
 
 from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
+from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.generics import ListCreateAPIView
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
-from .models import CalendarEvent, ContentNode, SectionMetadata, TopicMetadata
+from .filters import GovernorateFilter
+from .models import CalendarEvent, ContentNode, Governorate, SectionMetadata, TopicMetadata
+from superset_integration.models import Dataset
 from .serializers import (
     CalendarEventSerializer,
     ContentNodeCreateSerializer,
     ContentNodeDetailSerializer,
     ContentNodeListSerializer,
     ContentTreeSerializer,
+    GovernorateListSerializer,
     SectionMetadataSerializer,
     TopicMetadataSerializer,
 )
@@ -25,8 +30,21 @@ from .serializers import (
 class TopicViewSet(viewsets.ModelViewSet):
     """ViewSet for managing topics."""
 
-    queryset = ContentNode.objects.filter(type="topic").select_related("parent")
-    ordering = ["created_at"]
+    queryset = ContentNode.objects.filter(type="topic").select_related(
+        "parent",
+        "topic_meta",
+    )
+
+    def get_queryset(self: "TopicViewSet") -> QuerySet[ContentNode]:
+        """Get queryset with appropriate prefetching based on action."""
+        queryset = super().get_queryset().order_by("created_at")
+        if self.action == "retrieve":
+            # Prefetch children hierarchy for detail view
+            queryset = queryset.prefetch_related(
+                "children__children__datasets",
+                "children__section_meta",
+            )
+        return queryset
 
     def get_serializer_class(self: "TopicViewSet") -> serializers.ModelSerializer:
         """Return appropriate serializer based on action."""
@@ -54,15 +72,20 @@ class SectionViewSet(viewsets.ModelViewSet):
     """ViewSet for managing sections under topics."""
 
     serializer_class = ContentNodeListSerializer
-    ordering = ["created_at"]
 
     def get_queryset(self: "SectionViewSet") -> QuerySet[ContentNode]:
         """Get sections for a specific topic."""
         topic_id = self.kwargs.get("topic_pk")
-        return ContentNode.objects.filter(
+        queryset = ContentNode.objects.filter(
             type="section",
             parent_id=topic_id,
-        ).select_related("parent")
+        ).select_related("parent").order_by("created_at")
+        if self.action == "retrieve":
+            # Prefetch children hierarchy for detail view
+            queryset = queryset.prefetch_related(
+                "children__datasets",
+            )
+        return queryset
 
     def get_serializer_class(self: "SectionViewSet") -> serializers.ModelSerializer:
         """Return appropriate serializer based on action."""
@@ -92,15 +115,18 @@ class FolderViewSet(viewsets.ModelViewSet):
     """ViewSet for managing folders under sections."""
 
     serializer_class = ContentNodeListSerializer
-    ordering = ["created_at"]
 
     def get_queryset(self: "FolderViewSet") -> QuerySet[ContentNode]:
         """Get folders for a specific section."""
         section_id = self.kwargs.get("section_pk")
-        return ContentNode.objects.filter(
+        queryset = ContentNode.objects.filter(
             type="folder",
             parent_id=section_id,
-        ).select_related("parent")
+        ).select_related("parent").order_by("created_at")
+        if self.action == "retrieve":
+            # Prefetch datasets for detail view
+            queryset = queryset.prefetch_related("datasets")
+        return queryset
 
     def get_serializer_class(self: "FolderViewSet") -> serializers.ModelSerializer:
         """Return appropriate serializer based on action."""
@@ -139,12 +165,16 @@ class ContentTreeView(ListCreateAPIView):
             # Return sub-tree starting from the specified node
             return ContentNode.objects.filter(id=node_id).prefetch_related(
                 "children__children__datasets",
-            )
+                "topic_meta",
+                "children__section_meta",
+            ).order_by("created_at")
         else:
-            # Return full tree (all topics)
+            # Return full tree (all topics) with metadata for topics and their sections
             return ContentNode.objects.filter(type="topic").prefetch_related(
                 "children__children__datasets",
-            )
+                "topic_meta",
+                "children__section_meta",
+            ).order_by("created_at")
 
     def get(
         self: "ContentTreeView",
@@ -293,3 +323,52 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
         events = self.queryset.filter(node_id=node_id)
         serializer = self.get_serializer(events, many=True)
         return Response(serializer.data)
+
+
+class GovernorateViewSet(viewsets.ReadOnlyModelViewSet):
+    """ViewSet for retrieving governorates with all related data (GET only)."""
+
+    queryset = (
+        Governorate.objects.all()
+        .select_related("region")
+        .prefetch_related("districts", "nearest_governorate")
+        .order_by("code")
+    )
+    serializer_class = GovernorateListSerializer
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = GovernorateFilter
+
+
+class StatisticsView(APIView):
+    """View for retrieving content statistics."""
+
+    def get(self: "StatisticsView", request: Request) -> Response:
+        """Get statistics about content.
+
+        Returns:
+            - topics_count: Count of content nodes with type="topic"
+            - published_datasets_count: Count of datasets where is_published=True
+            - last_topic_year: Year from the last topic's updated_at date
+            - governorates_count: Count of governorates
+        """
+        # 1. Count of topics
+        topics_count = ContentNode.objects.filter(type="topic").count()
+
+        # 2. Count of published datasets
+        published_datasets_count = Dataset.objects.filter(is_published=True).count()
+
+        # 3. Year from the last topic's updated_at date
+        last_topic = ContentNode.objects.filter(type="topic").order_by("-updated_at").first()
+        last_topic_year = None
+        if last_topic:
+            last_topic_year = last_topic.updated_at.year
+
+        # 4. Count of governorates
+        governorates_count = Governorate.objects.count()
+
+        return Response({
+            "topics_count": topics_count,
+            "published_datasets_count": published_datasets_count,
+            "last_topic_year": last_topic_year,
+            "governorates_count": governorates_count,
+        })

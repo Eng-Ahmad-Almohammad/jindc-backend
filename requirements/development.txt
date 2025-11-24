@@ -50,3 +50,4 @@ pytest-cov==6.1.1
 pytest-deadfixtures==2.2.1
 pytest-django==4.11.1
 pytest-mock==3.14.0
+line_profiler

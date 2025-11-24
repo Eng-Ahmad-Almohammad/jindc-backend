@@ -1,0 +1,1442 @@
+[
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000013",
+    "fields": {
+      "name_en": "Amman Population",
+      "name_ar": "سكان عمان",
+      "description_en": "Total population in Amman governorate",
+      "description_ar": "إجمالي السكان في محافظة عمان",
+      "superset_dataset_id": "20001",
+      "column": "population",
+      "has_arrow": true,
+      "last_value": "4,500,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000013",
+    "fields": {
+      "kpi": "01JDQKKPI000000000013",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000001",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000014",
+    "fields": {
+      "name_en": "Amman Healthcare Facilities",
+      "name_ar": "المرافق الصحية في عمان",
+      "description_en": "Number of healthcare facilities in Amman",
+      "description_ar": "عدد المرافق الصحية في محافظة عمان",
+      "superset_dataset_id": "20002",
+      "column": "healthcare_facilities",
+      "has_arrow": false,
+      "last_value": "450",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000014",
+    "fields": {
+      "kpi": "01JDQKKPI000000000014",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000001",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000015",
+    "fields": {
+      "name_en": "Amman Education Enrollment",
+      "name_ar": "الالتحاق بالتعليم في عمان",
+      "description_en": "Student enrollment in Amman governorate",
+      "description_ar": "التحاق الطلاب في محافظة عمان",
+      "superset_dataset_id": "20003",
+      "column": "education_enrollment",
+      "has_arrow": true,
+      "last_value": "1,200,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000015",
+    "fields": {
+      "kpi": "01JDQKKPI000000000015",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000001",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000016",
+    "fields": {
+      "name_en": "Amman Employment Rate",
+      "name_ar": "معدل التوظيف في عمان",
+      "description_en": "Employment rate in Amman governorate",
+      "description_ar": "معدل التوظيف في محافظة عمان",
+      "superset_dataset_id": "20004",
+      "column": "employment_rate",
+      "has_arrow": true,
+      "last_value": "72.5%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000016",
+    "fields": {
+      "kpi": "01JDQKKPI000000000016",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000001",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000017",
+    "fields": {
+      "name_en": "Irbid Population",
+      "name_ar": "سكان إربد",
+      "description_en": "Total population in Irbid governorate",
+      "description_ar": "إجمالي السكان في محافظة إربد",
+      "superset_dataset_id": "20005",
+      "column": "population",
+      "has_arrow": true,
+      "last_value": "1,800,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000017",
+    "fields": {
+      "kpi": "01JDQKKPI000000000017",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000002",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000018",
+    "fields": {
+      "name_en": "Irbid Healthcare Facilities",
+      "name_ar": "المرافق الصحية في إربد",
+      "description_en": "Number of healthcare facilities in Irbid",
+      "description_ar": "عدد المرافق الصحية في محافظة إربد",
+      "superset_dataset_id": "20006",
+      "column": "healthcare_facilities",
+      "has_arrow": false,
+      "last_value": "180",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000018",
+    "fields": {
+      "kpi": "01JDQKKPI000000000018",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000002",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000019",
+    "fields": {
+      "name_en": "Irbid Education Enrollment",
+      "name_ar": "الالتحاق بالتعليم في إربد",
+      "description_en": "Student enrollment in Irbid governorate",
+      "description_ar": "التحاق الطلاب في محافظة إربد",
+      "superset_dataset_id": "20007",
+      "column": "education_enrollment",
+      "has_arrow": true,
+      "last_value": "450,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000019",
+    "fields": {
+      "kpi": "01JDQKKPI000000000019",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000002",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000020",
+    "fields": {
+      "name_en": "Irbid Employment Rate",
+      "name_ar": "معدل التوظيف في إربد",
+      "description_en": "Employment rate in Irbid governorate",
+      "description_ar": "معدل التوظيف في محافظة إربد",
+      "superset_dataset_id": "20008",
+      "column": "employment_rate",
+      "has_arrow": true,
+      "last_value": "70.2%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000020",
+    "fields": {
+      "kpi": "01JDQKKPI000000000020",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000002",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000021",
+    "fields": {
+      "name_en": "Zarqa Population",
+      "name_ar": "سكان الزرقاء",
+      "description_en": "Total population in Zarqa governorate",
+      "description_ar": "إجمالي السكان في محافظة الزرقاء",
+      "superset_dataset_id": "20009",
+      "column": "population",
+      "has_arrow": true,
+      "last_value": "650,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000021",
+    "fields": {
+      "kpi": "01JDQKKPI000000000021",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000003",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000022",
+    "fields": {
+      "name_en": "Zarqa Healthcare Facilities",
+      "name_ar": "المرافق الصحية في الزرقاء",
+      "description_en": "Number of healthcare facilities in Zarqa",
+      "description_ar": "عدد المرافق الصحية في محافظة الزرقاء",
+      "superset_dataset_id": "20010",
+      "column": "healthcare_facilities",
+      "has_arrow": false,
+      "last_value": "95",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000022",
+    "fields": {
+      "kpi": "01JDQKKPI000000000022",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000003",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000023",
+    "fields": {
+      "name_en": "Zarqa Education Enrollment",
+      "name_ar": "الالتحاق بالتعليم في الزرقاء",
+      "description_en": "Student enrollment in Zarqa governorate",
+      "description_ar": "التحاق الطلاب في محافظة الزرقاء",
+      "superset_dataset_id": "20011",
+      "column": "education_enrollment",
+      "has_arrow": true,
+      "last_value": "350,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000023",
+    "fields": {
+      "kpi": "01JDQKKPI000000000023",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000003",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000024",
+    "fields": {
+      "name_en": "Zarqa Employment Rate",
+      "name_ar": "معدل التوظيف في الزرقاء",
+      "description_en": "Employment rate in Zarqa governorate",
+      "description_ar": "معدل التوظيف في محافظة الزرقاء",
+      "superset_dataset_id": "20012",
+      "column": "employment_rate",
+      "has_arrow": true,
+      "last_value": "69.8%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000024",
+    "fields": {
+      "kpi": "01JDQKKPI000000000024",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000003",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000025",
+    "fields": {
+      "name_en": "Mafraq Population",
+      "name_ar": "سكان المفرق",
+      "description_en": "Total population in Mafraq governorate",
+      "description_ar": "إجمالي السكان في محافظة المفرق",
+      "superset_dataset_id": "20013",
+      "column": "population",
+      "has_arrow": true,
+      "last_value": "550,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000025",
+    "fields": {
+      "kpi": "01JDQKKPI000000000025",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000004",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000026",
+    "fields": {
+      "name_en": "Mafraq Healthcare Facilities",
+      "name_ar": "المرافق الصحية في المفرق",
+      "description_en": "Number of healthcare facilities in Mafraq",
+      "description_ar": "عدد المرافق الصحية في محافظة المفرق",
+      "superset_dataset_id": "20014",
+      "column": "healthcare_facilities",
+      "has_arrow": false,
+      "last_value": "75",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000026",
+    "fields": {
+      "kpi": "01JDQKKPI000000000026",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000004",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000027",
+    "fields": {
+      "name_en": "Mafraq Education Enrollment",
+      "name_ar": "الالتحاق بالتعليم في المفرق",
+      "description_en": "Student enrollment in Mafraq governorate",
+      "description_ar": "التحاق الطلاب في محافظة المفرق",
+      "superset_dataset_id": "20015",
+      "column": "education_enrollment",
+      "has_arrow": true,
+      "last_value": "280,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000027",
+    "fields": {
+      "kpi": "01JDQKKPI000000000027",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000004",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000028",
+    "fields": {
+      "name_en": "Mafraq Employment Rate",
+      "name_ar": "معدل التوظيف في المفرق",
+      "description_en": "Employment rate in Mafraq governorate",
+      "description_ar": "معدل التوظيف في محافظة المفرق",
+      "superset_dataset_id": "20016",
+      "column": "employment_rate",
+      "has_arrow": true,
+      "last_value": "68.5%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000028",
+    "fields": {
+      "kpi": "01JDQKKPI000000000028",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000004",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000029",
+    "fields": {
+      "name_en": "Ajloun Population",
+      "name_ar": "سكان عجلون",
+      "description_en": "Total population in Ajloun governorate",
+      "description_ar": "إجمالي السكان في محافظة عجلون",
+      "superset_dataset_id": "20017",
+      "column": "population",
+      "has_arrow": true,
+      "last_value": "180,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000029",
+    "fields": {
+      "kpi": "01JDQKKPI000000000029",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000005",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000030",
+    "fields": {
+      "name_en": "Ajloun Healthcare Facilities",
+      "name_ar": "المرافق الصحية في عجلون",
+      "description_en": "Number of healthcare facilities in Ajloun",
+      "description_ar": "عدد المرافق الصحية في محافظة عجلون",
+      "superset_dataset_id": "20018",
+      "column": "healthcare_facilities",
+      "has_arrow": false,
+      "last_value": "35",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000030",
+    "fields": {
+      "kpi": "01JDQKKPI000000000030",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000005",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000031",
+    "fields": {
+      "name_en": "Ajloun Education Enrollment",
+      "name_ar": "الالتحاق بالتعليم في عجلون",
+      "description_en": "Student enrollment in Ajloun governorate",
+      "description_ar": "التحاق الطلاب في محافظة عجلون",
+      "superset_dataset_id": "20019",
+      "column": "education_enrollment",
+      "has_arrow": true,
+      "last_value": "85,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000031",
+    "fields": {
+      "kpi": "01JDQKKPI000000000031",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000005",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000032",
+    "fields": {
+      "name_en": "Ajloun Employment Rate",
+      "name_ar": "معدل التوظيف في عجلون",
+      "description_en": "Employment rate in Ajloun governorate",
+      "description_ar": "معدل التوظيف في محافظة عجلون",
+      "superset_dataset_id": "20020",
+      "column": "employment_rate",
+      "has_arrow": true,
+      "last_value": "67.3%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000032",
+    "fields": {
+      "kpi": "01JDQKKPI000000000032",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000005",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000033",
+    "fields": {
+      "name_en": "Jerash Population",
+      "name_ar": "سكان جرش",
+      "description_en": "Total population in Jerash governorate",
+      "description_ar": "إجمالي السكان في محافظة جرش",
+      "superset_dataset_id": "20021",
+      "column": "population",
+      "has_arrow": true,
+      "last_value": "240,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000033",
+    "fields": {
+      "kpi": "01JDQKKPI000000000033",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000006",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000034",
+    "fields": {
+      "name_en": "Jerash Healthcare Facilities",
+      "name_ar": "المرافق الصحية في جرش",
+      "description_en": "Number of healthcare facilities in Jerash",
+      "description_ar": "عدد المرافق الصحية في محافظة جرش",
+      "superset_dataset_id": "20022",
+      "column": "healthcare_facilities",
+      "has_arrow": false,
+      "last_value": "42",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000034",
+    "fields": {
+      "kpi": "01JDQKKPI000000000034",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000006",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000035",
+    "fields": {
+      "name_en": "Jerash Education Enrollment",
+      "name_ar": "الالتحاق بالتعليم في جرش",
+      "description_en": "Student enrollment in Jerash governorate",
+      "description_ar": "التحاق الطلاب في محافظة جرش",
+      "superset_dataset_id": "20023",
+      "column": "education_enrollment",
+      "has_arrow": true,
+      "last_value": "115,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000035",
+    "fields": {
+      "kpi": "01JDQKKPI000000000035",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000006",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000036",
+    "fields": {
+      "name_en": "Jerash Employment Rate",
+      "name_ar": "معدل التوظيف في جرش",
+      "description_en": "Employment rate in Jerash governorate",
+      "description_ar": "معدل التوظيف في محافظة جرش",
+      "superset_dataset_id": "20024",
+      "column": "employment_rate",
+      "has_arrow": true,
+      "last_value": "68.1%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000036",
+    "fields": {
+      "kpi": "01JDQKKPI000000000036",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000006",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000037",
+    "fields": {
+      "name_en": "Madaba Population",
+      "name_ar": "سكان مادبا",
+      "description_en": "Total population in Madaba governorate",
+      "description_ar": "إجمالي السكان في محافظة مادبا",
+      "superset_dataset_id": "20025",
+      "column": "population",
+      "has_arrow": true,
+      "last_value": "200,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000037",
+    "fields": {
+      "kpi": "01JDQKKPI000000000037",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000007",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000038",
+    "fields": {
+      "name_en": "Madaba Healthcare Facilities",
+      "name_ar": "المرافق الصحية في مادبا",
+      "description_en": "Number of healthcare facilities in Madaba",
+      "description_ar": "عدد المرافق الصحية في محافظة مادبا",
+      "superset_dataset_id": "20026",
+      "column": "healthcare_facilities",
+      "has_arrow": false,
+      "last_value": "38",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000038",
+    "fields": {
+      "kpi": "01JDQKKPI000000000038",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000007",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000039",
+    "fields": {
+      "name_en": "Madaba Education Enrollment",
+      "name_ar": "الالتحاق بالتعليم في مادبا",
+      "description_en": "Student enrollment in Madaba governorate",
+      "description_ar": "التحاق الطلاب في محافظة مادبا",
+      "superset_dataset_id": "20027",
+      "column": "education_enrollment",
+      "has_arrow": true,
+      "last_value": "95,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000039",
+    "fields": {
+      "kpi": "01JDQKKPI000000000039",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000007",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000040",
+    "fields": {
+      "name_en": "Madaba Employment Rate",
+      "name_ar": "معدل التوظيف في مادبا",
+      "description_en": "Employment rate in Madaba governorate",
+      "description_ar": "معدل التوظيف في محافظة مادبا",
+      "superset_dataset_id": "20028",
+      "column": "employment_rate",
+      "has_arrow": true,
+      "last_value": "69.5%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000040",
+    "fields": {
+      "kpi": "01JDQKKPI000000000040",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000007",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000041",
+    "fields": {
+      "name_en": "Balqa Population",
+      "name_ar": "سكان البلقاء",
+      "description_en": "Total population in Balqa governorate",
+      "description_ar": "إجمالي السكان في محافظة البلقاء",
+      "superset_dataset_id": "20029",
+      "column": "population",
+      "has_arrow": true,
+      "last_value": "520,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000041",
+    "fields": {
+      "kpi": "01JDQKKPI000000000041",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000008",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000042",
+    "fields": {
+      "name_en": "Balqa Healthcare Facilities",
+      "name_ar": "المرافق الصحية في البلقاء",
+      "description_en": "Number of healthcare facilities in Balqa",
+      "description_ar": "عدد المرافق الصحية في محافظة البلقاء",
+      "superset_dataset_id": "20030",
+      "column": "healthcare_facilities",
+      "has_arrow": false,
+      "last_value": "88",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000042",
+    "fields": {
+      "kpi": "01JDQKKPI000000000042",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000008",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000043",
+    "fields": {
+      "name_en": "Balqa Education Enrollment",
+      "name_ar": "الالتحاق بالتعليم في البلقاء",
+      "description_en": "Student enrollment in Balqa governorate",
+      "description_ar": "التحاق الطلاب في محافظة البلقاء",
+      "superset_dataset_id": "20031",
+      "column": "education_enrollment",
+      "has_arrow": true,
+      "last_value": "245,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000043",
+    "fields": {
+      "kpi": "01JDQKKPI000000000043",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000008",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000044",
+    "fields": {
+      "name_en": "Balqa Employment Rate",
+      "name_ar": "معدل التوظيف في البلقاء",
+      "description_en": "Employment rate in Balqa governorate",
+      "description_ar": "معدل التوظيف في محافظة البلقاء",
+      "superset_dataset_id": "20032",
+      "column": "employment_rate",
+      "has_arrow": true,
+      "last_value": "70.8%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000044",
+    "fields": {
+      "kpi": "01JDQKKPI000000000044",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000008",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000045",
+    "fields": {
+      "name_en": "Karak Population",
+      "name_ar": "سكان الكرك",
+      "description_en": "Total population in Karak governorate",
+      "description_ar": "إجمالي السكان في محافظة الكرك",
+      "superset_dataset_id": "20033",
+      "column": "population",
+      "has_arrow": true,
+      "last_value": "350,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000045",
+    "fields": {
+      "kpi": "01JDQKKPI000000000045",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000009",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000046",
+    "fields": {
+      "name_en": "Karak Healthcare Facilities",
+      "name_ar": "المرافق الصحية في الكرك",
+      "description_en": "Number of healthcare facilities in Karak",
+      "description_ar": "عدد المرافق الصحية في محافظة الكرك",
+      "superset_dataset_id": "20034",
+      "column": "healthcare_facilities",
+      "has_arrow": false,
+      "last_value": "62",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000046",
+    "fields": {
+      "kpi": "01JDQKKPI000000000046",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000009",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000047",
+    "fields": {
+      "name_en": "Karak Education Enrollment",
+      "name_ar": "الالتحاق بالتعليم في الكرك",
+      "description_en": "Student enrollment in Karak governorate",
+      "description_ar": "التحاق الطلاب في محافظة الكرك",
+      "superset_dataset_id": "20035",
+      "column": "education_enrollment",
+      "has_arrow": true,
+      "last_value": "165,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000047",
+    "fields": {
+      "kpi": "01JDQKKPI000000000047",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000009",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000048",
+    "fields": {
+      "name_en": "Karak Employment Rate",
+      "name_ar": "معدل التوظيف في الكرك",
+      "description_en": "Employment rate in Karak governorate",
+      "description_ar": "معدل التوظيف في محافظة الكرك",
+      "superset_dataset_id": "20036",
+      "column": "employment_rate",
+      "has_arrow": true,
+      "last_value": "67.9%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000048",
+    "fields": {
+      "kpi": "01JDQKKPI000000000048",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000009",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000049",
+    "fields": {
+      "name_en": "Tafilah Population",
+      "name_ar": "سكان الطفيلة",
+      "description_en": "Total population in Tafilah governorate",
+      "description_ar": "إجمالي السكان في محافظة الطفيلة",
+      "superset_dataset_id": "20037",
+      "column": "population",
+      "has_arrow": true,
+      "last_value": "105,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000049",
+    "fields": {
+      "kpi": "01JDQKKPI000000000049",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000010",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000050",
+    "fields": {
+      "name_en": "Tafilah Healthcare Facilities",
+      "name_ar": "المرافق الصحية في الطفيلة",
+      "description_en": "Number of healthcare facilities in Tafilah",
+      "description_ar": "عدد المرافق الصحية في محافظة الطفيلة",
+      "superset_dataset_id": "20038",
+      "column": "healthcare_facilities",
+      "has_arrow": false,
+      "last_value": "22",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000050",
+    "fields": {
+      "kpi": "01JDQKKPI000000000050",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000010",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000051",
+    "fields": {
+      "name_en": "Tafilah Education Enrollment",
+      "name_ar": "الالتحاق بالتعليم في الطفيلة",
+      "description_en": "Student enrollment in Tafilah governorate",
+      "description_ar": "التحاق الطلاب في محافظة الطفيلة",
+      "superset_dataset_id": "20039",
+      "column": "education_enrollment",
+      "has_arrow": true,
+      "last_value": "48,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000051",
+    "fields": {
+      "kpi": "01JDQKKPI000000000051",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000010",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000052",
+    "fields": {
+      "name_en": "Tafilah Employment Rate",
+      "name_ar": "معدل التوظيف في الطفيلة",
+      "description_en": "Employment rate in Tafilah governorate",
+      "description_ar": "معدل التوظيف في محافظة الطفيلة",
+      "superset_dataset_id": "20040",
+      "column": "employment_rate",
+      "has_arrow": true,
+      "last_value": "66.2%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000052",
+    "fields": {
+      "kpi": "01JDQKKPI000000000052",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000010",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000053",
+    "fields": {
+      "name_en": "Ma'an Population",
+      "name_ar": "سكان معان",
+      "description_en": "Total population in Ma'an governorate",
+      "description_ar": "إجمالي السكان في محافظة معان",
+      "superset_dataset_id": "20041",
+      "column": "population",
+      "has_arrow": true,
+      "last_value": "175,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000053",
+    "fields": {
+      "kpi": "01JDQKKPI000000000053",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000011",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000054",
+    "fields": {
+      "name_en": "Ma'an Healthcare Facilities",
+      "name_ar": "المرافق الصحية في معان",
+      "description_en": "Number of healthcare facilities in Ma'an",
+      "description_ar": "عدد المرافق الصحية في محافظة معان",
+      "superset_dataset_id": "20042",
+      "column": "healthcare_facilities",
+      "has_arrow": false,
+      "last_value": "28",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000054",
+    "fields": {
+      "kpi": "01JDQKKPI000000000054",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000011",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000055",
+    "fields": {
+      "name_en": "Ma'an Education Enrollment",
+      "name_ar": "الالتحاق بالتعليم في معان",
+      "description_en": "Student enrollment in Ma'an governorate",
+      "description_ar": "التحاق الطلاب في محافظة معان",
+      "superset_dataset_id": "20043",
+      "column": "education_enrollment",
+      "has_arrow": true,
+      "last_value": "78,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000055",
+    "fields": {
+      "kpi": "01JDQKKPI000000000055",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000011",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000056",
+    "fields": {
+      "name_en": "Ma'an Employment Rate",
+      "name_ar": "معدل التوظيف في معان",
+      "description_en": "Employment rate in Ma'an governorate",
+      "description_ar": "معدل التوظيف في محافظة معان",
+      "superset_dataset_id": "20044",
+      "column": "employment_rate",
+      "has_arrow": true,
+      "last_value": "65.8%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000056",
+    "fields": {
+      "kpi": "01JDQKKPI000000000056",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000011",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000057",
+    "fields": {
+      "name_en": "Aqaba Population",
+      "name_ar": "سكان العقبة",
+      "description_en": "Total population in Aqaba governorate",
+      "description_ar": "إجمالي السكان في محافظة العقبة",
+      "superset_dataset_id": "20045",
+      "column": "population",
+      "has_arrow": true,
+      "last_value": "220,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000057",
+    "fields": {
+      "kpi": "01JDQKKPI000000000057",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000012",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000058",
+    "fields": {
+      "name_en": "Aqaba Healthcare Facilities",
+      "name_ar": "المرافق الصحية في العقبة",
+      "description_en": "Number of healthcare facilities in Aqaba",
+      "description_ar": "عدد المرافق الصحية في محافظة العقبة",
+      "superset_dataset_id": "20046",
+      "column": "healthcare_facilities",
+      "has_arrow": false,
+      "last_value": "32",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000058",
+    "fields": {
+      "kpi": "01JDQKKPI000000000058",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000012",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000059",
+    "fields": {
+      "name_en": "Aqaba Education Enrollment",
+      "name_ar": "الالتحاق بالتعليم في العقبة",
+      "description_en": "Student enrollment in Aqaba governorate",
+      "description_ar": "التحاق الطلاب في محافظة العقبة",
+      "superset_dataset_id": "20047",
+      "column": "education_enrollment",
+      "has_arrow": true,
+      "last_value": "98,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000059",
+    "fields": {
+      "kpi": "01JDQKKPI000000000059",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000012",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000060",
+    "fields": {
+      "name_en": "Aqaba Employment Rate",
+      "name_ar": "معدل التوظيف في العقبة",
+      "description_en": "Employment rate in Aqaba governorate",
+      "description_ar": "معدل التوظيف في محافظة العقبة",
+      "superset_dataset_id": "20048",
+      "column": "employment_rate",
+      "has_arrow": true,
+      "last_value": "71.2%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000060",
+    "fields": {
+      "kpi": "01JDQKKPI000000000060",
+      "content_type": [
+        "content",
+        "governorate"
+      ],
+      "object_id": "01JDQKGOV000000000012",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  }
+]

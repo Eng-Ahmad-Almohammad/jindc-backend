@@ -2,6 +2,8 @@
 
 from django.db import models
 from django.utils.translation import gettext_lazy as _
+from django.contrib.contenttypes.models import ContentType
+from django.contrib.contenttypes.fields import GenericForeignKey
 
 from content.models import ContentNode, MultiLangMixin
 from core.models import BaseModel
@@ -80,27 +82,22 @@ class Dataset(BaseModel):
 class KPI(MultiLangMixin, BaseModel):
     """Key Performance Indicators fetched from Superset metrics."""
 
-    identifier = models.CharField(
-        _("KPI Superset Metric ID"),
+    superset_dataset_id = models.CharField(
+        _("Superset Dataset ID"),
         max_length=100,
         unique=True,
     )
-    node = models.ForeignKey(
-        ContentNode,
-        on_delete=models.CASCADE,
-        related_name="kpis",
-        limit_choices_to={"type__in": ["topic", "section"]},
-        null=True,
-        blank=True,
-        verbose_name=_("Content Node"),
+    column = models.CharField(
+        _("Column Name"),
+        max_length=100,
     )
-    arrow_color = models.CharField(
-        _("Arrow Color"),
-        max_length=10,
-        choices=[("red", _("Red")), ("green", _("Green"))],
-        blank=True,
-        null=True,
+
+    has_arrow = models.BooleanField(
+        _("Has Arrow"),
+        default=False,
     )
+
+    last_value = models.CharField(blank=True, null=True, max_length=255)
 
     class Meta:
         """Meta options."""
@@ -110,4 +107,21 @@ class KPI(MultiLangMixin, BaseModel):
 
     def __str__(self: "KPI") -> str:
         """Return string representation."""
-        return f"{self.identifier} - {self.name_en}"
+        return f"{self.superset_dataset_id} - {self.name_en}"
+
+
+class KPIPlacement(BaseModel):
+    """Placement of a KPI on a content node."""
+
+    kpi = models.ForeignKey(KPI, on_delete=models.CASCADE, related_name="placements")
+
+    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
+    object_id = models.CharField(max_length=26)
+    entity = GenericForeignKey("content_type", "object_id")
+
+    class Meta:
+        """Meta options."""
+
+        unique_together = ("kpi", "content_type", "object_id")
+        verbose_name = _("KPI Placement")
+        verbose_name_plural = _("KPI Placements")

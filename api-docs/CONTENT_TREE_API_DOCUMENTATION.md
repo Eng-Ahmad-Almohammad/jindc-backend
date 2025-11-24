@@ -45,11 +45,25 @@ Returns either the entire hierarchy or a subtree rooted at a specific node.
     "name_ar": "الاقتصاد",
     "description_en": "Topic description",
     "description_ar": "وصف الموضوع",
+    "metadata": {
+      "id": 1,
+      "icon": "economy",
+      "logo": "/media/topics/logos/logo.png",
+      "banner": "/media/topics/banners/banner.png"
+    },
     "sections": [
       {
         "id": "01J0SECTION123456789",
         "name_en": "Employment",
         "name_ar": "التوظيف",
+        "description_en": "Section description",
+        "description_ar": "وصف القسم",
+        "metadata": {
+          "id": 1,
+          "methodology_en": "Methodology in English",
+          "methodology_ar": "المنهجية بالعربية",
+          "metadata_file": "/media/sections/metadata/file.pdf"
+        },
         "folders": [
           {
             "id": "01J0FOLDER123456789",
@@ -81,6 +95,12 @@ Returns either the entire hierarchy or a subtree rooted at a specific node.
   "name_ar": "التوظيف",
   "description_en": "Section description",
   "description_ar": "وصف القسم",
+  "metadata": {
+    "id": 1,
+    "methodology_en": "Methodology in English",
+    "methodology_ar": "المنهجية بالعربية",
+    "metadata_file": "/media/sections/metadata/file.pdf"
+  },
   "sections": [
     {
       "id": "01J0FOLDER123456789",
@@ -106,6 +126,8 @@ Returns either the entire hierarchy or a subtree rooted at a specific node.
   ]
 }
 ```
+
+**Note:** When requesting a topic subtree, the `metadata` field will contain topic metadata (icon, logo, banner). When requesting a section subtree, the `metadata` field will contain section metadata (methodology_en, methodology_ar, metadata_file).
 
 > **Note:** The serializer is recursive: topics contain a `sections` array, sections contain a `folders` array, and folders contain a `datasets` array.
 
@@ -137,11 +159,49 @@ Returns either the entire hierarchy or a subtree rooted at a specific node.
 | `id`                    | string/int  | ULID/UUID for topics/sections/folders; integer for datasets.     |
 | `name_en`, `name_ar`    | string      | Node name in English / Arabic.                                   |
 | `description_en`, `_ar` | string/null | Descriptions for topics/sections (folders/datasets omit these).  |
+| `metadata`              | object/null | Type-specific metadata object.                                  |
+|                         |             | **For topics:** Contains `id`, `icon`, `logo`, `banner`.         |
+|                         |             | **For sections:** Contains `id`, `methodology_en`, `methodology_ar`, `metadata_file`. |
+|                         |             | **For folders/datasets:** Always `null`.                         |
 | `sections`              | array       | Nested sections under a topic; array of folders under a section. |
 | `folders`               | array       | Nested folders within a section.                                 |
 | `datasets`              | array       | Datasets within a folder.                                        |
 | `superset_dataset_id`   | string      | Superset identifier for datasets.                                |
 | `is_published`          | boolean     | Dataset publication status.                                      |
+
+### Metadata Field Details
+
+#### Topic Metadata (`metadata` for topics)
+
+```json
+{
+  "id": 1,
+  "icon": "economy",
+  "logo": "/media/topics/logos/logo.png",
+  "banner": "/media/topics/banners/banner.png"
+}
+```
+
+- `id`: Integer - Metadata record ID
+- `icon`: String - Lucide icon name
+- `logo`: String - Logo file URL
+- `banner`: String - Banner file URL
+
+#### Section Metadata (`metadata` for sections)
+
+```json
+{
+  "id": 1,
+  "methodology_en": "Methodology in English",
+  "methodology_ar": "المنهجية بالعربية",
+  "metadata_file": "/media/sections/metadata/file.pdf"
+}
+```
+
+- `id`: Integer - Metadata record ID
+- `methodology_en`: String - Methodology description in English
+- `methodology_ar`: String - Methodology description in Arabic
+- `metadata_file`: String or null - Metadata file URL (PDF, CSV, or Excel)
 
 ---
 
@@ -153,6 +213,11 @@ Returns either the entire hierarchy or a subtree rooted at a specific node.
   - Topic → sections
   - Section → folders
   - Folder → datasets
+- The `metadata` field is type-aware:
+  - For topics: Contains topic metadata (icon, logo, banner)
+  - For sections: Contains section metadata (methodology_en, methodology_ar, metadata_file)
+  - For folders/datasets: Always `null`
+  - The field will be `null` if no metadata exists for the node
 - Dataset entries include only basic metadata; fetch additional details from Superset integration endpoints if needed.
 
 ---

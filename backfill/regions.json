@@ -1,0 +1,38 @@
+[
+  {
+    "model": "content.region",
+    "pk": "01JDQKREGION0000000001",
+    "fields": {
+      "name_en": "North",
+      "name_ar": "الشمال",
+      "description_en": "Northern region of the kingdom",
+      "description_ar": "المنطقة الشمالية من المملكة",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.region",
+    "pk": "01JDQKREGION0000000002",
+    "fields": {
+      "name_en": "Middle",
+      "name_ar": "الوسط",
+      "description_en": "Central region of the kingdom",
+      "description_ar": "المنطقة الوسطى من المملكة",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.region",
+    "pk": "01JDQKREGION0000000003",
+    "fields": {
+      "name_en": "South",
+      "name_ar": "الجنوب",
+      "description_en": "Southern region of the kingdom",
+      "description_ar": "المنطقة الجنوبية من المملكة",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  }
+]

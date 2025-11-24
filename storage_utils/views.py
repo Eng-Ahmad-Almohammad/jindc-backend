@@ -40,7 +40,6 @@ def stream_private_file(
     s3 = get_s3_client()
     try:
         obj = s3.get_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=key)
-        print(obj)
         response = StreamingHttpResponse(
             obj["Body"].iter_chunks(),
             content_type=obj.get("ContentType", "application/octet-stream"),

@@ -1,0 +1,217 @@
+[
+  {
+    "model": "content.governorate",
+    "pk": "01JDQKGOV000000000001",
+    "fields": {
+      "name_en": "Amman",
+      "name_ar": "عمان",
+      "code": "JO-AM",
+      "area": 7579.0,
+      "region": "01JDQKREGION0000000002",
+      "nearest_governorate": [
+        "01JDQKGOV000000000003",
+        "01JDQKGOV000000000008",
+        "01JDQKGOV000000000007",
+        "01JDQKGOV000000000009"
+      ],
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.governorate",
+    "pk": "01JDQKGOV000000000002",
+    "fields": {
+      "name_en": "Irbid",
+      "name_ar": "إربد",
+      "code": "JO-IR",
+      "area": 1572.0,
+      "region": "01JDQKREGION0000000001",
+      "nearest_governorate": [
+        "01JDQKGOV000000000005",
+        "01JDQKGOV000000000006",
+        "01JDQKGOV000000000004"
+      ],
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.governorate",
+    "pk": "01JDQKGOV000000000003",
+    "fields": {
+      "name_en": "Zarqa",
+      "name_ar": "الزرقاء",
+      "code": "JO-AZ",
+      "area": 4761.0,
+      "region": "01JDQKREGION0000000002",
+      "nearest_governorate": [
+        "01JDQKGOV000000000001",
+        "01JDQKGOV000000000008",
+        "01JDQKGOV000000000004"
+      ],
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.governorate",
+    "pk": "01JDQKGOV000000000004",
+    "fields": {
+      "name_en": "Mafraq",
+      "name_ar": "المفرق",
+      "code": "JO-MA",
+      "area": 26551.0,
+      "region": "01JDQKREGION0000000001",
+      "nearest_governorate": [
+        "01JDQKGOV000000000002",
+        "01JDQKGOV000000000006",
+        "01JDQKGOV000000000003"
+      ],
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.governorate",
+    "pk": "01JDQKGOV000000000005",
+    "fields": {
+      "name_en": "Ajloun",
+      "name_ar": "عجلون",
+      "code": "JO-AJ",
+      "area": 420.0,
+      "region": "01JDQKREGION0000000001",
+      "nearest_governorate": ["01JDQKGOV000000000002", "01JDQKGOV000000000006"],
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.governorate",
+    "pk": "01JDQKGOV000000000006",
+    "fields": {
+      "name_en": "Jerash",
+      "name_ar": "جرش",
+      "code": "JO-JA",
+      "area": 410.0,
+      "region": "01JDQKREGION0000000001",
+      "nearest_governorate": [
+        "01JDQKGOV000000000002",
+        "01JDQKGOV000000000005",
+        "01JDQKGOV000000000004",
+        "01JDQKGOV000000000003"
+      ],
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.governorate",
+    "pk": "01JDQKGOV000000000007",
+    "fields": {
+      "name_en": "Madaba",
+      "name_ar": "مادبا",
+      "code": "JO-MD",
+      "area": 940.0,
+      "region": "01JDQKREGION0000000002",
+      "nearest_governorate": [
+        "01JDQKGOV000000000001",
+        "01JDQKGOV000000000008",
+        "01JDQKGOV000000000009"
+      ],
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.governorate",
+    "pk": "01JDQKGOV000000000008",
+    "fields": {
+      "name_en": "Balqa",
+      "name_ar": "البلقاء",
+      "code": "JO-BA",
+      "area": 1120.0,
+      "region": "01JDQKREGION0000000002",
+      "nearest_governorate": [
+        "01JDQKGOV000000000001",
+        "01JDQKGOV000000000003",
+        "01JDQKGOV000000000007",
+        "01JDQKGOV000000000002",
+        "01JDQKGOV000000000005",
+        "01JDQKGOV000000000006"
+      ],
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.governorate",
+    "pk": "01JDQKGOV000000000009",
+    "fields": {
+      "name_en": "Karak",
+      "name_ar": "الكرك",
+      "code": "JO-KA",
+      "area": 3495.0,
+      "region": "01JDQKREGION0000000003",
+      "nearest_governorate": [
+        "01JDQKGOV000000000007",
+        "01JDQKGOV000000000010",
+        "01JDQKGOV000000000011",
+        "01JDQKGOV000000000001"
+      ],
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.governorate",
+    "pk": "01JDQKGOV000000000010",
+    "fields": {
+      "name_en": "Tafilah",
+      "name_ar": "الطفيلة",
+      "code": "JO-AT",
+      "area": 2209.0,
+      "region": "01JDQKREGION0000000003",
+      "nearest_governorate": ["01JDQKGOV000000000009", "01JDQKGOV000000000011"],
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.governorate",
+    "pk": "01JDQKGOV000000000011",
+    "fields": {
+      "name_en": "Ma'an",
+      "name_ar": "معان",
+      "code": "JO-MN",
+      "area": 32832.0,
+      "region": "01JDQKREGION0000000003",
+      "nearest_governorate": [
+        "01JDQKGOV000000000009",
+        "01JDQKGOV000000000010",
+        "01JDQKGOV000000000012",
+        "01JDQKGOV000000000001"
+      ],
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.governorate",
+    "pk": "01JDQKGOV000000000012",
+    "fields": {
+      "name_en": "Aqaba",
+      "name_ar": "العقبة",
+      "code": "JO-AQ",
+      "area": 6905.0,
+      "region": "01JDQKREGION0000000003",
+      "nearest_governorate": [
+        "01JDQKGOV000000000011",
+        "01JDQKGOV000000000009",
+        "01JDQKGOV000000000010"
+      ],
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  }
+]
