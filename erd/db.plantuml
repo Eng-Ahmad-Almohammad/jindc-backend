@@ -69,7 +69,6 @@ package "KPIs" {
         +identifier: str (unique)
         +name_en: str
         +name_ar: str
-        +arrow_color: enum("red","green")
     }
     ContentNode "1" -- "0..*" KPI : configured for
 }

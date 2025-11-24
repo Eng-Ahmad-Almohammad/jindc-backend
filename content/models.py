@@ -205,3 +205,62 @@ class CalendarEvent(MultiLangMixin, BaseModel):
     def __str__(self: "CalendarEvent") -> str:
         """Return string representation."""
         return f"{self.name_en} - {self.date}"
+
+class Region(MultiLangMixin, BaseModel):
+    """Region model."""
+
+    class Meta:
+        """Meta options."""
+
+        verbose_name = _("Region")
+        verbose_name_plural = _("Regions")
+    
+    def __str__(self: "Region") -> str:
+        """Return string representation."""
+        return f"{self.name_en}"
+
+class Governorate(MultiLangMixin, BaseModel):
+    """Governorate model."""
+
+    code = models.CharField(_("Code"), max_length=255)
+    area = models.FloatField(_("Area"), default=0.0)
+    nearest_governorate = models.ManyToManyField(
+        "self",
+        blank=True,
+    )
+    region = models.ForeignKey(
+        "Region",
+        on_delete=models.CASCADE,
+        related_name="governorates",
+        blank=False,
+        null=False,
+    )
+
+    def __str__(self: "Governorate") -> str:
+        """Return string representation."""
+        return f"{self.name_en}"
+
+    class Meta:
+        """Meta options."""
+
+        verbose_name = _("Governorate")
+        verbose_name_plural = _("Governorates")
+
+
+class District(MultiLangMixin, BaseModel):
+    """District model."""
+
+    governorate = models.ForeignKey(
+        "Governorate",
+        on_delete=models.CASCADE,
+        related_name="districts",
+        blank=False,
+        null=False,
+    )
+
+class MainPage(BaseModel):
+    """Main page model."""
+
+    def __str__(self: "MainPage") -> str:
+        """Return string representation."""
+        return f"{self.id}"

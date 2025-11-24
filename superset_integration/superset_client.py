@@ -255,7 +255,6 @@ class SupersetClient:
 
         datasets_url = f"{self.base_url}/api/v1/dataset/"
         headers = self._get_headers()
-
         query_payload = self._build_dataset_list_query(
             filters=filters,
             page=page,
@@ -344,6 +343,60 @@ class SupersetClient:
         logger.info("Retrieved dataset %s from Superset", dataset_id)
         return dataset
 
+    def get_dataset_data(
+        self: "SupersetClient",
+        dataset_id: int,
+        query_context: Optional[Dict[str, Any]] = None,
+        column: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Get actual data from a dataset using chart/data endpoint."""
+        if not self._is_token_valid():
+            self._authenticate()
+
+        data_url = f"{self.base_url}/api/v1/chart/data"
+        headers = self._get_headers()
+
+        # Default query context if not provided (for KPI queries - expects single value)
+        if not query_context:
+            columns = [column] if column else []
+            query_context = {
+                "datasource": {"id": dataset_id, "type": "table"},
+                "queries": [
+                    {
+                        "columns": columns,
+                        "metrics": [],
+                        "orderby": [],
+                        "filters": [],
+                        "row_limit": 1,
+                        "result_type": "results",
+                    },
+                ],
+                "result_format": "json",
+                "result_type": "results",
+            }
+
+        try:
+            print(query_context)
+            response = self.session.post(
+                data_url,
+                json=query_context,
+                headers=headers,
+                timeout=30,
+            )
+            response.raise_for_status()
+        except requests.RequestException as exc:
+            logger.error(
+                "Failed to fetch dataset data %s from Superset: %s",
+                dataset_id,
+                exc,
+            )
+            raise Exception(f"Failed to fetch dataset data: {exc}") from exc
+
+        result = response.json()
+
+        logger.info("Retrieved data for dataset %s from Superset", dataset_id)
+        return result
+
 
 class SupersetClientManager:
     """Superset client access helpers."""
@@ -389,3 +442,13 @@ class SupersetClientManager:
     ) -> Dict[str, Any]:
         """Get dataset details using client."""
         return cls.get_client().get_dataset_by_id(dataset_id)
+
+    @classmethod
+    def get_dataset_data(
+        cls: "SupersetClientManager",
+        dataset_id: int,
+        query_context: Optional[Dict[str, Any]] = None,
+        column: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Get dataset data using client."""
+        return cls.get_client().get_dataset_data(dataset_id, query_context, column)

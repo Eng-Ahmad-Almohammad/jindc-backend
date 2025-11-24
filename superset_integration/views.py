@@ -3,22 +3,29 @@
 import logging
 from typing import Any, Dict, List, Optional, Type
 
+from django.contrib.contenttypes.models import ContentType
+from django.db.models import QuerySet
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.generics import ListCreateAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import Serializer
 from rest_framework.views import APIView
 
-from .filters import DatasetFilter
-from .models import KPI, Dataset
+from content.models import ContentNode, Governorate, MainPage
+
+from django.shortcuts import get_object_or_404
+
+from .filters import DatasetFilter, KPIFilter
+from .models import Dataset, KPI, KPIPlacement
 from .serializers import (
     DatasetCreateSerializer,
     DatasetDetailSerializer,
     DatasetListSerializer,
-    KPICreateSerializer,
+    KPICreateUpdateSerializer,
     KPIDetailSerializer,
     KPIListSerializer,
     PublishDatasetSerializer,
@@ -26,7 +33,7 @@ from .serializers import (
     SupersetDatasetSerializer,
 )
 from .superset_client import SupersetClientManager
-
+from line_profiler import profile
 logger = logging.getLogger(__name__)
 
 
@@ -268,26 +275,149 @@ class DatasetViewSet(viewsets.ModelViewSet):
         return Response(serializer.data)
 
 
-class KPIViewSet(viewsets.ModelViewSet):
-    """ViewSet for managing KPIs."""
+class KPIListCreateView(ListCreateAPIView):
+    """List and create KPIs with place-based filtering."""
 
-    queryset = KPI.objects.all().select_related("node").order_by("-created_at")
+    queryset = KPI.objects.all().prefetch_related("placements__content_type").order_by("-created_at")
+    serializer_class = KPIListSerializer
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = KPIFilter
 
-    def get_serializer_class(self: "KPIViewSet") -> Type[Serializer]:
-        """Return appropriate serializer based on action."""
-        if self.action == "list":
-            return KPIListSerializer
-        elif self.action in ["create"]:
-            return KPICreateSerializer
+    def get(self: "KPIListCreateView", request: Request, *args: object, **kwargs: object) -> Response:
+        """List KPIs with validation of place filter."""
+        place = request.query_params.get("place")
+
+        # Validate place parameter
+        if not place:
+            return Response(
+                {"detail": ["The 'place' query parameter is required. Use 'place=main', 'place=gov&id=<id>', 'place=topic&id=<id>', or 'place=section&id=<id>'"]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Validate place type
+        valid_places = ["main", "gov", "topic", "section"]
+        if place not in valid_places:
+            return Response(
+                {"detail": [f"Invalid place type. Must be one of: {', '.join(valid_places)}"]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Validate required parameters based on place type
+        if place in ["gov", "topic", "section"]:
+            entity_id = request.query_params.get("id")
+            if not entity_id:
+                return Response(
+                    {"detail": [f"The 'id' query parameter is required when place='{place}'. Example: ?place={place}&id=<entity_id>"]},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        # Call parent get method (ListAPIView.get)
+        return super().get(request, *args, **kwargs)
+
+    def get_serializer_class(self: "KPIListCreateView"):
+        """Return appropriate serializer based on HTTP method."""
+        if self.request.method == "POST":
+            return KPICreateUpdateSerializer
+        return KPIListSerializer
+
+    def create(self: "KPIListCreateView", request: Request, *args: object, **kwargs: object) -> Response:
+        """Create a new KPI."""
+        serializer = self.get_serializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        kpi = serializer.save()
+
+        # Use detail serializer for response
+        detail_serializer = KPIDetailSerializer(kpi)
+        return Response(detail_serializer.data, status=status.HTTP_201_CREATED)
+
+
+class KPIRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
+    """Retrieve, update, or delete a specific KPI."""
+
+    queryset = KPI.objects.all().prefetch_related("placements__content_type")
+    serializer_class = KPIDetailSerializer
+    lookup_field = "id"
+
+    def get_serializer_class(self):
+        """Return appropriate serializer based on HTTP method."""
+        if self.request.method in ["PUT", "PATCH"]:
+            return KPICreateUpdateSerializer
         return KPIDetailSerializer
 
-    @action(detail=False, methods=["get"], url_path="by-node/(?P<node_id>[^/.]+)")
-    def by_node(
-        self: "KPIViewSet",
-        request: Request,
-        node_id: str | None = None,
-    ) -> Response:
-        """Get KPIs linked to a specific topic or section."""
-        kpis = self.queryset.filter(node_id=node_id)
-        serializer = self.get_serializer(kpis, many=True)
-        return Response(serializer.data)
+    def update(self: "KPIRetrieveUpdateDestroyView", request: Request, *args: object, **kwargs: object) -> Response:
+        """Update a KPI."""
+        partial = kwargs.pop("partial", False)
+        instance = self.get_object()
+        serializer = self.get_serializer(
+            instance,
+            data=request.data,
+            partial=partial,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+        updated_instance = serializer.save()
+
+        # Use detail serializer for response
+        detail_serializer = KPIDetailSerializer(updated_instance)
+        return Response(detail_serializer.data)
+
+
+class DatasetDataView(APIView):
+    """Get actual data from a published dataset."""
+    @profile
+    def get(self: "DatasetDataView", request: Request, dataset_id: str) -> Response:
+        """Get data for a dataset with optional query context."""
+        try:
+            # Get the dataset by ULID
+            dataset = get_object_or_404(
+                Dataset,
+                id=dataset_id,
+                is_published=True,
+            )
+
+            # Convert superset_dataset_id (string) to int for Superset API
+            try:
+                superset_id = int(dataset.superset_dataset_id)
+            except (ValueError, TypeError) as e:
+                return Response(
+                    {"error": f"Invalid Superset dataset ID: {str(e)}"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Get optional query context from request body
+            query_context = request.data.get("query_context")
+
+            # If no query context provided, build one from selected columns
+            if not query_context and dataset.selected_columns:
+                query_context = {
+                    "datasource": {
+                        "id": superset_id,
+                        "type": "table",
+                    },
+                    "queries": [
+                        {
+                            "columns": dataset.selected_columns,
+                            "metrics": [],
+                            "orderby": [],
+                            "filters": [],
+                            "is_rowcount": False,
+                            "result_type": "results",
+                        },
+                    ],
+                    "result_format": "json",
+                    "result_type": "results",
+                }
+
+            # Get dataset data from Superset
+            data = SupersetClientManager.get_dataset_data(
+                superset_id,
+                query_context,
+            )
+
+            return Response(data)
+
+        except Exception as e:
+            return Response(
+                {"error": f"Failed to fetch dataset data: {str(e)}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )

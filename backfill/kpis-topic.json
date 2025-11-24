@@ -1,0 +1,602 @@
+[
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000061",
+    "fields": {
+      "name_en": "Healthcare Facilities Count",
+      "name_ar": "عدد المرافق الصحية",
+      "description_en": "Total number of healthcare facilities",
+      "description_ar": "إجمالي عدد المرافق الصحية",
+      "superset_dataset_id": "30001",
+      "column": "facilities_count",
+      "has_arrow": true,
+      "last_value": "1,250",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000061",
+    "fields": {
+      "kpi": "01JDQKKPI000000000061",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0001TOPIC0000000001",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000062",
+    "fields": {
+      "name_en": "Healthcare Coverage Rate",
+      "name_ar": "معدل التغطية الصحية",
+      "description_en": "Percentage of population with healthcare coverage",
+      "description_ar": "نسبة السكان المغطاة بالرعاية الصحية",
+      "superset_dataset_id": "30002",
+      "column": "coverage_rate",
+      "has_arrow": true,
+      "last_value": "85.2%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000062",
+    "fields": {
+      "kpi": "01JDQKKPI000000000062",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0001TOPIC0000000001",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000063",
+    "fields": {
+      "name_en": "Medical Staff Count",
+      "name_ar": "عدد الكوادر الطبية",
+      "description_en": "Total number of medical professionals",
+      "description_ar": "إجمالي عدد المهنيين الطبيين",
+      "superset_dataset_id": "30003",
+      "column": "staff_count",
+      "has_arrow": false,
+      "last_value": "45,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000063",
+    "fields": {
+      "kpi": "01JDQKKPI000000000063",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0001TOPIC0000000001",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000064",
+    "fields": {
+      "name_en": "Patient Satisfaction Rate",
+      "name_ar": "معدل رضا المرضى",
+      "description_en": "Average patient satisfaction percentage",
+      "description_ar": "متوسط نسبة رضا المرضى",
+      "superset_dataset_id": "30004",
+      "column": "satisfaction_rate",
+      "has_arrow": true,
+      "last_value": "78.5%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000064",
+    "fields": {
+      "kpi": "01JDQKKPI000000000064",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0001TOPIC0000000001",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000065",
+    "fields": {
+      "name_en": "Education Enrollment Rate",
+      "name_ar": "معدل الالتحاق بالتعليم",
+      "description_en": "Percentage of eligible population enrolled in education",
+      "description_ar": "نسبة السكان المؤهلين المسجلين في التعليم",
+      "superset_dataset_id": "30005",
+      "column": "enrollment_rate",
+      "has_arrow": true,
+      "last_value": "92.5%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000065",
+    "fields": {
+      "kpi": "01JDQKKPI000000000065",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0002TOPIC0000000002",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000066",
+    "fields": {
+      "name_en": "School Count",
+      "name_ar": "عدد المدارس",
+      "description_en": "Total number of schools across all levels",
+      "description_ar": "إجمالي عدد المدارس في جميع المستويات",
+      "superset_dataset_id": "30006",
+      "column": "school_count",
+      "has_arrow": false,
+      "last_value": "5,200",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000066",
+    "fields": {
+      "kpi": "01JDQKKPI000000000066",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0002TOPIC0000000002",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000067",
+    "fields": {
+      "name_en": "Student-Teacher Ratio",
+      "name_ar": "نسبة الطلاب إلى المعلمين",
+      "description_en": "Average number of students per teacher",
+      "description_ar": "متوسط عدد الطلاب لكل معلم",
+      "superset_dataset_id": "30007",
+      "column": "student_teacher_ratio",
+      "has_arrow": true,
+      "last_value": "18:1",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000067",
+    "fields": {
+      "kpi": "01JDQKKPI000000000067",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0002TOPIC0000000002",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000068",
+    "fields": {
+      "name_en": "Graduation Rate",
+      "name_ar": "معدل التخرج",
+      "description_en": "Percentage of students completing their education",
+      "description_ar": "نسبة الطلاب الذين يكملون تعليمهم",
+      "superset_dataset_id": "30008",
+      "column": "graduation_rate",
+      "has_arrow": true,
+      "last_value": "88.3%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000068",
+    "fields": {
+      "kpi": "01JDQKKPI000000000068",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0002TOPIC0000000002",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000069",
+    "fields": {
+      "name_en": "Public Transport Routes",
+      "name_ar": "خطوط النقل العام",
+      "description_en": "Total number of public transportation routes",
+      "description_ar": "إجمالي عدد خطوط النقل العام",
+      "superset_dataset_id": "30009",
+      "column": "transport_routes",
+      "has_arrow": false,
+      "last_value": "450",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000069",
+    "fields": {
+      "kpi": "01JDQKKPI000000000069",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0003TOPIC0000000003",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000070",
+    "fields": {
+      "name_en": "Road Network Length",
+      "name_ar": "طول شبكة الطرق",
+      "description_en": "Total length of road network in kilometers",
+      "description_ar": "إجمالي طول شبكة الطرق بالكيلومترات",
+      "superset_dataset_id": "30010",
+      "column": "road_length",
+      "has_arrow": true,
+      "last_value": "8,500 km",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000070",
+    "fields": {
+      "kpi": "01JDQKKPI000000000070",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0003TOPIC0000000003",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000071",
+    "fields": {
+      "name_en": "Transportation Usage Rate",
+      "name_ar": "معدل استخدام النقل",
+      "description_en": "Percentage of population using public transportation",
+      "description_ar": "نسبة السكان الذين يستخدمون النقل العام",
+      "superset_dataset_id": "30011",
+      "column": "usage_rate",
+      "has_arrow": true,
+      "last_value": "42.5%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000071",
+    "fields": {
+      "kpi": "01JDQKKPI000000000071",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0003TOPIC0000000003",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000072",
+    "fields": {
+      "name_en": "Accident Rate",
+      "name_ar": "معدل الحوادث",
+      "description_en": "Number of transportation accidents per 1000 vehicles",
+      "description_ar": "عدد حوادث النقل لكل 1000 مركبة",
+      "superset_dataset_id": "30012",
+      "column": "accident_rate",
+      "has_arrow": true,
+      "last_value": "2.8",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000072",
+    "fields": {
+      "kpi": "01JDQKKPI000000000072",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0003TOPIC0000000003",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000073",
+    "fields": {
+      "name_en": "Housing Units Count",
+      "name_ar": "عدد الوحدات السكنية",
+      "description_en": "Total number of housing units",
+      "description_ar": "إجمالي عدد الوحدات السكنية",
+      "superset_dataset_id": "30013",
+      "column": "housing_units",
+      "has_arrow": true,
+      "last_value": "3,850,000",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000073",
+    "fields": {
+      "kpi": "01JDQKKPI000000000073",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0004TOPIC0000000004",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000074",
+    "fields": {
+      "name_en": "Housing Affordability Index",
+      "name_ar": "مؤشر القدرة على تحمل تكاليف الإسكان",
+      "description_en": "Housing affordability index score",
+      "description_ar": "درجة مؤشر القدرة على تحمل تكاليف الإسكان",
+      "superset_dataset_id": "30014",
+      "column": "affordability_index",
+      "has_arrow": true,
+      "last_value": "65.8",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000074",
+    "fields": {
+      "kpi": "01JDQKKPI000000000074",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0004TOPIC0000000004",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000075",
+    "fields": {
+      "name_en": "New Housing Projects",
+      "name_ar": "المشاريع السكنية الجديدة",
+      "description_en": "Number of new housing projects under development",
+      "description_ar": "عدد المشاريع السكنية الجديدة قيد التطوير",
+      "superset_dataset_id": "30015",
+      "column": "new_projects",
+      "has_arrow": false,
+      "last_value": "125",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000075",
+    "fields": {
+      "kpi": "01JDQKKPI000000000075",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0004TOPIC0000000004",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000076",
+    "fields": {
+      "name_en": "Housing Occupancy Rate",
+      "name_ar": "معدل إشغال المساكن",
+      "description_en": "Percentage of housing units occupied",
+      "description_ar": "نسبة الوحدات السكنية المشغولة",
+      "superset_dataset_id": "30016",
+      "column": "occupancy_rate",
+      "has_arrow": true,
+      "last_value": "94.2%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000076",
+    "fields": {
+      "kpi": "01JDQKKPI000000000076",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0004TOPIC0000000004",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000077",
+    "fields": {
+      "name_en": "GDP Growth Rate",
+      "name_ar": "معدل نمو الناتج المحلي الإجمالي",
+      "description_en": "Annual GDP growth percentage",
+      "description_ar": "نسبة نمو الناتج المحلي الإجمالي السنوي",
+      "superset_dataset_id": "30017",
+      "column": "gdp_growth",
+      "has_arrow": true,
+      "last_value": "2.5%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000077",
+    "fields": {
+      "kpi": "01JDQKKPI000000000077",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0005TOPIC0000000005",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000078",
+    "fields": {
+      "name_en": "Unemployment Rate",
+      "name_ar": "معدل البطالة",
+      "description_en": "Percentage of unemployed workforce",
+      "description_ar": "نسبة القوى العاملة العاطلة عن العمل",
+      "superset_dataset_id": "30018",
+      "column": "unemployment_rate",
+      "has_arrow": true,
+      "last_value": "14.2%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000078",
+    "fields": {
+      "kpi": "01JDQKKPI000000000078",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0005TOPIC0000000005",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000079",
+    "fields": {
+      "name_en": "Inflation Rate",
+      "name_ar": "معدل التضخم",
+      "description_en": "Annual inflation percentage",
+      "description_ar": "نسبة التضخم السنوي",
+      "superset_dataset_id": "30019",
+      "column": "inflation_rate",
+      "has_arrow": true,
+      "last_value": "3.8%",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000079",
+    "fields": {
+      "kpi": "01JDQKKPI000000000079",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0005TOPIC0000000005",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpi",
+    "pk": "01JDQKKPI000000000080",
+    "fields": {
+      "name_en": "Average Income",
+      "name_ar": "متوسط الدخل",
+      "description_en": "Average household income",
+      "description_ar": "متوسط دخل الأسرة",
+      "superset_dataset_id": "30020",
+      "column": "average_income",
+      "has_arrow": true,
+      "last_value": "JOD 850",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "superset_integration.kpiplacement",
+    "pk": "01JDQKPLACE0000000080",
+    "fields": {
+      "kpi": "01JDQKKPI000000000080",
+      "content_type": [
+        "content",
+        "contentnode"
+      ],
+      "object_id": "01JDQK0005TOPIC0000000005",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  }
+]

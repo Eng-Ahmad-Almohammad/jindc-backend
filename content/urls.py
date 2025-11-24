@@ -7,8 +7,10 @@ from .views import (
     CalendarEventViewSet,
     ContentTreeView,
     FolderViewSet,
+    GovernorateViewSet,
     SectionMetadataViewSet,
     SectionViewSet,
+    StatisticsView,
     TopicMetadataViewSet,
     TopicViewSet,
 )
@@ -17,6 +19,8 @@ from .views import (
 router = routers.SimpleRouter()
 router.register(r"topics", TopicViewSet, basename="topic")
 router.register(r"calendar-events", CalendarEventViewSet, basename="calendar-event")
+router.register(r"governorate", GovernorateViewSet, basename="governorate")
+
 
 # Create nested router for sections under topics
 topics_router = routers.NestedSimpleRouter(router, r"topics", lookup="topic")
@@ -44,4 +48,6 @@ urlpatterns = [
     path("", include(sections_router.urls)),
     # Tree view
     path("tree/", ContentTreeView.as_view(), name="content-tree"),
+    # Statistics view
+    path("statistics/", StatisticsView.as_view(), name="content-statistics"),
 ]

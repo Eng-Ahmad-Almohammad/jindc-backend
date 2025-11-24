@@ -1,0 +1,717 @@
+[
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000001",
+    "fields": {
+      "name_en": "Ajloun",
+      "name_ar": "قصبة عجلون",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000005",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000002",
+    "fields": {
+      "name_en": "Kofranjah",
+      "name_ar": "كفرنجة",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000005",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000003",
+    "fields": {
+      "name_en": "Jizeh",
+      "name_ar": "الجيزة",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000001",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000004",
+    "fields": {
+      "name_en": "Mowaqqar",
+      "name_ar": "الموقر",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000001",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000005",
+    "fields": {
+      "name_en": "Wadi Essier",
+      "name_ar": "وادي السير",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000001",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000006",
+    "fields": {
+      "name_en": "Sahab",
+      "name_ar": "سحاب",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000001",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000007",
+    "fields": {
+      "name_en": "Na'oor",
+      "name_ar": "ناعور",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000001",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000008",
+    "fields": {
+      "name_en": "Marka",
+      "name_ar": "ماركا",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000001",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000009",
+    "fields": {
+      "name_en": "Amman",
+      "name_ar": "قصبة عمان",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000001",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000010",
+    "fields": {
+      "name_en": "Jame'a",
+      "name_ar": "الجامعة",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000001",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000011",
+    "fields": {
+      "name_en": "Qweismeh",
+      "name_ar": "القويسمة",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000001",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000012",
+    "fields": {
+      "name_en": "Quairah",
+      "name_ar": "القويرة",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000012",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000013",
+    "fields": {
+      "name_en": "Aqaba",
+      "name_ar": "قصبة العقبة",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000012",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000014",
+    "fields": {
+      "name_en": "Bsaira",
+      "name_ar": "بصيرا",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000010",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000015",
+    "fields": {
+      "name_en": "Hesa",
+      "name_ar": "الحسا",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000010",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000016",
+    "fields": {
+      "name_en": "Tafeela",
+      "name_ar": "قصبة الطفيلة",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000010",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000017",
+    "fields": {
+      "name_en": "Hashmiyeh",
+      "name_ar": "الهاشمية",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000003",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000018",
+    "fields": {
+      "name_en": "Zarqa",
+      "name_ar": "قصبة الزرقاء",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000003",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000019",
+    "fields": {
+      "name_en": "Ruseifa",
+      "name_ar": "الرصيفة",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000003",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000020",
+    "fields": {
+      "name_en": "Salt",
+      "name_ar": "قصبة السلط",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000008",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000021",
+    "fields": {
+      "name_en": "Shooneh Janoobiyeh",
+      "name_ar": "الشونة الجنوبية",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000008",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000022",
+    "fields": {
+      "name_en": "Ain El-Basha",
+      "name_ar": "عين الباشا",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000008",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000023",
+    "fields": {
+      "name_en": "Mahes & Fohais",
+      "name_ar": "ماحص و الفحيص",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000008",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000024",
+    "fields": {
+      "name_en": "Dair Alla",
+      "name_ar": "دير علا",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000008",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000025",
+    "fields": {
+      "name_en": "Irbid",
+      "name_ar": "قصبة اربد",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000002",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000026",
+    "fields": {
+      "name_en": "Bani Obeid",
+      "name_ar": "بني عبيد",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000002",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000027",
+    "fields": {
+      "name_en": "Wastiyeh",
+      "name_ar": "الوسطية",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000002",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000028",
+    "fields": {
+      "name_en": "West Irbid",
+      "name_ar": "غرب اربد",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000002",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000029",
+    "fields": {
+      "name_en": "Ramtha",
+      "name_ar": "الرمثا",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000002",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000030",
+    "fields": {
+      "name_en": "Koora",
+      "name_ar": "الكورة",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000002",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000031",
+    "fields": {
+      "name_en": "Aghwar Shamaliya",
+      "name_ar": "الاغوار الشمالية",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000002",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000032",
+    "fields": {
+      "name_en": "Bani Kinanah",
+      "name_ar": "بني كنانة",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000002",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000033",
+    "fields": {
+      "name_en": "Mazar Shamali",
+      "name_ar": "المزار الشمالي",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000002",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000034",
+    "fields": {
+      "name_en": "Tayybeh",
+      "name_ar": "الطيبة",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000002",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000035",
+    "fields": {
+      "name_en": "almyrad",
+      "name_ar": "المعراض",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000006",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000036",
+    "fields": {
+      "name_en": "Jarash",
+      "name_ar": "قصبة جرش",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000006",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000037",
+    "fields": {
+      "name_en": "Aghwar Janoobiyeh",
+      "name_ar": "الأغوار الجنوبية",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000009",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000038",
+    "fields": {
+      "name_en": "Qatraneh",
+      "name_ar": "القطرانة",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000009",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000039",
+    "fields": {
+      "name_en": "Karak",
+      "name_ar": "قصبة الكرك",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000009",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000040",
+    "fields": {
+      "name_en": "Qasr",
+      "name_ar": "القصر",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000009",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000041",
+    "fields": {
+      "name_en": "Ayy",
+      "name_ar": "عي",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000009",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000042",
+    "fields": {
+      "name_en": "Faqqoo'",
+      "name_ar": "الفقوع",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000009",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000043",
+    "fields": {
+      "name_en": "Mo'ab",
+      "name_ar": "مؤاب",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000009",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000044",
+    "fields": {
+      "name_en": "Mazar Janoobi",
+      "name_ar": "المزار الجنوبي",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000009",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000045",
+    "fields": {
+      "name_en": "Badiya Shamaliya Gharbiya",
+      "name_ar": "البادية الشمالية الغربية",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000004",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000046",
+    "fields": {
+      "name_en": "Mafraq",
+      "name_ar": "قصبة المفرق",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000004",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000047",
+    "fields": {
+      "name_en": "Badiya Shamaliya",
+      "name_ar": "البادية الشمالية",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000004",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000048",
+    "fields": {
+      "name_en": "Bal'ama",
+      "name_ar": "بلعما",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000004",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000049",
+    "fields": {
+      "name_en": "Rwaished",
+      "name_ar": "الرويشد",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000004",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000050",
+    "fields": {
+      "name_en": "Dhiban",
+      "name_ar": "ذيبان",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000007",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000051",
+    "fields": {
+      "name_en": "Madaba",
+      "name_ar": "قصبة مادبا",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000007",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000052",
+    "fields": {
+      "name_en": "Al Husayniya Distrtict",
+      "name_ar": "الحسينية",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000011",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000053",
+    "fields": {
+      "name_en": "Ash Shubak",
+      "name_ar": "الشوبك",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000011",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000054",
+    "fields": {
+      "name_en": "Ma'an",
+      "name_ar": "قصبة معان",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000011",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  },
+  {
+    "model": "content.district",
+    "pk": "01JDQKDIST000055",
+    "fields": {
+      "name_en": "Petra",
+      "name_ar": "البتراء",
+      "description_en": "",
+      "description_ar": "",
+      "governorate": "01JDQKGOV000000000011",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    }
+  }
+]
