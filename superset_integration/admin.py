@@ -110,6 +110,7 @@ class KPIAdmin(admin.ModelAdmin):
     list_display = [
         "name_en",
         "superset_dataset_id",
+        "icon",
         "has_arrow",
         "last_value",
         "created_at",
@@ -122,6 +123,7 @@ class KPIAdmin(admin.ModelAdmin):
         "description_en",
         "description_ar",
         "last_value",
+        "icon",
     ]
     readonly_fields = ["id", "created_at", "updated_at"]
     inlines = [KPIPlacementInline]
@@ -151,9 +153,9 @@ class KPIAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Arrow Indicator Settings",
+            "Display Settings",
             {
-                "fields": ["has_arrow", "last_value"],
+                "fields": ["icon", "has_arrow", "last_value"],
             },
         ),
         (

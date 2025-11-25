@@ -353,6 +353,7 @@ class KPIListSerializer(serializers.ModelSerializer):
             "column",
             "has_arrow",
             "last_value",
+            "icon",
             "value",
             "placements_count",
             "placements",
@@ -392,6 +393,7 @@ class KPIDetailSerializer(serializers.ModelSerializer):
             "column",
             "has_arrow",
             "last_value",
+            "icon",
             "value",
             "placements",
             "created_at",
@@ -452,6 +454,7 @@ class KPICreateUpdateSerializer(serializers.ModelSerializer):
             "superset_dataset_id",
             "column",
             "has_arrow",
+            "icon",
             "placements",
         ]
 
