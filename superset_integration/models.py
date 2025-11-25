@@ -99,6 +99,13 @@ class KPI(MultiLangMixin, BaseModel):
 
     last_value = models.CharField(blank=True, null=True, max_length=255)
 
+    icon = models.CharField(
+        _("Icon"),
+        max_length=100,
+        blank=False,
+        null=False,
+        help_text=_("Lucide icon name (e.g., 'home', 'user', 'settings')"),
+    )
     class Meta:
         """Meta options."""
 

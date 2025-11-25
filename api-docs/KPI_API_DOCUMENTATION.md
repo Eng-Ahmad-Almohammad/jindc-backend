@@ -61,6 +61,7 @@ All endpoints are under `/api/v1/superset/` (exact base path may vary based on y
     "superset_dataset_id": "12345",
     "has_arrow": true,
     "last_value": "11,500,000",
+    "icon": "users",
     "placements_count": 2,
     "placements": [
       {
@@ -104,6 +105,7 @@ All endpoints are under `/api/v1/superset/` (exact base path may vary based on y
 - `superset_dataset_id`: String (required, max 100 characters, unique) - Superset dataset ID
 - `has_arrow`: Boolean (default: false) - Whether to display an arrow indicator
 - `last_value`: String (optional, max 255 characters) - Last calculated value for the KPI
+- `icon`: String (required, max 100 characters) - Lucide icon name (e.g., 'home', 'user', 'settings')
 - `placements_count`: Integer (computed, read-only) - Number of places this KPI is placed on
 - `placements`: Array (read-only) - List of placement information
   - `id`: String - Placement ID
@@ -172,6 +174,7 @@ All endpoints are under `/api/v1/superset/` (exact base path may vary based on y
   "superset_dataset_id": "12345",
   "has_arrow": true,
   "last_value": "11,500,000",
+  "icon": "users",
   "placements": [
     {
       "id": "01JDQKPLACE0000000001",
@@ -215,6 +218,7 @@ All endpoints are under `/api/v1/superset/` (exact base path may vary based on y
   "description_ar": "عدد إجمالي السكان",
   "superset_dataset_id": "12345",
   "has_arrow": true,
+  "icon": "users",
   "placements": [
     {
       "place": "main"
@@ -266,6 +270,9 @@ All endpoints are under `/api/v1/superset/` (exact base path may vary based on y
   - Can be null, empty string, or omitted
 - `has_arrow` (Boolean)
   - Defaults to `false` if omitted
+- `icon` (String, max 100 characters)
+  - Required - Lucide icon name (e.g., 'home', 'user', 'settings')
+  - Cannot be empty string
 - `placements` (Array of Placement Objects) - **Optional for PATCH**
   - If omitted: existing placements are kept
   - If provided: all existing placements are deleted and replaced with new ones
@@ -291,6 +298,7 @@ Returns the created KPI with all placements (placements are always included sinc
   "superset_dataset_id": "12345",
   "has_arrow": true,
   "last_value": null,
+  "icon": "users",
   "placements": [
     {
       "id": "01JDQKPLACE0000000001",
@@ -401,7 +409,8 @@ Returns the created KPI with all placements (placements are always included sinc
 ```json
 {
   "last_value": "12,000,000",
-  "has_arrow": false
+  "has_arrow": false,
+  "icon": "trending-up"
 }
 ```
 
@@ -410,6 +419,7 @@ Returns the created KPI with all placements (placements are always included sinc
 ```json
 {
   "last_value": "12,000,000",
+  "icon": "trending-up",
   "placements": [
     {
       "place": "main"
@@ -510,6 +520,7 @@ fetch("/api/v1/superset/kpis/", {
     description_ar: "عدد إجمالي السكان",
     superset_dataset_id: "12345",
     has_arrow: true,
+    icon: "users",
     placements: [
       { place: "main" },
       { place: "gov", id: "01JDQKGOV000000000001" },
@@ -557,6 +568,7 @@ fetch("/api/v1/superset/kpis/01JDQKKPI000000000001/", {
   body: JSON.stringify({
     last_value: "12,000,000",
     has_arrow: false,
+    icon: "trending-up",
   }),
 })
   .then((response) => response.json())
@@ -607,6 +619,7 @@ interface KPI {
   superset_dataset_id: string;
   has_arrow: boolean;
   last_value: string | null;
+  icon: string;
   placements?: KPIPlacement[];
   placements_count?: number;
   created_at: string;
@@ -621,6 +634,7 @@ interface KPICreate {
   superset_dataset_id: string;
   has_arrow?: boolean;
   last_value?: string | null;
+  icon: string;
   placements: KPIPlacementData[]; // Required for POST/PUT
 }
 
@@ -632,6 +646,7 @@ interface KPIUpdate {
   superset_dataset_id?: string;
   has_arrow?: boolean;
   last_value?: string | null;
+  icon?: string;
   placements?: KPIPlacementData[]; // Optional for PATCH
 }
 
@@ -673,6 +688,13 @@ Before sending a POST request to `/kpis/`:
 
   - [ ] Field is optional
   - [ ] Length is 255 characters or less if provided
+
+- [ ] **icon validation:**
+
+  - [ ] Field is present and not empty
+  - [ ] Length is 100 characters or less
+  - [ ] Field is a string
+  - [ ] Valid Lucide icon name
 
 - [ ] **placements validation:**
   - [ ] Field is **required** for POST/PUT
@@ -766,6 +788,7 @@ const createKPI = async () => {
       name_ar: "نمو الناتج المحلي الإجمالي",
       superset_dataset_id: "67890",
       has_arrow: true,
+      icon: "trending-up",
       placements: [
         { place: "main" },
         { place: "gov", id: "01JDQKGOV000000000001" },
@@ -792,6 +815,7 @@ fetch(`/api/v1/superset/kpis/${kpiId}/`, {
     name_en: "Updated KPI Name",
     name_ar: "اسم محدث",
     superset_dataset_id: "12345",
+    icon: "bar-chart",
     placements: [
       { place: "main" },
       { place: "gov", id: "01JDQKGOV000000000001" },

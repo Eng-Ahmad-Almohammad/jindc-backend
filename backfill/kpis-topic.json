@@ -11,6 +11,7 @@
       "column": "facilities_count",
       "has_arrow": true,
       "last_value": "1,250",
+      "icon": "heart",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -20,10 +21,7 @@
     "pk": "01JDQKPLACE0000000061",
     "fields": {
       "kpi": "01JDQKKPI000000000061",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0001TOPIC0000000001",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -41,6 +39,7 @@
       "column": "coverage_rate",
       "has_arrow": true,
       "last_value": "85.2%",
+      "icon": "heart",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -50,10 +49,7 @@
     "pk": "01JDQKPLACE0000000062",
     "fields": {
       "kpi": "01JDQKKPI000000000062",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0001TOPIC0000000001",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -71,6 +67,7 @@
       "column": "staff_count",
       "has_arrow": false,
       "last_value": "45,000",
+      "icon": "heart",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -80,10 +77,7 @@
     "pk": "01JDQKPLACE0000000063",
     "fields": {
       "kpi": "01JDQKKPI000000000063",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0001TOPIC0000000001",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -101,6 +95,7 @@
       "column": "satisfaction_rate",
       "has_arrow": true,
       "last_value": "78.5%",
+      "icon": "heart",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -110,10 +105,7 @@
     "pk": "01JDQKPLACE0000000064",
     "fields": {
       "kpi": "01JDQKKPI000000000064",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0001TOPIC0000000001",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -131,6 +123,7 @@
       "column": "enrollment_rate",
       "has_arrow": true,
       "last_value": "92.5%",
+      "icon": "graduation-cap",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -140,10 +133,7 @@
     "pk": "01JDQKPLACE0000000065",
     "fields": {
       "kpi": "01JDQKKPI000000000065",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0002TOPIC0000000002",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -161,6 +151,7 @@
       "column": "school_count",
       "has_arrow": false,
       "last_value": "5,200",
+      "icon": "graduation-cap",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -170,10 +161,7 @@
     "pk": "01JDQKPLACE0000000066",
     "fields": {
       "kpi": "01JDQKKPI000000000066",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0002TOPIC0000000002",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -191,6 +179,7 @@
       "column": "student_teacher_ratio",
       "has_arrow": true,
       "last_value": "18:1",
+      "icon": "graduation-cap",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -200,10 +189,7 @@
     "pk": "01JDQKPLACE0000000067",
     "fields": {
       "kpi": "01JDQKKPI000000000067",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0002TOPIC0000000002",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -221,6 +207,7 @@
       "column": "graduation_rate",
       "has_arrow": true,
       "last_value": "88.3%",
+      "icon": "graduation-cap",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -230,10 +217,7 @@
     "pk": "01JDQKPLACE0000000068",
     "fields": {
       "kpi": "01JDQKKPI000000000068",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0002TOPIC0000000002",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -251,6 +235,7 @@
       "column": "transport_routes",
       "has_arrow": false,
       "last_value": "450",
+      "icon": "bus",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -260,10 +245,7 @@
     "pk": "01JDQKPLACE0000000069",
     "fields": {
       "kpi": "01JDQKKPI000000000069",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0003TOPIC0000000003",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -281,6 +263,7 @@
       "column": "road_length",
       "has_arrow": true,
       "last_value": "8,500 km",
+      "icon": "map",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -290,10 +273,7 @@
     "pk": "01JDQKPLACE0000000070",
     "fields": {
       "kpi": "01JDQKKPI000000000070",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0003TOPIC0000000003",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -311,6 +291,7 @@
       "column": "usage_rate",
       "has_arrow": true,
       "last_value": "42.5%",
+      "icon": "bus",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -320,10 +301,7 @@
     "pk": "01JDQKPLACE0000000071",
     "fields": {
       "kpi": "01JDQKKPI000000000071",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0003TOPIC0000000003",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -341,6 +319,7 @@
       "column": "accident_rate",
       "has_arrow": true,
       "last_value": "2.8",
+      "icon": "map",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -350,10 +329,7 @@
     "pk": "01JDQKPLACE0000000072",
     "fields": {
       "kpi": "01JDQKKPI000000000072",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0003TOPIC0000000003",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -371,6 +347,7 @@
       "column": "housing_units",
       "has_arrow": true,
       "last_value": "3,850,000",
+      "icon": "home",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -380,10 +357,7 @@
     "pk": "01JDQKPLACE0000000073",
     "fields": {
       "kpi": "01JDQKKPI000000000073",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0004TOPIC0000000004",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -401,6 +375,7 @@
       "column": "affordability_index",
       "has_arrow": true,
       "last_value": "65.8",
+      "icon": "home",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -410,10 +385,7 @@
     "pk": "01JDQKPLACE0000000074",
     "fields": {
       "kpi": "01JDQKKPI000000000074",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0004TOPIC0000000004",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -431,6 +403,7 @@
       "column": "new_projects",
       "has_arrow": false,
       "last_value": "125",
+      "icon": "home",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -440,10 +413,7 @@
     "pk": "01JDQKPLACE0000000075",
     "fields": {
       "kpi": "01JDQKKPI000000000075",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0004TOPIC0000000004",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -461,6 +431,7 @@
       "column": "occupancy_rate",
       "has_arrow": true,
       "last_value": "94.2%",
+      "icon": "home",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -470,10 +441,7 @@
     "pk": "01JDQKPLACE0000000076",
     "fields": {
       "kpi": "01JDQKKPI000000000076",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0004TOPIC0000000004",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -491,6 +459,7 @@
       "column": "gdp_growth",
       "has_arrow": true,
       "last_value": "2.5%",
+      "icon": "trending-up",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -500,10 +469,7 @@
     "pk": "01JDQKPLACE0000000077",
     "fields": {
       "kpi": "01JDQKKPI000000000077",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0005TOPIC0000000005",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -521,6 +487,7 @@
       "column": "unemployment_rate",
       "has_arrow": true,
       "last_value": "14.2%",
+      "icon": "briefcase",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -530,10 +497,7 @@
     "pk": "01JDQKPLACE0000000078",
     "fields": {
       "kpi": "01JDQKKPI000000000078",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0005TOPIC0000000005",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -551,6 +515,7 @@
       "column": "inflation_rate",
       "has_arrow": true,
       "last_value": "3.8%",
+      "icon": "trending-up",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -560,10 +525,7 @@
     "pk": "01JDQKPLACE0000000079",
     "fields": {
       "kpi": "01JDQKKPI000000000079",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0005TOPIC0000000005",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -581,6 +543,7 @@
       "column": "average_income",
       "has_arrow": true,
       "last_value": "JOD 850",
+      "icon": "dollar-sign",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -590,10 +553,7 @@
     "pk": "01JDQKPLACE0000000080",
     "fields": {
       "kpi": "01JDQKKPI000000000080",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK0005TOPIC0000000005",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"

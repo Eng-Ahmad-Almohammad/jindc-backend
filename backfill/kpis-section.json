@@ -11,6 +11,7 @@
       "column": "hospitals_count",
       "has_arrow": true,
       "last_value": "125",
+      "icon": "heart",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -20,10 +21,7 @@
     "pk": "01JDQKPLACE0000000081",
     "fields": {
       "kpi": "01JDQKKPI000000000081",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1001SECTION00000001",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -41,6 +39,7 @@
       "column": "bed_capacity",
       "has_arrow": false,
       "last_value": "15,500",
+      "icon": "heart",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -50,10 +49,7 @@
     "pk": "01JDQKPLACE0000000082",
     "fields": {
       "kpi": "01JDQKKPI000000000082",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1001SECTION00000001",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -71,6 +67,7 @@
       "column": "occupancy_rate",
       "has_arrow": true,
       "last_value": "78.5%",
+      "icon": "heart",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -80,10 +77,7 @@
     "pk": "01JDQKPLACE0000000083",
     "fields": {
       "kpi": "01JDQKKPI000000000083",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1001SECTION00000001",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -101,6 +95,7 @@
       "column": "avg_stay_days",
       "has_arrow": true,
       "last_value": "4.2 days",
+      "icon": "heart",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -110,10 +105,7 @@
     "pk": "01JDQKPLACE0000000084",
     "fields": {
       "kpi": "01JDQKKPI000000000084",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1001SECTION00000001",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -131,6 +123,7 @@
       "column": "centers_count",
       "has_arrow": true,
       "last_value": "850",
+      "icon": "heart",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -140,10 +133,7 @@
     "pk": "01JDQKPLACE0000000085",
     "fields": {
       "kpi": "01JDQKKPI000000000085",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1002SECTION00000002",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -161,6 +151,7 @@
       "column": "visits_count",
       "has_arrow": false,
       "last_value": "8,500,000",
+      "icon": "heart",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -170,10 +161,7 @@
     "pk": "01JDQKPLACE0000000086",
     "fields": {
       "kpi": "01JDQKKPI000000000086",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1002SECTION00000002",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -191,6 +179,7 @@
       "column": "coverage_rate",
       "has_arrow": true,
       "last_value": "92.8%",
+      "icon": "heart",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -200,10 +189,7 @@
     "pk": "01JDQKPLACE0000000087",
     "fields": {
       "kpi": "01JDQKKPI000000000087",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1002SECTION00000002",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -221,6 +207,7 @@
       "column": "wait_time",
       "has_arrow": true,
       "last_value": "18 minutes",
+      "icon": "activity",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -230,10 +217,7 @@
     "pk": "01JDQKPLACE0000000088",
     "fields": {
       "kpi": "01JDQKKPI000000000088",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1002SECTION00000002",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -251,6 +235,7 @@
       "column": "staff_count",
       "has_arrow": false,
       "last_value": "45,000",
+      "icon": "heart",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -260,10 +245,7 @@
     "pk": "01JDQKPLACE0000000089",
     "fields": {
       "kpi": "01JDQKKPI000000000089",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1003SECTION00000003",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -281,6 +263,7 @@
       "column": "doctors_count",
       "has_arrow": true,
       "last_value": "18,500",
+      "icon": "activity",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -290,10 +273,7 @@
     "pk": "01JDQKPLACE0000000090",
     "fields": {
       "kpi": "01JDQKKPI000000000090",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1003SECTION00000003",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -311,6 +291,7 @@
       "column": "nurses_count",
       "has_arrow": true,
       "last_value": "22,000",
+      "icon": "activity",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -320,10 +301,7 @@
     "pk": "01JDQKPLACE0000000091",
     "fields": {
       "kpi": "01JDQKKPI000000000091",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1003SECTION00000003",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -341,6 +319,7 @@
       "column": "patient_staff_ratio",
       "has_arrow": true,
       "last_value": "255:1",
+      "icon": "heart",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -350,10 +329,7 @@
     "pk": "01JDQKPLACE0000000092",
     "fields": {
       "kpi": "01JDQKKPI000000000092",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1003SECTION00000003",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -371,6 +347,7 @@
       "column": "schools_count",
       "has_arrow": true,
       "last_value": "2,850",
+      "icon": "graduation-cap",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -380,10 +357,7 @@
     "pk": "01JDQKPLACE0000000093",
     "fields": {
       "kpi": "01JDQKKPI000000000093",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1004SECTION00000004",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -401,6 +375,7 @@
       "column": "enrollment",
       "has_arrow": false,
       "last_value": "1,850,000",
+      "icon": "graduation-cap",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -410,10 +385,7 @@
     "pk": "01JDQKPLACE0000000094",
     "fields": {
       "kpi": "01JDQKKPI000000000094",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1004SECTION00000004",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -431,6 +403,7 @@
       "column": "student_teacher_ratio",
       "has_arrow": true,
       "last_value": "18:1",
+      "icon": "graduation-cap",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -440,10 +413,7 @@
     "pk": "01JDQKPLACE0000000095",
     "fields": {
       "kpi": "01JDQKKPI000000000095",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1004SECTION00000004",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -461,6 +431,7 @@
       "column": "infrastructure_quality",
       "has_arrow": true,
       "last_value": "82.5%",
+      "icon": "graduation-cap",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -470,10 +441,7 @@
     "pk": "01JDQKPLACE0000000096",
     "fields": {
       "kpi": "01JDQKKPI000000000096",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1004SECTION00000004",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -491,6 +459,7 @@
       "column": "universities_count",
       "has_arrow": true,
       "last_value": "32",
+      "icon": "activity",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -500,10 +469,7 @@
     "pk": "01JDQKPLACE0000000097",
     "fields": {
       "kpi": "01JDQKKPI000000000097",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1005SECTION00000005",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -521,6 +487,7 @@
       "column": "enrollment",
       "has_arrow": false,
       "last_value": "250,000",
+      "icon": "graduation-cap",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -530,10 +497,7 @@
     "pk": "01JDQKPLACE0000000098",
     "fields": {
       "kpi": "01JDQKKPI000000000098",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1005SECTION00000005",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -551,6 +515,7 @@
       "column": "graduation_rate",
       "has_arrow": true,
       "last_value": "88.3%",
+      "icon": "graduation-cap",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -560,10 +525,7 @@
     "pk": "01JDQKPLACE0000000099",
     "fields": {
       "kpi": "01JDQKKPI000000000099",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1005SECTION00000005",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -581,6 +543,7 @@
       "column": "publications",
       "has_arrow": true,
       "last_value": "3,250",
+      "icon": "graduation-cap",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -590,10 +553,7 @@
     "pk": "01JDQKPLACE0000000100",
     "fields": {
       "kpi": "01JDQKKPI000000000100",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1005SECTION00000005",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -611,6 +571,7 @@
       "column": "total_enrollment",
       "has_arrow": true,
       "last_value": "2,100,000",
+      "icon": "graduation-cap",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -620,10 +581,7 @@
     "pk": "01JDQKPLACE0000000101",
     "fields": {
       "kpi": "01JDQKKPI000000000101",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1006SECTION00000006",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -641,6 +599,7 @@
       "column": "growth_rate",
       "has_arrow": true,
       "last_value": "3.2%",
+      "icon": "graduation-cap",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -650,10 +609,7 @@
     "pk": "01JDQKPLACE0000000102",
     "fields": {
       "kpi": "01JDQKKPI000000000102",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1006SECTION00000006",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -671,6 +627,7 @@
       "column": "attendance_rate",
       "has_arrow": true,
       "last_value": "94.5%",
+      "icon": "graduation-cap",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -680,10 +637,7 @@
     "pk": "01JDQKPLACE0000000103",
     "fields": {
       "kpi": "01JDQKKPI000000000103",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1006SECTION00000006",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -701,6 +655,7 @@
       "column": "dropout_rate",
       "has_arrow": true,
       "last_value": "2.8%",
+      "icon": "graduation-cap",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -710,10 +665,7 @@
     "pk": "01JDQKPLACE0000000104",
     "fields": {
       "kpi": "01JDQKKPI000000000104",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1006SECTION00000006",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -731,6 +683,7 @@
       "column": "routes_count",
       "has_arrow": false,
       "last_value": "450",
+      "icon": "bus",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -740,10 +693,7 @@
     "pk": "01JDQKPLACE0000000105",
     "fields": {
       "kpi": "01JDQKKPI000000000105",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1007SECTION00000007",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -761,6 +711,7 @@
       "column": "daily_ridership",
       "has_arrow": true,
       "last_value": "450,000",
+      "icon": "map",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -770,10 +721,7 @@
     "pk": "01JDQKPLACE0000000106",
     "fields": {
       "kpi": "01JDQKKPI000000000106",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1007SECTION00000007",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -791,6 +739,7 @@
       "column": "fleet_size",
       "has_arrow": true,
       "last_value": "2,850",
+      "icon": "map",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -800,10 +749,7 @@
     "pk": "01JDQKPLACE0000000107",
     "fields": {
       "kpi": "01JDQKKPI000000000107",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1007SECTION00000007",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -821,6 +767,7 @@
       "column": "on_time_performance",
       "has_arrow": true,
       "last_value": "87.5%",
+      "icon": "map",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -830,10 +777,7 @@
     "pk": "01JDQKPLACE0000000108",
     "fields": {
       "kpi": "01JDQKKPI000000000108",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1007SECTION00000007",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -851,6 +795,7 @@
       "column": "road_length",
       "has_arrow": false,
       "last_value": "8,500 km",
+      "icon": "map",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -860,10 +805,7 @@
     "pk": "01JDQKPLACE0000000109",
     "fields": {
       "kpi": "01JDQKKPI000000000109",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1008SECTION00000008",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -881,6 +823,7 @@
       "column": "highway_length",
       "has_arrow": true,
       "last_value": "2,850 km",
+      "icon": "activity",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -890,10 +833,7 @@
     "pk": "01JDQKPLACE0000000110",
     "fields": {
       "kpi": "01JDQKKPI000000000110",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1008SECTION00000008",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -911,6 +851,7 @@
       "column": "quality_index",
       "has_arrow": true,
       "last_value": "82.5",
+      "icon": "map",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -920,10 +861,7 @@
     "pk": "01JDQKPLACE0000000111",
     "fields": {
       "kpi": "01JDQKKPI000000000111",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1008SECTION00000008",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -941,6 +879,7 @@
       "column": "maintenance_rate",
       "has_arrow": true,
       "last_value": "75.8%",
+      "icon": "map",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -950,10 +889,7 @@
     "pk": "01JDQKPLACE0000000112",
     "fields": {
       "kpi": "01JDQKKPI000000000112",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1008SECTION00000008",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -971,6 +907,7 @@
       "column": "units_count",
       "has_arrow": true,
       "last_value": "1,250,000",
+      "icon": "home",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -980,10 +917,7 @@
     "pk": "01JDQKPLACE0000000113",
     "fields": {
       "kpi": "01JDQKKPI000000000113",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1009SECTION00000009",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -1001,6 +935,7 @@
       "column": "occupancy_rate",
       "has_arrow": true,
       "last_value": "94.2%",
+      "icon": "home",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -1010,10 +945,7 @@
     "pk": "01JDQKPLACE0000000114",
     "fields": {
       "kpi": "01JDQKKPI000000000114",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1009SECTION00000009",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -1031,6 +963,7 @@
       "column": "avg_unit_size",
       "has_arrow": false,
       "last_value": "125 m²",
+      "icon": "activity",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -1040,10 +973,7 @@
     "pk": "01JDQKPLACE0000000115",
     "fields": {
       "kpi": "01JDQKKPI000000000115",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1009SECTION00000009",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -1061,6 +991,7 @@
       "column": "affordability_index",
       "has_arrow": true,
       "last_value": "65.8",
+      "icon": "home",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -1070,10 +1001,7 @@
     "pk": "01JDQKPLACE0000000116",
     "fields": {
       "kpi": "01JDQKKPI000000000116",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1009SECTION00000009",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -1091,6 +1019,7 @@
       "column": "projects_count",
       "has_arrow": true,
       "last_value": "125",
+      "icon": "home",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -1100,10 +1029,7 @@
     "pk": "01JDQKPLACE0000000117",
     "fields": {
       "kpi": "01JDQKKPI000000000117",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1010SECTION00000010",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -1121,6 +1047,7 @@
       "column": "units_under_construction",
       "has_arrow": false,
       "last_value": "85,000",
+      "icon": "home",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -1130,10 +1057,7 @@
     "pk": "01JDQKPLACE0000000118",
     "fields": {
       "kpi": "01JDQKKPI000000000118",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1010SECTION00000010",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -1151,6 +1075,7 @@
       "column": "completion_rate",
       "has_arrow": true,
       "last_value": "78.5%",
+      "icon": "activity",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -1160,10 +1085,7 @@
     "pk": "01JDQKPLACE0000000119",
     "fields": {
       "kpi": "01JDQKKPI000000000119",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1010SECTION00000010",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -1181,6 +1103,7 @@
       "column": "investment_amount",
       "has_arrow": true,
       "last_value": "JOD 2.5B",
+      "icon": "home",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -1190,10 +1113,7 @@
     "pk": "01JDQKPLACE0000000120",
     "fields": {
       "kpi": "01JDQKKPI000000000120",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1010SECTION00000010",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -1211,6 +1131,7 @@
       "column": "gdp_value",
       "has_arrow": false,
       "last_value": "JOD 45.2B",
+      "icon": "trending-up",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -1220,10 +1141,7 @@
     "pk": "01JDQKPLACE0000000121",
     "fields": {
       "kpi": "01JDQKKPI000000000121",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1011SECTION00000011",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -1241,6 +1159,7 @@
       "column": "gdp_growth",
       "has_arrow": true,
       "last_value": "2.5%",
+      "icon": "trending-up",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -1250,10 +1169,7 @@
     "pk": "01JDQKPLACE0000000122",
     "fields": {
       "kpi": "01JDQKKPI000000000122",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1011SECTION00000011",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -1271,6 +1187,7 @@
       "column": "gdp_per_capita",
       "has_arrow": true,
       "last_value": "JOD 3,930",
+      "icon": "trending-up",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -1280,10 +1197,7 @@
     "pk": "01JDQKPLACE0000000123",
     "fields": {
       "kpi": "01JDQKKPI000000000123",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1011SECTION00000011",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -1301,6 +1215,7 @@
       "column": "growth_index",
       "has_arrow": true,
       "last_value": "72.5",
+      "icon": "trending-up",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -1310,10 +1225,7 @@
     "pk": "01JDQKPLACE0000000124",
     "fields": {
       "kpi": "01JDQKKPI000000000124",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1011SECTION00000011",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -1331,6 +1243,7 @@
       "column": "employment_rate",
       "has_arrow": true,
       "last_value": "85.8%",
+      "icon": "briefcase",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -1340,10 +1253,7 @@
     "pk": "01JDQKPLACE0000000125",
     "fields": {
       "kpi": "01JDQKKPI000000000125",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1012SECTION00000012",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -1361,6 +1271,7 @@
       "column": "unemployment_rate",
       "has_arrow": true,
       "last_value": "14.2%",
+      "icon": "briefcase",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -1370,10 +1281,7 @@
     "pk": "01JDQKPLACE0000000126",
     "fields": {
       "kpi": "01JDQKKPI000000000126",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1012SECTION00000012",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -1391,6 +1299,7 @@
       "column": "participation_rate",
       "has_arrow": false,
       "last_value": "42.5%",
+      "icon": "briefcase",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -1400,10 +1309,7 @@
     "pk": "01JDQKPLACE0000000127",
     "fields": {
       "kpi": "01JDQKKPI000000000127",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1012SECTION00000012",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
@@ -1421,6 +1327,7 @@
       "column": "average_salary",
       "has_arrow": true,
       "last_value": "JOD 650",
+      "icon": "briefcase",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
     }
@@ -1430,10 +1337,7 @@
     "pk": "01JDQKPLACE0000000128",
     "fields": {
       "kpi": "01JDQKKPI000000000128",
-      "content_type": [
-        "content",
-        "contentnode"
-      ],
+      "content_type": ["content", "contentnode"],
       "object_id": "01JDQK1012SECTION00000012",
       "created_at": "2025-11-22T12:00:00Z",
       "updated_at": "2025-11-22T12:00:00Z"
