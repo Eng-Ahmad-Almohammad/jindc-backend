@@ -19,4 +19,3 @@ class GovernorateFilter(django_filters.FilterSet):
 
         model = Governorate
         fields = ["code"]
-

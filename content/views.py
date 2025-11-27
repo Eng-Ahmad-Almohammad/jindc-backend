@@ -12,9 +12,10 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from superset_integration.models import Dataset
+
 from .filters import GovernorateFilter
 from .models import CalendarEvent, ContentNode, Governorate, SectionMetadata, TopicMetadata
-from superset_integration.models import Dataset
 from .serializers import (
     CalendarEventSerializer,
     ContentNodeCreateSerializer,
@@ -76,10 +77,14 @@ class SectionViewSet(viewsets.ModelViewSet):
     def get_queryset(self: "SectionViewSet") -> QuerySet[ContentNode]:
         """Get sections for a specific topic."""
         topic_id = self.kwargs.get("topic_pk")
-        queryset = ContentNode.objects.filter(
-            type="section",
-            parent_id=topic_id,
-        ).select_related("parent").order_by("created_at")
+        queryset = (
+            ContentNode.objects.filter(
+                type="section",
+                parent_id=topic_id,
+            )
+            .select_related("parent")
+            .order_by("created_at")
+        )
         if self.action == "retrieve":
             # Prefetch children hierarchy for detail view
             queryset = queryset.prefetch_related(
@@ -119,10 +124,14 @@ class FolderViewSet(viewsets.ModelViewSet):
     def get_queryset(self: "FolderViewSet") -> QuerySet[ContentNode]:
         """Get folders for a specific section."""
         section_id = self.kwargs.get("section_pk")
-        queryset = ContentNode.objects.filter(
-            type="folder",
-            parent_id=section_id,
-        ).select_related("parent").order_by("created_at")
+        queryset = (
+            ContentNode.objects.filter(
+                type="folder",
+                parent_id=section_id,
+            )
+            .select_related("parent")
+            .order_by("created_at")
+        )
         if self.action == "retrieve":
             # Prefetch datasets for detail view
             queryset = queryset.prefetch_related("datasets")
@@ -163,18 +172,26 @@ class ContentTreeView(ListCreateAPIView):
 
         if node_id:
             # Return sub-tree starting from the specified node
-            return ContentNode.objects.filter(id=node_id).prefetch_related(
-                "children__children__datasets",
-                "topic_meta",
-                "children__section_meta",
-            ).order_by("created_at")
+            return (
+                ContentNode.objects.filter(id=node_id)
+                .prefetch_related(
+                    "children__children__datasets",
+                    "topic_meta",
+                    "children__section_meta",
+                )
+                .order_by("created_at")
+            )
         else:
             # Return full tree (all topics) with metadata for topics and their sections
-            return ContentNode.objects.filter(type="topic").prefetch_related(
-                "children__children__datasets",
-                "topic_meta",
-                "children__section_meta",
-            ).order_by("created_at")
+            return (
+                ContentNode.objects.filter(type="topic")
+                .prefetch_related(
+                    "children__children__datasets",
+                    "topic_meta",
+                    "children__section_meta",
+                )
+                .order_by("created_at")
+            )
 
     def get(
         self: "ContentTreeView",
@@ -358,7 +375,9 @@ class StatisticsView(APIView):
         published_datasets_count = Dataset.objects.filter(is_published=True).count()
 
         # 3. Year from the last topic's updated_at date
-        last_topic = ContentNode.objects.filter(type="topic").order_by("-updated_at").first()
+        last_topic = (
+            ContentNode.objects.filter(type="topic").order_by("-updated_at").first()
+        )
         last_topic_year = None
         if last_topic:
             last_topic_year = last_topic.updated_at.year
@@ -366,9 +385,11 @@ class StatisticsView(APIView):
         # 4. Count of governorates
         governorates_count = Governorate.objects.count()
 
-        return Response({
-            "topics_count": topics_count,
-            "published_datasets_count": published_datasets_count,
-            "last_topic_year": last_topic_year,
-            "governorates_count": governorates_count,
-        })
+        return Response(
+            {
+                "topics_count": topics_count,
+                "published_datasets_count": published_datasets_count,
+                "last_topic_year": last_topic_year,
+                "governorates_count": governorates_count,
+            },
+        )

@@ -1,9 +1,9 @@
 """Superset integration models for configuration, datasets, and KPIs."""
 
+from django.contrib.contenttypes.fields import GenericForeignKey
+from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.utils.translation import gettext_lazy as _
-from django.contrib.contenttypes.models import ContentType
-from django.contrib.contenttypes.fields import GenericForeignKey
 
 from content.models import ContentNode, MultiLangMixin
 from core.models import BaseModel
@@ -74,6 +74,33 @@ class Dataset(BaseModel):
         return f"{self.name_en} ({self.superset_dataset_id})"
 
 
+class DatasetConfiguration(BaseModel):
+    """Configuration for a dataset with custom column selection."""
+
+    dataset = models.ForeignKey(
+        Dataset,
+        on_delete=models.CASCADE,
+        related_name="configurations",
+        verbose_name=_("Dataset"),
+    )
+    columns = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="List of column names for this configuration",
+    )
+
+    class Meta:
+        """Meta options."""
+
+        ordering = ["-created_at"]
+        verbose_name = _("Dataset Configuration")
+        verbose_name_plural = _("Dataset Configurations")
+
+    def __str__(self: "DatasetConfiguration") -> str:
+        """Return string representation."""
+        return f"Config for {self.dataset.name_en}"
+
+
 # ============================================================
 # =============== KPIs (Superset-driven Display) =============
 # ============================================================
@@ -132,3 +159,53 @@ class KPIPlacement(BaseModel):
         unique_together = ("kpi", "content_type", "object_id")
         verbose_name = _("KPI Placement")
         verbose_name_plural = _("KPI Placements")
+
+
+# ============================================================
+# =============== Dashboards (Superset-driven Display) ======
+# ============================================================
+
+
+class Dashboard(MultiLangMixin, BaseModel):
+    """Dashboards fetched from Superset."""
+
+    superset_dashboard_id = models.CharField(
+        _("Superset Dashboard ID"),
+        max_length=100,
+        unique=True,
+    )
+    embed_uuid = models.CharField(
+        _("Embed UUID"),
+        max_length=255,
+        unique=True,
+        blank=True,
+        null=True,
+        help_text="Superset embed UUID for embedding",
+    )
+    is_published = models.BooleanField(_("Is Published"), default=False)
+    # Direct entity relationship (replaces DashboardPlacement)
+    content_type = models.ForeignKey(
+        ContentType,
+        on_delete=models.CASCADE,
+        help_text="Type of entity this dashboard belongs to",
+    )
+    object_id = models.CharField(
+        max_length=26,
+        help_text="ID of the entity this dashboard belongs to",
+    )
+    entity = GenericForeignKey("content_type", "object_id")
+
+    class Meta:
+        """Meta options."""
+
+        verbose_name = _("Dashboard")
+        verbose_name_plural = _("Dashboards")
+        # For non-folder entities: one dashboard per entity (enforced in serializer)
+        # For folder: multiple dashboards allowed per folder
+        indexes = [
+            models.Index(fields=["content_type", "object_id"]),
+        ]
+
+    def __str__(self: "Dashboard") -> str:
+        """Return string representation."""
+        return f"{self.superset_dashboard_id} - {self.name_en}"

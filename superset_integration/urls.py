@@ -4,12 +4,18 @@ from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
 from .views import (
+    AvailableDashboardsView,
     AvailableDatasetsView,
+    DashboardListCreateView,
+    DashboardRetrieveUpdateDestroyView,
     DatasetColumnsView,
+    DatasetConfigurationCreateView,
     DatasetDataView,
     DatasetViewSet,
+    EmbedTokenView,
     KPIListCreateView,
     KPIRetrieveUpdateDestroyView,
+    PublishedDashboardsView,
 )
 
 # Create router
@@ -42,6 +48,39 @@ urlpatterns = [
         "kpis/<str:id>/",
         KPIRetrieveUpdateDestroyView.as_view(),
         name="kpi-retrieve-update-destroy",
+    ),
+    # Dashboard endpoints using generics
+    path(
+        "dashboards/",
+        DashboardListCreateView.as_view(),
+        name="dashboard-list-create",
+    ),
+    path(
+        "dashboards/available/",
+        AvailableDashboardsView.as_view(),
+        name="available_dashboards",
+    ),
+    path(
+        "dashboards/published/",
+        PublishedDashboardsView.as_view(),
+        name="published_dashboards",
+    ),
+    path(
+        "dashboards/<str:dashboard_id>/embed-token/",
+        EmbedTokenView.as_view(),
+        name="embed_token",
+    ),
+    path(
+        "dashboards/<str:id>/",
+        DashboardRetrieveUpdateDestroyView.as_view(),
+        name="dashboard-retrieve-update-destroy",
+    ),
+    # Dashboard endpoints (from dashboards app)
+    # Dataset Configuration endpoints
+    path(
+        "dataset-configurations/",
+        DatasetConfigurationCreateView.as_view(),
+        name="dataset-configuration-create",
     ),
     path("", include(router.urls)),
 ]

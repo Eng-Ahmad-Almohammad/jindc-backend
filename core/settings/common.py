@@ -54,7 +54,6 @@ INSTALLED_APPS = [
     # local apps
     "content",
     "superset_integration",
-    "dashboards",
     "storage_utils",
     "search",
 ]

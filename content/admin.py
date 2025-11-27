@@ -2,16 +2,7 @@
 
 from django.contrib import admin
 
-from .models import (
-    CalendarEvent,
-    ContentNode,
-    District,
-    Governorate,
-    MainPage,
-    Region,
-    SectionMetadata,
-    TopicMetadata,
-)
+from .models import CalendarEvent, ContentNode, District, Governorate, MainPage, Region, SectionMetadata, TopicMetadata
 
 
 @admin.register(ContentNode)
