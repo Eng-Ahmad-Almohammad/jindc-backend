@@ -206,6 +206,7 @@ class CalendarEvent(MultiLangMixin, BaseModel):
         """Return string representation."""
         return f"{self.name_en} - {self.date}"
 
+
 class Region(MultiLangMixin, BaseModel):
     """Region model."""
 
@@ -214,10 +215,11 @@ class Region(MultiLangMixin, BaseModel):
 
         verbose_name = _("Region")
         verbose_name_plural = _("Regions")
-    
+
     def __str__(self: "Region") -> str:
         """Return string representation."""
         return f"{self.name_en}"
+
 
 class Governorate(MultiLangMixin, BaseModel):
     """Governorate model."""
@@ -257,6 +259,7 @@ class District(MultiLangMixin, BaseModel):
         blank=False,
         null=False,
     )
+
 
 class MainPage(BaseModel):
     """Main page model."""

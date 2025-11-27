@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 
-from .models import KPI, KPIPlacement, Dataset, SupersetConfig
+from .models import KPI, Dataset, DatasetConfiguration, KPIPlacement, SupersetConfig
 
 
 @admin.register(SupersetConfig)
@@ -84,6 +84,58 @@ class DatasetAdmin(admin.ModelAdmin):
             },
         ),
     ]
+
+
+@admin.register(DatasetConfiguration)
+class DatasetConfigurationAdmin(admin.ModelAdmin):
+    """Admin interface for DatasetConfiguration."""
+
+    list_display = [
+        "id",
+        "dataset",
+        "columns_count",
+        "created_at",
+    ]
+    list_filter = ["created_at"]
+    search_fields = [
+        "dataset__name_en",
+        "dataset__name_ar",
+        "dataset__superset_dataset_id",
+    ]
+    list_select_related = ["dataset"]
+    readonly_fields = ["id", "created_at", "updated_at"]
+    fieldsets = [
+        (
+            "Basic Information",
+            {
+                "fields": ["id", "dataset"],
+            },
+        ),
+        (
+            "Configuration",
+            {
+                "fields": ["columns"],
+            },
+        ),
+        (
+            "Timestamps",
+            {
+                "fields": ["created_at", "updated_at"],
+                "classes": ["collapse"],
+            },
+        ),
+    ]
+
+    def columns_count(
+        self: "DatasetConfigurationAdmin",
+        obj: DatasetConfiguration,
+    ) -> int:
+        """Return the number of columns in this configuration."""
+        if isinstance(obj.columns, list):
+            return len(obj.columns)
+        return 0
+
+    columns_count.short_description = "Columns Count"
 
 
 class KPIPlacementInline(admin.TabularInline):

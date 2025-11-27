@@ -348,6 +348,8 @@ class SupersetClient:
         dataset_id: int,
         query_context: Optional[Dict[str, Any]] = None,
         column: Optional[str] = None,
+        row_offset: int = 0,
+        row_limit: int = 1000,
     ) -> Dict[str, Any]:
         """Get actual data from a dataset using chart/data endpoint."""
         if not self._is_token_valid():
@@ -367,8 +369,9 @@ class SupersetClient:
                         "metrics": [],
                         "orderby": [],
                         "filters": [],
-                        "row_limit": 1,
                         "result_type": "results",
+                        "row_limit": row_limit,
+                        "row_offset": row_offset,
                     },
                 ],
                 "result_format": "json",
@@ -376,7 +379,6 @@ class SupersetClient:
             }
 
         try:
-            print(query_context)
             response = self.session.post(
                 data_url,
                 json=query_context,
@@ -396,6 +398,163 @@ class SupersetClient:
 
         logger.info("Retrieved data for dataset %s from Superset", dataset_id)
         return result
+
+    # ------------------------------------------------------------------ #
+    # Public dashboard operations
+    # ------------------------------------------------------------------ #
+    def get_dashboard_by_id(
+        self: "SupersetClient",
+        dashboard_id: int,
+    ) -> Dict[str, Any]:
+        """Fetch details of a specific dashboard by ID."""
+        if not self._is_token_valid():
+            self._authenticate()
+
+        dashboard_url = f"{self.base_url}/api/v1/dashboard/{dashboard_id}"
+        headers = self._get_headers()
+
+        try:
+            response = self.session.get(dashboard_url, headers=headers, timeout=30)
+            response.raise_for_status()
+
+            result = response.json()
+            dashboard = result.get("result", {})
+
+            logger.info("Retrieved dashboard %s from Superset", dashboard_id)
+            return dashboard
+
+        except requests.RequestException as exc:
+            logger.error(
+                "Failed to fetch dashboard %s from Superset: %s",
+                dashboard_id,
+                exc,
+            )
+            raise Exception(f"Failed to fetch dashboard: {exc}") from exc
+
+    def enable_dashboard_embedding(self: "SupersetClient", dashboard_id: int) -> str:
+        """Enable embedding for a dashboard and return embed UUID."""
+        if not self._is_token_valid():
+            self._authenticate()
+
+        # Enable embedding using the correct Superset API endpoint
+        embed_url = f"{self.base_url}/api/v1/dashboard/{dashboard_id}/embedded"
+        headers = self._get_headers()
+
+        # Request body for enabling embedding
+        embed_data = {
+            "allowed_domains": [],
+        }
+
+        try:
+            response = self.session.post(
+                embed_url,
+                json=embed_data,
+                headers=headers,
+                timeout=30,
+            )
+            response.raise_for_status()
+
+            # Get the embed UUID from the response
+            result = response.json()
+            embed_uuid = result.get("result", {}).get("uuid")
+
+            if not embed_uuid:
+                raise Exception("No embed UUID returned from Superset")
+
+            logger.info(
+                "Enabled embedding for dashboard %s, embed UUID: %s",
+                dashboard_id,
+                embed_uuid,
+            )
+            return embed_uuid
+
+        except requests.RequestException as exc:
+            logger.error("Failed to enable embedding: %s", exc)
+            raise Exception(f"Failed to enable embedding: {exc}") from exc
+
+    def list_dashboards(
+        self: "SupersetClient",
+        filters: Optional[Dict[str, Any]] = None,
+    ) -> List[Dict[str, Any]]:
+        """Fetch dashboards from Superset with optional filters."""
+        if not self._is_token_valid():
+            self._authenticate()
+        dashboards_url = f"{self.base_url}/api/v1/dashboard/"
+        headers = self._get_headers()
+
+        # Add query parameters if filters are provided
+        params = {}
+        if filters:
+            params["q"] = json.dumps(filters)
+
+        try:
+            response = self.session.get(
+                dashboards_url,
+                headers=headers,
+                params=params,
+                timeout=30,
+            )
+
+            response.raise_for_status()
+
+            result = response.json()
+            dashboards = result.get("result", [])
+
+            logger.info("Retrieved %s dashboards from Superset", len(dashboards))
+            return dashboards
+
+        except requests.RequestException as exc:
+            logger.error("Failed to fetch dashboards: %s", exc)
+            raise Exception(f"Failed to fetch dashboards: {exc}") from exc
+
+    def generate_guest_token(
+        self: "SupersetClient",
+        dashboard_id: str,
+        user_info: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """Generate a guest token for embedding a dashboard."""
+        if not self._is_token_valid():
+            self._authenticate()
+
+        guest_token_url = f"{self.base_url}/api/v1/security/guest_token/"
+        headers = self._get_headers()
+
+        guest_token_data = {
+            "user": {"username": user_info.get("username", "guest")},
+            "resources": [
+                {
+                    "type": "dashboard",
+                    "id": dashboard_id,
+                },
+            ],
+            "rls": [],
+        }
+
+        try:
+            response = self.session.post(
+                guest_token_url,
+                json=guest_token_data,
+                headers=headers,
+                timeout=30,
+            )
+            response.raise_for_status()
+
+            result = response.json()
+            token = result.get("token")
+
+            if not token:
+                raise Exception("No token returned from Superset")
+
+            logger.info("Generated guest token for dashboard %s", dashboard_id)
+            return {
+                "token": token,
+                "expires_at": datetime.now() + timedelta(minutes=5),
+                "dashboard_id": dashboard_id,
+            }
+
+        except requests.RequestException as exc:
+            logger.error("Failed to generate guest token: %s", exc)
+            raise Exception(f"Failed to generate guest token: {exc}") from exc
 
 
 class SupersetClientManager:
@@ -452,3 +611,39 @@ class SupersetClientManager:
     ) -> Dict[str, Any]:
         """Get dataset data using client."""
         return cls.get_client().get_dataset_data(dataset_id, query_context, column)
+
+    # ------------------------------------------------------------------ #
+    # Dashboard helpers
+    # ------------------------------------------------------------------ #
+    @classmethod
+    def get_dashboard_by_id(
+        cls: "SupersetClientManager",
+        dashboard_id: int,
+    ) -> Dict[str, Any]:
+        """Get dashboard details using client."""
+        return cls.get_client().get_dashboard_by_id(dashboard_id)
+
+    @classmethod
+    def enable_dashboard_embedding(
+        cls: "SupersetClientManager",
+        dashboard_id: int,
+    ) -> str:
+        """Enable dashboard embedding and return embed UUID."""
+        return cls.get_client().enable_dashboard_embedding(dashboard_id)
+
+    @classmethod
+    def list_dashboards(
+        cls: "SupersetClientManager",
+        filters: Optional[Dict[str, Any]] = None,
+    ) -> List[Dict[str, Any]]:
+        """List dashboards using client with optional filters."""
+        return cls.get_client().list_dashboards(filters)
+
+    @classmethod
+    def generate_guest_token(
+        cls: "SupersetClientManager",
+        dashboard_id: str,
+        user_info: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """Generate guest token using client."""
+        return cls.get_client().generate_guest_token(dashboard_id, user_info)

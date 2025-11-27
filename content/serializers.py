@@ -8,15 +8,7 @@ from rest_framework import serializers
 from utils.exceptions import FileSizeExceededError, InvalidFileTypeError
 from utils.file import validate_file_by_size_and_mime_type
 
-from .models import (
-    CalendarEvent,
-    ContentNode,
-    District,
-    Governorate,
-    Region,
-    SectionMetadata,
-    TopicMetadata,
-)
+from .models import CalendarEvent, ContentNode, District, Governorate, Region, SectionMetadata, TopicMetadata
 
 
 class TopicMetadataListSerializer(serializers.ModelSerializer):
@@ -83,7 +75,6 @@ class ContentNodeListSerializer(serializers.ModelSerializer):
         """Get count of direct children."""
         return obj.children.count()
 
-
     def get_has_metadata(self: "ContentNodeListSerializer", obj: ContentNode) -> bool:
         """Check if node has associated metadata."""
         if obj.type == "topic":
@@ -140,7 +131,6 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
     ) -> int:
         """Get count of direct children."""
         return obj.children.count()
-
 
     def get_folder_count(self: "ContentNodeDetailSerializer", obj: ContentNode) -> int:
         """Get count of folders (only for sections)."""
@@ -806,6 +796,7 @@ class DistrictSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
 
+
 class NearestGovernorateSerializer(serializers.ModelSerializer):
     """Lightweight serializer for nearest governorates."""
 
@@ -821,13 +812,16 @@ class NearestGovernorateSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "name_en", "name_ar", "code"]
 
+
 class GovernorateListSerializer(serializers.ModelSerializer):
     """Serializer for listing and retrieving governorates with all related data."""
 
     region = RegionSerializer(read_only=True)
     districts = DistrictSerializer(many=True, read_only=True)
     nearest_governorates = NearestGovernorateSerializer(
-        source="nearest_governorate", many=True, read_only=True
+        source="nearest_governorate",
+        many=True,
+        read_only=True,
     )
 
     class Meta:
@@ -849,4 +843,3 @@ class GovernorateListSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
-

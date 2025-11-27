@@ -19,14 +19,20 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 
+from superset_integration.views import DatasetConfigurationRetrieveView
+
 from . import views
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("api/v1/dashboards/", include("dashboards.urls")),
     path("api/v1/content/", include("content.urls")),
     path("api/v1/superset/", include("superset_integration.urls")),
     path("api/v1/search/", include("search.urls")),
+    path(
+        "api/v1/data/<str:config_id>/",
+        DatasetConfigurationRetrieveView.as_view(),
+        name="dataset-configuration-retrieve",
+    ),
     # Storage proxy for MinIO files
     path("", include("storage_utils.urls")),
     path("health/", views.health_check, name="health_check"),
