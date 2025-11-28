@@ -188,6 +188,7 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
                                     "name_ar": dataset.name_ar,
                                     "superset_dataset_id": dataset.superset_dataset_id,
                                     "is_published": dataset.is_published,
+                                    "selected_columns": dataset.selected_columns,
                                 }
                                 for dataset in folder.datasets.all()
                             ],
@@ -212,6 +213,7 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
                             "name_ar": dataset.name_ar,
                             "superset_dataset_id": dataset.superset_dataset_id,
                             "is_published": dataset.is_published,
+                            "selected_columns": dataset.selected_columns,
                         }
                         for dataset in folder.datasets.all()
                     ],
@@ -228,6 +230,7 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
                     "name_ar": dataset.name_ar,
                     "superset_dataset_id": dataset.superset_dataset_id,
                     "is_published": dataset.is_published,
+                    "selected_columns": dataset.selected_columns,
                 }
                 for dataset in datasets
             ]
