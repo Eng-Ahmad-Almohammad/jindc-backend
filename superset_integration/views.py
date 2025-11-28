@@ -422,12 +422,16 @@ class DatasetDataView(APIView):
                     {"error": f"Invalid Superset dataset ID: {str(e)}"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-
-            # Get optional query context from request body
-            query_context = request.data.get("query_context")
-
-            # If no query context provided, build one from selected columns
-            if not query_context and dataset.selected_columns:
+            
+            limit = request.query_params.get("limit")
+            offset = request.query_params.get("offset")
+            if limit:
+                limit = int(limit)
+            if offset:
+                offset = int(offset)
+            query_context = {}
+            # Build query context from selected columns
+            if dataset.selected_columns:
                 query_context = {
                     "datasource": {
                         "id": superset_id,
@@ -441,11 +445,15 @@ class DatasetDataView(APIView):
                             "filters": [],
                             "is_rowcount": False,
                             "result_type": "results",
+
                         },
                     ],
                     "result_format": "json",
                     "result_type": "results",
                 }
+            if limit is not None and offset is not None and query_context:
+                query_context["queries"][0]["row_limit"] = limit
+                query_context["queries"][0]["row_offset"] = offset
 
             # Get dataset data from Superset
             data = SupersetClientManager.get_dataset_data(

@@ -1,6 +1,7 @@
 """Search service."""
 
 from .providers.content_nodes import ContentNodeSearchProvider
+from .providers.dashboard import DashboardSearchProvider
 from .providers.dataset import DatasetSearchProvider
 
 
@@ -13,6 +14,7 @@ class SearchService:
         self.available_providers = {
             "content_nodes": ContentNodeSearchProvider(),
             "datasets": DatasetSearchProvider(),
+            "dashboards": DashboardSearchProvider(),
         }
 
     def search(
