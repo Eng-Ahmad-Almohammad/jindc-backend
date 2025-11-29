@@ -72,12 +72,18 @@ class DashboardSearchProvider(BaseSearchProvider):
             }
         
         # For other entity types (MainPage, Governorate, etc.)
-        return {
+        result = {
             "id": str(entity.id),
             "type": entity.__class__.__name__.lower(),
             "title_en": getattr(entity, "name_en", None),
             "title_ar": getattr(entity, "name_ar", None),
         }
+        
+        # Add code field for Governorate entities
+        if entity.__class__.__name__ == "Governorate" and hasattr(entity, "code"):
+            result["code"] = entity.code
+        
+        return result
 
     def _serialize_entity_parent(
         self: "DashboardSearchProvider",
