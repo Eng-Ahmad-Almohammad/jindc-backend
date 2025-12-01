@@ -68,8 +68,41 @@ def _extract_kpi_value_from_superset(
 
     try:
         dataset_id = int(superset_dataset_id)
-        data = SupersetClientManager.get_dataset_data(dataset_id, column=column)
-
+        
+        # First, get dataset details to retrieve available column names
+        dataset_details = SupersetClientManager.get_dataset_by_id(dataset_id)
+        columns_meta = dataset_details.get("columns") or []
+        available_columns = [
+            col.get("column_name")
+            for col in columns_meta
+            if isinstance(col, dict) and col.get("column_name")
+        ]
+        
+        # If no columns available, return None
+        if not available_columns:
+            logger.warning(
+                "No columns found for dataset %s",
+                superset_dataset_id,
+            )
+            return None
+        
+        # Determine which column to use
+        column_to_use = column
+        if not column_to_use:
+            # If no column specified, use the first available column
+            column_to_use = available_columns[0]
+        elif column_to_use not in available_columns:
+            # If specified column doesn't exist, log warning and use first available
+            logger.warning(
+                "Column '%s' not found in dataset %s. Available columns: %s. Using first column.",
+                column,
+                superset_dataset_id,
+                available_columns,
+            )
+            column_to_use = available_columns[0]
+        
+        # Now fetch data using the determined column
+        data = SupersetClientManager.get_dataset_data(dataset_id, column=column_to_use)
         # Extract value from Superset response
         # Response structure: {"result": [{"data": [{"col1": value, ...}], ...}], ...}
         result = data.get("result", [])
@@ -80,12 +113,8 @@ def _extract_kpi_value_from_superset(
                 # Get the first row
                 first_row = data_rows[0]
                 if first_row:
-                    # If column is specified, extract value from that column
-                    if column:
-                        value = first_row.get(column)
-                    else:
-                        # Otherwise, get the first value (backward compatibility)
-                        value = next(iter(first_row.values()), None)
+                    # Extract value from the column we used
+                    value = first_row.get(column_to_use)
                     # Convert to string if not None
                     return str(value) if value is not None else None
 

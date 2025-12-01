@@ -225,7 +225,16 @@ class DistrictInline(admin.TabularInline):
 class GovernorateAdmin(admin.ModelAdmin):
     """Admin interface for Governorate."""
 
-    list_display = ["name_en", "id", "code", "region", "area", "created_at"]
+    list_display = [
+        "name_en",
+        "id",
+        "code",
+        "region",
+        "area",
+        "number_of_population_in_end_of_year",
+        "growth_rate_of_population",
+        "created_at",
+    ]
     list_filter = ["region", "created_at"]
     search_fields = ["name_en", "name_ar", "code", "description_en", "description_ar"]
     list_select_related = ["region"]
@@ -237,6 +246,15 @@ class GovernorateAdmin(admin.ModelAdmin):
             "Basic Information",
             {
                 "fields": ["id", "code", "region", "area"],
+            },
+        ),
+        (
+            "Population Information",
+            {
+                "fields": [
+                    "number_of_population_in_end_of_year",
+                    "growth_rate_of_population",
+                ],
             },
         ),
         (

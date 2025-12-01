@@ -28,6 +28,7 @@ urlpatterns = [
     path("api/v1/content/", include("content.urls")),
     path("api/v1/superset/", include("superset_integration.urls")),
     path("api/v1/search/", include("search.urls")),
+    path("api/v1/config/", include("config.urls")),
     path(
         "api/v1/data/<str:config_id>/",
         DatasetConfigurationRetrieveView.as_view(),

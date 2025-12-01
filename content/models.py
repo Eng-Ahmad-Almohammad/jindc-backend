@@ -237,6 +237,8 @@ class Governorate(MultiLangMixin, BaseModel):
         blank=False,
         null=False,
     )
+    number_of_population_in_end_of_year = models.IntegerField(_("Number of Population in End of Year"), default=0)
+    growth_rate_of_population = models.FloatField(_("Growth Rate of Population"), default=0.0)
 
     def __str__(self: "Governorate") -> str:
         """Return string representation."""

@@ -383,7 +383,7 @@ class SupersetClient:
                 data_url,
                 json=query_context,
                 headers=headers,
-                timeout=30,
+                timeout=120,
             )
             response.raise_for_status()
         except requests.RequestException as exc:

@@ -30,6 +30,8 @@ All endpoints are under `/api/v1/content/` (exact base path may vary based on yo
     "description_ar": "",
     "code": "JO-AM",
     "area": 7579.0,
+    "number_of_population_in_end_of_year": 4500000,
+    "growth_rate_of_population": 2.5,
     "region": {
       "id": "01JDQKREGION0000000002",
       "name_en": "Middle",
@@ -56,6 +58,8 @@ All endpoints are under `/api/v1/content/` (exact base path may vary based on yo
 - `description_ar`: String (optional, can be null/empty) - Arabic description
 - `code`: String (required, max 255 characters) - Governorate code (e.g., "JO-AM", "JO-IR")
 - `area`: Float (required, default: 0.0) - Area in square kilometers
+- `number_of_population_in_end_of_year`: Integer (required, default: 0) - Number of population at the end of the year
+- `growth_rate_of_population`: Float (required, default: 0.0) - Growth rate of population as a percentage
 - `region`: Object (read-only) - Region information
   - `id`: String - Region ID
   - `name_en`: String - Region English name
@@ -101,18 +105,20 @@ All endpoints are under `/api/v1/content/` (exact base path may vary based on yo
   "name_ar": "عمان",
   "description_en": "",
   "description_ar": "",
-  "code": "JO-AM",
-  "area": 7579.0,
-  "region": {
-    "id": "01JDQKREGION0000000002",
-    "name_en": "Middle",
-    "name_ar": "الوسط",
-    "description_en": "Central region of the kingdom",
-    "description_ar": "المنطقة الوسطى من المملكة",
-    "created_at": "2025-11-22T12:00:00Z",
-    "updated_at": "2025-11-22T12:00:00Z"
-  },
-  "districts": [
+    "code": "JO-AM",
+    "area": 7579.0,
+    "number_of_population_in_end_of_year": 4500000,
+    "growth_rate_of_population": 2.5,
+    "region": {
+      "id": "01JDQKREGION0000000002",
+      "name_en": "Middle",
+      "name_ar": "الوسط",
+      "description_en": "Central region of the kingdom",
+      "description_ar": "المنطقة الوسطى من المملكة",
+      "created_at": "2025-11-22T12:00:00Z",
+      "updated_at": "2025-11-22T12:00:00Z"
+    },
+    "districts": [
     {
       "id": "01JDQKDIST000003",
       "name_en": "Jizeh",
@@ -233,6 +239,8 @@ When filtering by code, the response follows the same format as the list endpoin
     "name_ar": "عمان",
     "code": "JO-AM",
     "area": 7579.0,
+    "number_of_population_in_end_of_year": 4500000,
+    "growth_rate_of_population": 2.5,
     "region": { ... },
     "districts_count": 9,
     "nearest_governorate_count": 5,
@@ -316,6 +324,8 @@ interface GovernorateListItem {
   description_ar: string | null;
   code: string;
   area: number;
+  number_of_population_in_end_of_year: number;
+  growth_rate_of_population: number;
   region: Region;
   districts_count: number;
   nearest_governorate_count: number;
