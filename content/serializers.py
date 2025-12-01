@@ -2,6 +2,7 @@
 
 import re
 
+from django.contrib.contenttypes.models import ContentType
 from django.core.files.uploadedfile import InMemoryUploadedFile
 from rest_framework import serializers
 
@@ -158,8 +159,13 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
         obj: ContentNode,
     ) -> list | None:
         """Get nested children hierarchy based on node type."""
+        from superset_integration.models import Dashboard
+        
+        # Get ContentType for ContentNode to query dashboards
+        contentnode_ct = ContentType.objects.get_for_model(ContentNode)
+        
         if obj.type == "topic":
-            # Return sections with folders and datasets
+            # Return sections with folders, datasets, and dashboards
             sections = obj.children.filter(type="section").prefetch_related(
                 "children__datasets",
                 "section_meta",
@@ -192,14 +198,42 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
                                 }
                                 for dataset in folder.datasets.all()
                             ],
+                            "dashboards": [
+                                {
+                                    "id": dashboard.id,
+                                    "name_en": dashboard.name_en,
+                                    "name_ar": dashboard.name_ar,
+                                    "superset_dashboard_id": dashboard.superset_dashboard_id,
+                                    "is_published": dashboard.is_published,
+                                }
+                                for dashboard in Dashboard.objects.filter(
+                                    content_type=contentnode_ct,
+                                    object_id=str(folder.id),
+                                    is_published=True,
+                                )
+                            ],
                         }
                         for folder in section.children.filter(type="folder")
+                    ],
+                    "dashboards": [
+                        {
+                            "id": dashboard.id,
+                            "name_en": dashboard.name_en,
+                            "name_ar": dashboard.name_ar,
+                            "superset_dashboard_id": dashboard.superset_dashboard_id,
+                            "is_published": dashboard.is_published,
+                        }
+                        for dashboard in Dashboard.objects.filter(
+                            content_type=contentnode_ct,
+                            object_id=str(section.id),
+                            is_published=True,
+                        )
                     ],
                 }
                 for section in sections
             ]
         elif obj.type == "section":
-            # Return folders with datasets
+            # Return folders with datasets and dashboards
             folders = obj.children.filter(type="folder").prefetch_related("datasets")
             return [
                 {
@@ -217,23 +251,54 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
                         }
                         for dataset in folder.datasets.all()
                     ],
+                    "dashboards": [
+                        {
+                            "id": dashboard.id,
+                            "name_en": dashboard.name_en,
+                            "name_ar": dashboard.name_ar,
+                            "superset_dashboard_id": dashboard.superset_dashboard_id,
+                            "is_published": dashboard.is_published,
+                        }
+                        for dashboard in Dashboard.objects.filter(
+                            content_type=contentnode_ct,
+                            object_id=str(folder.id),
+                            is_published=True,
+                        )
+                    ],
                 }
                 for folder in folders
             ]
         elif obj.type == "folder":
-            # Return datasets
+            # Return datasets and dashboards
             datasets = obj.datasets.all()
-            return [
-                {
-                    "id": dataset.id,
-                    "name_en": dataset.name_en,
-                    "name_ar": dataset.name_ar,
-                    "superset_dataset_id": dataset.superset_dataset_id,
-                    "is_published": dataset.is_published,
-                    "selected_columns": dataset.selected_columns,
-                }
-                for dataset in datasets
-            ]
+            dashboards = Dashboard.objects.filter(
+                content_type=contentnode_ct,
+                object_id=str(obj.id),
+                is_published=True,
+            )
+            return {
+                "datasets": [
+                    {
+                        "id": dataset.id,
+                        "name_en": dataset.name_en,
+                        "name_ar": dataset.name_ar,
+                        "superset_dataset_id": dataset.superset_dataset_id,
+                        "is_published": dataset.is_published,
+                        "selected_columns": dataset.selected_columns,
+                    }
+                    for dataset in datasets
+                ],
+                "dashboards": [
+                    {
+                        "id": dashboard.id,
+                        "name_en": dashboard.name_en,
+                        "name_ar": dashboard.name_ar,
+                        "superset_dashboard_id": dashboard.superset_dashboard_id,
+                        "is_published": dashboard.is_published,
+                    }
+                    for dashboard in dashboards
+                ],
+            }
         return None
 
 
@@ -693,6 +758,7 @@ class ContentTreeSerializer(serializers.ModelSerializer):
 
     sections = serializers.SerializerMethodField()
     metadata = serializers.SerializerMethodField()
+    dashboards = serializers.SerializerMethodField()
 
     def get_metadata(
         self: "ContentTreeSerializer",
@@ -704,6 +770,37 @@ class ContentTreeSerializer(serializers.ModelSerializer):
         elif obj.type == "section" and hasattr(obj, "section_meta"):
             return SectionMetadataListSerializer(obj.section_meta).data
         return None
+
+    def get_dashboards(
+        self: "ContentTreeSerializer",
+        obj: ContentNode,
+    ) -> list:
+        """Get dashboards associated with this node (for topics)."""
+        from superset_integration.models import Dashboard
+        
+        # Only return dashboards for topics
+        if obj.type != "topic":
+            return []
+        
+        # Get ContentType for ContentNode to query dashboards
+        contentnode_ct = ContentType.objects.get_for_model(ContentNode)
+        
+        dashboards = Dashboard.objects.filter(
+            content_type=contentnode_ct,
+            object_id=str(obj.id),
+            is_published=True,
+        )
+        
+        return [
+            {
+                "id": dashboard.id,
+                "name_en": dashboard.name_en,
+                "name_ar": dashboard.name_ar,
+                "superset_dashboard_id": dashboard.superset_dashboard_id,
+                "is_published": dashboard.is_published,
+            }
+            for dashboard in dashboards
+        ]
 
     class Meta:
         """Meta options."""
@@ -717,14 +814,20 @@ class ContentTreeSerializer(serializers.ModelSerializer):
             "description_ar",
             "sections",
             "metadata",
+            "dashboards",
         ]
 
     def get_sections(self: "ContentTreeSerializer", obj: ContentNode) -> list:
-        """Get nested sections with their folders, datasets, and metadata."""
+        """Get nested sections with their folders, datasets, dashboards, and metadata."""
+        from superset_integration.models import Dashboard
+        
         sections = obj.children.filter(type="section").prefetch_related(
             "children__datasets",
             "section_meta",
         )
+        
+        # Get ContentType for ContentNode to query dashboards
+        contentnode_ct = ContentType.objects.get_for_model(ContentNode)
 
         return [
             {
@@ -753,8 +856,34 @@ class ContentTreeSerializer(serializers.ModelSerializer):
                             }
                             for dataset in folder.datasets.all()
                         ],
+                        "dashboards": [
+                            {
+                                "id": dashboard.id,
+                                "name_en": dashboard.name_en,
+                                "name_ar": dashboard.name_ar,
+                                "superset_dashboard_id": dashboard.superset_dashboard_id,
+                                "is_published": dashboard.is_published,
+                            }
+                            for dashboard in Dashboard.objects.filter(
+                                content_type=contentnode_ct,
+                                object_id=str(folder.id),
+                            )
+                        ],
                     }
                     for folder in section.children.filter(type="folder")
+                ],
+                "dashboards": [
+                    {
+                        "id": dashboard.id,
+                        "name_en": dashboard.name_en,
+                        "name_ar": dashboard.name_ar,
+                        "superset_dashboard_id": dashboard.superset_dashboard_id,
+                        "is_published": dashboard.is_published,
+                    }
+                    for dashboard in Dashboard.objects.filter(
+                        content_type=contentnode_ct,
+                        object_id=str(section.id),
+                    )
                 ],
             }
             for section in sections
@@ -839,6 +968,8 @@ class GovernorateListSerializer(serializers.ModelSerializer):
             "description_ar",
             "code",
             "area",
+            "number_of_population_in_end_of_year",
+            "growth_rate_of_population",
             "region",
             "districts",
             "nearest_governorates",

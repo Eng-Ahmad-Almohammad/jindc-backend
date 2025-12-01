@@ -218,3 +218,57 @@ class KPIAdmin(admin.ModelAdmin):
             },
         ),
     ]
+
+
+@admin.register(KPIPlacement)
+class KPIPlacementAdmin(admin.ModelAdmin):
+    """Admin interface for KPIPlacement."""
+
+    list_display = [
+        "id",
+        "kpi",
+        "content_type",
+        "object_id",
+        "entity_display",
+        "created_at",
+    ]
+    list_filter = ["content_type", "created_at"]
+    search_fields = [
+        "kpi__name_en",
+        "kpi__name_ar",
+        "kpi__superset_dataset_id",
+        "object_id",
+    ]
+    list_select_related = ["kpi", "content_type"]
+    readonly_fields = ["id", "created_at", "updated_at", "entity_display"]
+    fieldsets = [
+        (
+            "Basic Information",
+            {
+                "fields": ["id", "kpi"],
+            },
+        ),
+        (
+            "Entity Information",
+            {
+                "fields": ["content_type", "object_id", "entity_display"],
+            },
+        ),
+        (
+            "Timestamps",
+            {
+                "fields": ["created_at", "updated_at"],
+                "classes": ["collapse"],
+            },
+        ),
+    ]
+
+    def entity_display(self: "KPIPlacementAdmin", obj: KPIPlacement) -> str:
+        """Display entity information in a readable format."""
+        if obj.entity:
+            entity_str = str(obj.entity)
+            # Add entity type for better context
+            return f"{obj.content_type.model}: {entity_str}"
+        return f"{obj.content_type} - {obj.object_id}"
+
+    entity_display.short_description = "Entity"

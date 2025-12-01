@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "superset_integration",
     "storage_utils",
     "search",
+    "config",
 ]
 
 # Add storages only when MinIO is enabled (production/dev)

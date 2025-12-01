@@ -700,13 +700,11 @@ class EmbedTokenView(APIView):
         """Get embed token for a dashboard."""
         try:
             # Get the dashboard by its id (ULID)
-            print("dashboard_id", dashboard_id)
             dashboard = get_object_or_404(
                 Dashboard,
                 id=dashboard_id,
                 is_published=True,
             )
-            print("dashboard", dashboard)
             # Check if dashboard has embed_uuid
             if not dashboard.embed_uuid:
                 return Response(
