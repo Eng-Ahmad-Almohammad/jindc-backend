@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 
-from .models import CalendarEvent, ContentNode, District, Governorate, MainPage, Region, SectionMetadata, TopicMetadata
+from .models import ContentNode, District, Governorate, MainPage, Region, SectionMetadata, TopicMetadata
 
 
 @admin.register(ContentNode)
@@ -123,45 +123,6 @@ class SectionMetadataAdmin(admin.ModelAdmin):
             {
                 "fields": ["metadata_file"],
                 "description": "Upload PDF, CSV, or Excel file (max 50MB)",
-            },
-        ),
-        (
-            "Timestamps",
-            {
-                "fields": ["created_at", "updated_at"],
-                "classes": ["collapse"],
-            },
-        ),
-    ]
-
-
-@admin.register(CalendarEvent)
-class CalendarEventAdmin(admin.ModelAdmin):
-    """Admin interface for CalendarEvent."""
-
-    list_display = ["name_en", "date", "node", "created_at"]
-    list_filter = ["date", "created_at"]
-    search_fields = ["name_en", "name_ar", "description_en", "description_ar"]
-    list_select_related = ["node"]
-    readonly_fields = ["id", "created_at", "updated_at"]
-    date_hierarchy = "date"
-    fieldsets = [
-        (
-            "Basic Information",
-            {
-                "fields": ["id", "date", "node"],
-            },
-        ),
-        (
-            "English Content",
-            {
-                "fields": ["name_en", "description_en"],
-            },
-        ),
-        (
-            "Arabic Content",
-            {
-                "fields": ["name_ar", "description_ar"],
             },
         ),
         (

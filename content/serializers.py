@@ -9,7 +9,7 @@ from rest_framework import serializers
 from utils.exceptions import FileSizeExceededError, InvalidFileTypeError
 from utils.file import validate_file_by_size_and_mime_type
 
-from .models import CalendarEvent, ContentNode, District, Governorate, Region, SectionMetadata, TopicMetadata
+from .models import ContentNode, District, Governorate, Region, SectionMetadata, TopicMetadata
 
 
 class TopicMetadataListSerializer(serializers.ModelSerializer):
@@ -725,32 +725,6 @@ class SectionMetadataSerializer(serializers.ModelSerializer):
             )
 
         return attrs
-
-
-class CalendarEventSerializer(serializers.ModelSerializer):
-    """Serializer for calendar events."""
-
-    node_name_en = serializers.CharField(source="node.name_en", read_only=True)
-    node_name_ar = serializers.CharField(source="node.name_ar", read_only=True)
-
-    class Meta:
-        """Meta options."""
-
-        model = CalendarEvent
-        fields = [
-            "id",
-            "name_en",
-            "name_ar",
-            "description_en",
-            "description_ar",
-            "date",
-            "node",
-            "node_name_en",
-            "node_name_ar",
-            "created_at",
-            "updated_at",
-        ]
-        read_only_fields = ["id", "created_at", "updated_at"]
 
 
 class ContentTreeSerializer(serializers.ModelSerializer):

@@ -15,9 +15,8 @@ from rest_framework.views import APIView
 from superset_integration.models import Dataset
 
 from .filters import GovernorateFilter
-from .models import CalendarEvent, ContentNode, Governorate, SectionMetadata, TopicMetadata
+from .models import ContentNode, Governorate, SectionMetadata, TopicMetadata
 from .serializers import (
-    CalendarEventSerializer,
     ContentNodeCreateSerializer,
     ContentNodeDetailSerializer,
     ContentNodeListSerializer,
@@ -320,27 +319,6 @@ class SectionMetadataViewSet(viewsets.ModelViewSet):
             },
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
-
-
-class CalendarEventViewSet(viewsets.ModelViewSet):
-    """ViewSet for managing calendar events."""
-
-    queryset = CalendarEvent.objects.all().select_related("node").order_by("-date")
-    serializer_class = CalendarEventSerializer
-
-    @action(detail=False, methods=["get"], url_path="by-node/(?P<node_id>[^/.]+)")
-    def by_node(
-        self: "CalendarEventViewSet",
-        request: Request,
-        node_id: str | None = None,
-        *args: Any,
-        **kwargs: Any,
-    ) -> Response[List[CalendarEventSerializer]]:
-        """Get events linked to a specific node."""
-        events = self.queryset.filter(node_id=node_id)
-        serializer = self.get_serializer(events, many=True)
-        return Response(serializer.data)
-
 
 class GovernorateViewSet(viewsets.ReadOnlyModelViewSet):
     """ViewSet for retrieving governorates with all related data (GET only)."""

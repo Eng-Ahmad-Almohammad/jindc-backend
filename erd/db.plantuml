@@ -1,13 +1,18 @@
 @startuml
-title JINDC Portal – Hierarchy + Superset Integration
+title JINDC Backend – Database Entity Relationship Diagram
 
 skinparam classAttributeIconSize 0
 skinparam linetype ortho
 skinparam shadowing false
 skinparam packageStyle rectangle
-skinparam classFontSize 13
+skinparam classFontSize 12
 
-package "Core Hierarchy" {
+' ============================================================
+' =============== Content App ===============================
+' ============================================================
+
+package "Content App" {
+    ' Core Hierarchy
     class ContentNode {
         +id: ULID
         +type: enum("topic","section","folder")
@@ -17,76 +22,227 @@ package "Core Hierarchy" {
         +description_ar: str
         +metadata: JSON
         +parent_id → ContentNode
+        +created_at: DateTime
+        +updated_at: DateTime
     }
     ContentNode "1" -- "0..*" ContentNode : parent/children
-}
 
-package "Metadata Extensions" {
+    ' Metadata Extensions
     class TopicMetadata {
         +id: ULID
+        +node_id: ULID
         +quality_standards_file: File
         +icon: str
         +logo: Image
         +banner: Image
+        +created_at: DateTime
+        +updated_at: DateTime
     }
 
     class SectionMetadata {
         +id: ULID
+        +node_id: ULID
         +methodology_en: text
         +methodology_ar: text
-        +metadata_file: File(PDF/CSV/Excel)
+        +metadata_file: File
+        +created_at: DateTime
+        +updated_at: DateTime
     }
 
-    ContentNode "1" -- "0..1" TopicMetadata : has
-    ContentNode "1" -- "0..1" SectionMetadata : has
+    ContentNode "1" -- "0..1" TopicMetadata : has (type="topic")
+    ContentNode "1" -- "0..1" SectionMetadata : has (type="section")
+
+
+    ' Geographic Hierarchy
+    class Region {
+        +id: ULID
+        +name_en: str
+        +name_ar: str
+        +description_en: text
+        +description_ar: text
+        +created_at: DateTime
+        +updated_at: DateTime
+    }
+
+    class Governorate {
+        +id: ULID
+        +code: str
+        +name_en: str
+        +name_ar: str
+        +description_en: text
+        +description_ar: text
+        +area: float
+        +number_of_population_in_end_of_year: int
+        +growth_rate_of_population: float
+        +region_id: ULID
+        +created_at: DateTime
+        +updated_at: DateTime
+    }
+
+    class District {
+        +id: ULID
+        +name_en: str
+        +name_ar: str
+        +description_en: text
+        +description_ar: text
+        +governorate_id: ULID
+        +created_at: DateTime
+        +updated_at: DateTime
+    }
+
+    Region "1" -- "0..*" Governorate : contains
+    Governorate "1" -- "0..*" District : contains
+    Governorate "0..*" -- "0..*" Governorate : nearest_governorate (M2M)
+
+    ' Main Page
+    class MainPage {
+        +id: ULID
+        +created_at: DateTime
+        +updated_at: DateTime
+    }
+    note bottom of MainPage
+        Singleton pattern:
+        Only one record allowed
+    end note
 }
 
-package "Superset Integration" {
+' ============================================================
+' =============== Superset Integration App ==================
+' ============================================================
+
+package "Superset Integration App" {
+    ' Configuration
     class SupersetConfig {
         +id: ULID
-        +name: str
+        +name: str (unique)
         +base_url: URL
         +username: str
         +password: str
         +is_active: bool
+        +created_at: DateTime
+        +updated_at: DateTime
     }
 
+    ' Datasets
     class Dataset {
         +id: ULID
-        +superset_dataset_id: str
+        +node_id: ULID
+        +superset_dataset_id: str (unique)
         +name_en: str
         +name_ar: str
-        +selected_columns: JSON[string]
         +is_published: bool
+        +selected_columns: JSON
+        +created_at: DateTime
+        +updated_at: DateTime
     }
 
-    ContentNode "1" -- "0..*" Dataset : contains (folders only)
-}
+    class DatasetConfiguration {
+        +id: ULID
+        +dataset_id: ULID
+        +columns: JSON
+        +created_at: DateTime
+        +updated_at: DateTime
+    }
 
-package "KPIs" {
+    Dataset "1" -- "0..*" DatasetConfiguration : has
+
+    ' KPIs
     class KPI {
         +id: ULID
-        +identifier: str (unique)
+        +superset_dataset_id: str (unique)
+        +column: str
         +name_en: str
         +name_ar: str
+        +description_en: text
+        +description_ar: text
+        +has_arrow: bool
+        +last_value: str
+        +icon: str
+        +created_at: DateTime
+        +updated_at: DateTime
     }
-    ContentNode "1" -- "0..*" KPI : configured for
+
+    class KPIPlacement {
+        +id: ULID
+        +kpi_id: ULID
+        +content_type_id: int
+        +object_id: str
+        +created_at: DateTime
+        +updated_at: DateTime
+    }
+    note right of KPIPlacement
+        GenericForeignKey to:
+        - ContentNode
+        - Governorate
+        - MainPage
+    end note
+
+    KPI "1" -- "0..*" KPIPlacement : placed on
+
+    ' Dashboards
+    class Dashboard {
+        +id: ULID
+        +superset_dashboard_id: str (unique)
+        +embed_uuid: str (unique, nullable)
+        +name_en: str
+        +name_ar: str
+        +description_en: text
+        +description_ar: text
+        +is_published: bool
+        +content_type_id: int
+        +object_id: str
+        +created_at: DateTime
+        +updated_at: DateTime
+    }
+    note right of Dashboard
+        GenericForeignKey to:
+        - ContentNode
+        - Governorate
+    end note
+
+    ' Relationships to Content App
+    ContentNode "1" -- "0..*" Dataset : contains (type="folder")
 }
 
-package "Calendar" {
-    class CalendarEvent {
+' ============================================================
+' =============== Config App =================================
+' ============================================================
+
+package "Config App" {
+    class PopulationGlobalVariables {
         +id: ULID
+        +growth_rate_of_jordanian_population: float
+        +number_of_jordanian_population_in_end_of_year: int
+        +male_population_percentage: float
+        +female_population_percentage: float
+        +growth_rate_of_non_jordanian_population: float
+        +number_of_non_jordanian_population_in_end_of_year: int
+        +created_at: DateTime
+        +updated_at: DateTime
+    }
+    note right of PopulationGlobalVariables
+        Singleton pattern:
+        Only one record allowed
+    end note
+}
+
+' ============================================================
+' =============== Core Models (Abstract) =====================
+' ============================================================
+
+package "Core Models" <<abstract>> {
+    class BaseModel <<abstract>> {
+        +id: ULID
+        +created_at: DateTime
+        +updated_at: DateTime
+    }
+
+    class MultiLangMixin <<abstract>> {
         +name_en: str
         +name_ar: str
-        +date: date
-        +description_en: str
-        +description_ar: str
+        +description_en: text
+        +description_ar: text
     }
-    ContentNode "1" -- "0..*" CalendarEvent : optionally linked
-    note top of CalendarEvent
-        Can exist without node
-        → Global events appear in main calendar
-    end note
 }
 
 @enduml

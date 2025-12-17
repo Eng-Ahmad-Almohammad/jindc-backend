@@ -1,4 +1,4 @@
-"""Content app models for hierarchical content structure, metadata, and calendar events."""
+"""Content app models for hierarchical content structure, metadata."""
 
 from typing import Optional, Tuple
 
@@ -6,7 +6,7 @@ from django.conf import settings
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from core.models import BaseModel
+from core.models import BaseModel, MultiLangMixin
 from utils.upload import (
     section_metadata_upload_path,
     topic_banner_upload_path,
@@ -26,23 +26,6 @@ def _initialize_storage_backends() -> Tuple[Optional[object], Optional[object]]:
 
 media_storage, download_storage = _initialize_storage_backends()
 
-# ============================================================
-# =============== Base Mixins ================================
-# ============================================================
-
-
-class MultiLangMixin(models.Model):
-    """Mixin for models that need multilingual name and description fields."""
-
-    name_en = models.CharField(_("Name (English)"), max_length=255)
-    name_ar = models.CharField(_("Name (Arabic)"), max_length=255)
-    description_en = models.TextField(_("Description (English)"), blank=True, null=True)
-    description_ar = models.TextField(_("Description (Arabic)"), blank=True, null=True)
-
-    class Meta:
-        """Meta options."""
-
-        abstract = True
 
 
 # ============================================================
@@ -174,37 +157,6 @@ class SectionMetadata(BaseModel):
     def __str__(self: "SectionMetadata") -> str:
         """Return string representation."""
         return f"Metadata for {self.node.name_en}"
-
-
-# ============================================================
-# =============== Calendar Events ============================
-# ============================================================
-
-
-class CalendarEvent(MultiLangMixin, BaseModel):
-    """Calendar events that can be linked to content nodes or exist globally."""
-
-    date = models.DateField(_("Date"))
-    node = models.ForeignKey(
-        ContentNode,
-        on_delete=models.CASCADE,
-        related_name="calendar_events",
-        limit_choices_to={"type__in": ["topic", "section"]},
-        null=True,
-        blank=True,
-        verbose_name=_("Content Node"),
-    )
-
-    class Meta:
-        """Meta options."""
-
-        verbose_name = _("Calendar Event")
-        verbose_name_plural = _("Calendar Events")
-        ordering = ["-date"]
-
-    def __str__(self: "CalendarEvent") -> str:
-        """Return string representation."""
-        return f"{self.name_en} - {self.date}"
 
 
 class Region(MultiLangMixin, BaseModel):

@@ -2,6 +2,7 @@
 
 import ulid
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 
 def generate_ulid() -> str:
@@ -26,5 +27,24 @@ class BaseModel(models.Model):
 
     class Meta:
         """Meta options for BaseModel."""
+
+        abstract = True
+
+
+# ============================================================
+# =============== Base Mixins ================================
+# ============================================================
+
+
+class MultiLangMixin(models.Model):
+    """Mixin for models that need multilingual name and description fields."""
+
+    name_en = models.CharField(_("Name (English)"), max_length=255)
+    name_ar = models.CharField(_("Name (Arabic)"), max_length=255)
+    description_en = models.TextField(_("Description (English)"), blank=True, null=True)
+    description_ar = models.TextField(_("Description (Arabic)"), blank=True, null=True)
+
+    class Meta:
+        """Meta options."""
 
         abstract = True
