@@ -5,8 +5,8 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from content.models import ContentNode, MultiLangMixin
-from core.models import BaseModel
+from content.models import ContentNode
+from core.models import BaseModel, MultiLangMixin
 
 # ============================================================
 # =============== Superset Configuration =====================

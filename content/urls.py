@@ -4,7 +4,6 @@ from django.urls import include, path
 from rest_framework_nested import routers
 
 from .views import (
-    CalendarEventViewSet,
     ContentTreeView,
     FolderViewSet,
     GovernorateViewSet,
@@ -18,7 +17,6 @@ from .views import (
 # Create main router
 router = routers.SimpleRouter()
 router.register(r"topics", TopicViewSet, basename="topic")
-router.register(r"calendar-events", CalendarEventViewSet, basename="calendar-event")
 router.register(r"governorate", GovernorateViewSet, basename="governorate")
 
 

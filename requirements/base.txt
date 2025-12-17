@@ -18,4 +18,4 @@ boto3==1.40.57
 pillow==12.0.0
 filetype==1.2.0
 whitenoise==6.11.0
-
+drf-standardized-errors==0.15.0
