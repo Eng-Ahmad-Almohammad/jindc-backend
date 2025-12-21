@@ -160,10 +160,10 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
     ) -> list | None:
         """Get nested children hierarchy based on node type."""
         from superset_integration.models import Dashboard
-        
+
         # Get ContentType for ContentNode to query dashboards
         contentnode_ct = ContentType.objects.get_for_model(ContentNode)
-        
+
         if obj.type == "topic":
             # Return sections with folders, datasets, and dashboards
             sections = obj.children.filter(type="section").prefetch_related(
@@ -751,20 +751,20 @@ class ContentTreeSerializer(serializers.ModelSerializer):
     ) -> list:
         """Get dashboards associated with this node (for topics)."""
         from superset_integration.models import Dashboard
-        
+
         # Only return dashboards for topics
         if obj.type != "topic":
             return []
-        
+
         # Get ContentType for ContentNode to query dashboards
         contentnode_ct = ContentType.objects.get_for_model(ContentNode)
-        
+
         dashboards = Dashboard.objects.filter(
             content_type=contentnode_ct,
             object_id=str(obj.id),
             is_published=True,
         )
-        
+
         return [
             {
                 "id": dashboard.id,
@@ -794,12 +794,12 @@ class ContentTreeSerializer(serializers.ModelSerializer):
     def get_sections(self: "ContentTreeSerializer", obj: ContentNode) -> list:
         """Get nested sections with their folders, datasets, dashboards, and metadata."""
         from superset_integration.models import Dashboard
-        
+
         sections = obj.children.filter(type="section").prefetch_related(
             "children__datasets",
             "section_meta",
         )
-        
+
         # Get ContentType for ContentNode to query dashboards
         contentnode_ct = ContentType.objects.get_for_model(ContentNode)
 

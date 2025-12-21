@@ -53,7 +53,7 @@ class KPIFilter(django_filters.FilterSet):
         # Call parent filter_queryset to apply filters
         return super().filter_queryset(queryset)
 
-    def filter_by_place(
+    def filter_by_place(  # noqa: C901
         self: "KPIFilter",
         queryset: QuerySet[KPI],
         name: str,
@@ -167,7 +167,7 @@ class DashboardFilter(django_filters.FilterSet):
         # The place filter is handled in filter_by_place method
         return super().filter_queryset(queryset)
 
-    def filter_by_place(
+    def filter_by_place(  # noqa: C901
         self: "DashboardFilter",
         queryset: QuerySet[Dashboard],
         name: str,

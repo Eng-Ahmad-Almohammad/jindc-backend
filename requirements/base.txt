@@ -19,3 +19,4 @@ pillow==12.0.0
 filetype==1.2.0
 whitenoise==6.11.0
 drf-standardized-errors==0.15.0
+django-simple-history==3.11.0

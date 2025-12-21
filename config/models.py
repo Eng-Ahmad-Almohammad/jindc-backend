@@ -1,6 +1,9 @@
+"""Models for config app."""
+
 from django.db import models
 
 from core.models import BaseModel
+
 
 # Create your models here.
 class PopulationGlobalVariables(BaseModel):
@@ -15,4 +18,5 @@ class PopulationGlobalVariables(BaseModel):
     number_of_non_jordanian_population_in_end_of_year = models.IntegerField()
 
     def __str__(self: "PopulationGlobalVariables") -> str:
+        """Return string representation."""
         return "Population Global Variables"

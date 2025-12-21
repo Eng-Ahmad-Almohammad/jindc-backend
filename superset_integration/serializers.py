@@ -68,7 +68,7 @@ def _extract_kpi_value_from_superset(
 
     try:
         dataset_id = int(superset_dataset_id)
-        
+
         # First, get dataset details to retrieve available column names
         dataset_details = SupersetClientManager.get_dataset_by_id(dataset_id)
         columns_meta = dataset_details.get("columns") or []
@@ -77,7 +77,7 @@ def _extract_kpi_value_from_superset(
             for col in columns_meta
             if isinstance(col, dict) and col.get("column_name")
         ]
-        
+
         # If no columns available, return None
         if not available_columns:
             logger.warning(
@@ -85,7 +85,7 @@ def _extract_kpi_value_from_superset(
                 superset_dataset_id,
             )
             return None
-        
+
         # Determine which column to use
         column_to_use = column
         if not column_to_use:
@@ -100,7 +100,7 @@ def _extract_kpi_value_from_superset(
                 available_columns,
             )
             column_to_use = available_columns[0]
-        
+
         # Now fetch data using the determined column
         data = SupersetClientManager.get_dataset_data(dataset_id, column=column_to_use)
         # Extract value from Superset response
@@ -730,7 +730,7 @@ class KPICreateUpdateSerializer(serializers.ModelSerializer):
 
         return instance
 
-    def _create_placement(
+    def _create_placement(  # noqa: C901
         self: "KPICreateUpdateSerializer",
         kpi: KPI,
         placement_data: dict,
@@ -1000,7 +1000,10 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
             "entity_id",
         ]
 
-    def validate(self: "DashboardCreateUpdateSerializer", attrs: dict) -> dict:
+    def validate(  # noqa: C901
+        self: "DashboardCreateUpdateSerializer",
+        attrs: dict,
+    ) -> dict:
         """Validate place and entity_id, and enforce one-to-one relationships."""
         place = attrs.get("place")
         entity_id = attrs.get("entity_id")

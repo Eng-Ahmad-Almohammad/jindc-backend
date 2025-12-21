@@ -25,6 +25,7 @@ from . import views
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("api/v1/auth/", include("identity.urls")),
     path("api/v1/content/", include("content.urls")),
     path("api/v1/superset/", include("superset_integration.urls")),
     path("api/v1/search/", include("search.urls")),
