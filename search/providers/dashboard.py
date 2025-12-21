@@ -58,7 +58,7 @@ class DashboardSearchProvider(BaseSearchProvider):
         """Serialize the entity (ContentNode or other) that this dashboard belongs to."""
         if entity is None:
             return None
-        
+
         # Check if it's a ContentNode (has type, name_en, name_ar, parent)
         if hasattr(entity, "type") and hasattr(entity, "name_en"):
             return {
@@ -68,9 +68,11 @@ class DashboardSearchProvider(BaseSearchProvider):
                 "title_ar": entity.name_ar,
                 "description_en": getattr(entity, "description_en", None),
                 "description_ar": getattr(entity, "description_ar", None),
-                "parent": self._serialize_entity_parent(getattr(entity, "parent", None)),
+                "parent": self._serialize_entity_parent(
+                    getattr(entity, "parent", None),
+                ),
             }
-        
+
         # For other entity types (MainPage, Governorate, etc.)
         result = {
             "id": str(entity.id),
@@ -78,11 +80,11 @@ class DashboardSearchProvider(BaseSearchProvider):
             "title_en": getattr(entity, "name_en", None),
             "title_ar": getattr(entity, "name_ar", None),
         }
-        
+
         # Add code field for Governorate entities
         if entity.__class__.__name__ == "Governorate" and hasattr(entity, "code"):
             result["code"] = entity.code
-        
+
         return result
 
     def _serialize_entity_parent(
@@ -156,7 +158,7 @@ class DashboardSearchProvider(BaseSearchProvider):
         # Note: GenericForeignKey (entity) cannot use select_related/prefetch_related
         # Entity will be fetched when accessed in _serialize_dashboard
         qs = qs.select_related("content_type")
-        
+
         return qs.order_by("-rank")[:limit]
 
     # -------------------------------------------------------
@@ -182,6 +184,5 @@ class DashboardSearchProvider(BaseSearchProvider):
         # Note: GenericForeignKey (entity) cannot use select_related/prefetch_related
         # Entity will be fetched when accessed in _serialize_dashboard
         qs = qs.select_related("content_type")
-        
-        return qs.order_by("-updated_at")[:limit]
 
+        return qs.order_by("-updated_at")[:limit]

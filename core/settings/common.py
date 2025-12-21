@@ -49,15 +49,18 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # 3ed parties
     "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",  # Token blacklist for JWT refresh token rotation
     "corsheaders",
     "django_filters",
     "drf_standardized_errors",
+    "simple_history",
     # local apps
     "content",
     "superset_integration",
     "storage_utils",
     "search",
     "config",
+    "identity",
 ]
 
 # Add storages only when MinIO is enabled (production/dev)
@@ -73,10 +76,12 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "identity.middleware.AccessContextMiddleware",  # Extract access_context from JWT
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.locale.LocaleMiddleware",  # for translation
     "core.middleware.APIResponseWrapperMiddleware",
+    "simple_history.middleware.HistoryRequestMiddleware",
 ]
 
 ROOT_URLCONF = "core.urls"
@@ -141,6 +146,18 @@ STATIC_ROOT = os.path.join(BASE_DIR, "staticfiles")
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Custom User Model
+# https://docs.djangoproject.com/en/5.1/topics/auth/customizing/#using-a-custom-user-model-when-starting-a-project
+AUTH_USER_MODEL = "identity.User"
+
+# Authentication Backends
+AUTHENTICATION_BACKENDS = [
+    "identity.authentication.LocalAuthenticationBackend",
+    "identity.authentication.ActiveDirectoryAuthenticationBackend",
+    "identity.authentication.GovernmentIDPAuthenticationBackend",
+    "django.contrib.auth.backends.ModelBackend",  # Fallback
+]
 
 # cors headers config
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")

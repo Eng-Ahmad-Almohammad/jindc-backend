@@ -1,12 +1,11 @@
 """Views for content app API endpoints."""
 
-from typing import Any, List
+from typing import Any
 
 from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import serializers, status, viewsets
-from rest_framework.decorators import action
 from rest_framework.generics import ListCreateAPIView
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -319,6 +318,7 @@ class SectionMetadataViewSet(viewsets.ModelViewSet):
             },
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
+
 
 class GovernorateViewSet(viewsets.ReadOnlyModelViewSet):
     """ViewSet for retrieving governorates with all related data (GET only)."""

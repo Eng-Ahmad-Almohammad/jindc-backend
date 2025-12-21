@@ -16,7 +16,7 @@ class PopulationGlobalVariablesViewSet(viewsets.ModelViewSet):
 
     def list(self: "PopulationGlobalVariablesViewSet", request: Request) -> Response:
         """List the single PopulationGlobalVariables record.
-        
+
         Returns the record if it exists, or empty list if not.
         """
         instance = PopulationGlobalVariables.objects.first()
@@ -45,7 +45,7 @@ class PopulationGlobalVariablesViewSet(viewsets.ModelViewSet):
         request: Request,
     ) -> Response:
         """Create the PopulationGlobalVariables record.
-        
+
         Only one record is allowed. If a record already exists,
         validation will prevent creation.
         """

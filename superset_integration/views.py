@@ -37,6 +37,7 @@ from .serializers import (
     SupersetDatasetSerializer,
 )
 from .superset_client import SupersetClientManager
+
 logger = logging.getLogger(__name__)
 
 
@@ -404,6 +405,7 @@ class KPIRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
 
 class DatasetDataView(APIView):
     """Get actual data from a published dataset."""
+
     def get(self: "DatasetDataView", request: Request, dataset_id: str) -> Response:
         """Get data for a dataset with optional query context."""
         try:
@@ -422,7 +424,7 @@ class DatasetDataView(APIView):
                     {"error": f"Invalid Superset dataset ID: {str(e)}"},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            
+
             limit = request.query_params.get("limit")
             offset = request.query_params.get("offset")
             if limit:
@@ -445,7 +447,6 @@ class DatasetDataView(APIView):
                             "filters": [],
                             "is_rowcount": False,
                             "result_type": "results",
-
                         },
                     ],
                     "result_format": "json",

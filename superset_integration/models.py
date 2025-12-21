@@ -133,6 +133,7 @@ class KPI(MultiLangMixin, BaseModel):
         null=False,
         help_text=_("Lucide icon name (e.g., 'home', 'user', 'settings')"),
     )
+
     class Meta:
         """Meta options."""
 
