@@ -5,10 +5,10 @@ python manage.py collectstatic --no-input
 python -m django compilemessages
 
 # Load fixtures using custom loaddata_safe command (automatically skips duplicates)
+python manage.py loaddata_safe backfill/regions.json
 python manage.py loaddata_safe backfill/gov.json
 python manage.py loaddata_safe backfill/main-page.json
 python manage.py loaddata_safe backfill/districts.json
-python manage.py loaddata_safe backfill/regions.json
 python manage.py loaddata_safe backfill/roles.json
 python manage.py loaddata_safe backfill/permissions.json
 
