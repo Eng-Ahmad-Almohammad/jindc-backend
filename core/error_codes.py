@@ -96,4 +96,6 @@ ERROR_CODES = {
     # Custom Application-Level Codes
     # -------------------------
     # Add your custom error codes here
+    "only_one_record_allowed": "Only one record is allowed in this resource.",
+    "invalid_percentage": "Invalid percentage.",
 }

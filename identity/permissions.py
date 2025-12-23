@@ -10,6 +10,7 @@ This module provides permission classes that work with all DRF view types:
 
 from typing import Any, Optional
 
+from django.conf import settings
 from django.core.cache import cache
 from rest_framework import permissions
 from rest_framework.request import Request
@@ -57,6 +58,16 @@ def get_user_permissions(user: User) -> set[str]:
         .select_related("role")
         .prefetch_related("role__role_permissions__permission")
     )
+
+    # System admin role has all permissions (bypasses all permission checks)
+    # Check if user has the "admin" role in the queried roles
+    for user_role in user_roles:
+        if user_role.role.name == "admin":
+            # Return a special marker that indicates "all permissions"
+            # Individual permission checks will handle this
+            # Cache it for future requests
+            cache.set(cache_key, ["*"], PERMISSION_CACHE_TIMEOUT)
+            return {"*"}
 
     permission_codes = set()
     for user_role in user_roles:
@@ -198,6 +209,10 @@ class HasPermission(permissions.BasePermission):
         Returns:
             True if user has permission, False otherwise
         """
+        # If permissions are disabled, allow all authenticated users
+        if not getattr(settings, "ENABLE_PERMISSIONS", False):
+            return True
+
         if not request.user or not request.user.is_authenticated:
             return False
 
@@ -256,6 +271,10 @@ class HasAnyPermission(permissions.BasePermission):
         Returns:
             True if user has at least one permission, False otherwise
         """
+        # If permissions are disabled, allow all authenticated users
+        if not getattr(settings, "ENABLE_PERMISSIONS", False):
+            return True
+
         if not request.user or not request.user.is_authenticated:
             return False
 
@@ -314,6 +333,10 @@ class HasAllPermissions(permissions.BasePermission):
         Returns:
             True if user has all permissions, False otherwise
         """
+        # If permissions are disabled, allow all authenticated users
+        if not getattr(settings, "ENABLE_PERMISSIONS", False):
+            return True
+
         if not request.user or not request.user.is_authenticated:
             return False
 
@@ -375,6 +398,10 @@ class HasAccessContext(permissions.BasePermission):
         Returns:
             True if access context matches, False otherwise
         """
+        # If permissions are disabled, allow all authenticated users
+        if not getattr(settings, "ENABLE_PERMISSIONS", False):
+            return True
+
         if not request.user or not request.user.is_authenticated:
             return False
 
@@ -445,6 +472,10 @@ class HasPermissionWithContext(permissions.BasePermission):
         Returns:
             True if user has permission and context matches, False otherwise
         """
+        # If permissions are disabled, allow all authenticated users
+        if not getattr(settings, "ENABLE_PERMISSIONS", False):
+            return True
+
         if not request.user or not request.user.is_authenticated:
             return False
 
@@ -520,6 +551,10 @@ class ModelPermission(permissions.BasePermission):
         Returns:
             True if user has permission, False otherwise
         """
+        # If permissions are disabled, allow all authenticated users
+        if not getattr(settings, "ENABLE_PERMISSIONS", False):
+            return True
+
         if not request.user or not request.user.is_authenticated:
             return False
 
@@ -646,6 +681,10 @@ class ReadOnlyModelPermission(ModelPermission):
         Returns:
             True if user has permission, False otherwise
         """
+        # If permissions are disabled, allow all authenticated users
+        if not getattr(settings, "ENABLE_PERMISSIONS", False):
+            return True
+
         if not request.user or not request.user.is_authenticated:
             return False
 
