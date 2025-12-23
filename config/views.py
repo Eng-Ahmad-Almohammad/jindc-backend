@@ -1,18 +1,55 @@
 """Views for config app API endpoints."""
 
+from typing import TYPE_CHECKING
+
 from rest_framework import status, viewsets
+from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
+
+from identity.permissions import HasPermissionWithContext
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 from .models import PopulationGlobalVariables
 from .serializers import PopulationGlobalVariablesSerializer
 
 
 class PopulationGlobalVariablesViewSet(viewsets.ModelViewSet):
-    """ViewSet for managing PopulationGlobalVariables (singleton pattern)."""
+    """ViewSet for managing PopulationGlobalVariables (singleton pattern).
+
+    Business Rules:
+    - list and retrieve: Public (no authentication required)
+    - create and update: Require permission with EMPLOYEE context
+    - delete: Not allowed
+    """
 
     queryset = PopulationGlobalVariables.objects.all()
     serializer_class = PopulationGlobalVariablesSerializer
+
+    def get_permissions(
+        self: "PopulationGlobalVariablesViewSet",
+    ) -> "Sequence[BasePermission]":
+        """Return permission classes based on action."""
+        if self.action in ["list", "retrieve"]:
+            # Public access - no authentication required
+            return [AllowAny()]
+        elif self.action in ["create", "update", "partial_update"]:
+            # Require permission with EMPLOYEE context
+            permission_code = (
+                "config.populationglobalvariables.create_populationglobalvariables"
+                if self.action == "create"
+                else "config.populationglobalvariables.update_populationglobalvariables"
+            )
+            return [
+                HasPermissionWithContext(
+                    permission_code,
+                    access_context="EMPLOYEE",
+                ),
+            ]
+        # For any other action (including destroy), deny access
+        return super().get_permissions()
 
     def list(self: "PopulationGlobalVariablesViewSet", request: Request) -> Response:
         """List the single PopulationGlobalVariables record.
@@ -92,18 +129,3 @@ class PopulationGlobalVariablesViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         self.perform_update(serializer)
         return Response(serializer.data)
-
-    def destroy(
-        self: "PopulationGlobalVariablesViewSet",
-        request: Request,
-        pk: str | None = None,
-    ) -> Response:
-        """Delete the single PopulationGlobalVariables record."""
-        instance = PopulationGlobalVariables.objects.first()
-        if not instance:
-            return Response(
-                {"detail": "PopulationGlobalVariables record not found."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-        self.perform_destroy(instance)
-        return Response(status=status.HTTP_204_NO_CONTENT)

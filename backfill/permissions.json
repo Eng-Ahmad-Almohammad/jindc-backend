@@ -1,0 +1,35 @@
+[
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000001",
+    "fields": {
+      "code": "config.populationglobalvariables.create_populationglobalvariables",
+      "description_en": "Permission to create population global variables for the population clock feature",
+      "description_ar": "صلاحية إنشاء المتغيرات العامة للسكان لميزة ساعة السكان",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000002",
+    "fields": {
+      "code": "config.populationglobalvariables.update_populationglobalvariables",
+      "description_en": "Permission to update population global variables for the population clock feature",
+      "description_ar": "صلاحية تحديث المتغيرات العامة للسكان لميزة ساعة السكان",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000003",
+    "fields": {
+      "code": "content.governorate.update_governorate",
+      "description_en": "Permission to update governorate population fields (population count and growth rate)",
+      "description_ar": "صلاحية تحديث حقول السكان للمحافظة (عدد السكان ومعدل النمو)",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  }
+]

@@ -9,7 +9,7 @@ router = DefaultRouter()
 router.register(
     r"population-global-variables",
     PopulationGlobalVariablesViewSet,
-    basename="population-global-variables",
+    basename="population_global_variables",
 )
 
 urlpatterns = router.urls

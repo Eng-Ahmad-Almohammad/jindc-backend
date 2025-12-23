@@ -320,8 +320,14 @@ class SectionMetadataViewSet(viewsets.ModelViewSet):
         )
 
 
-class GovernorateViewSet(viewsets.ReadOnlyModelViewSet):
-    """ViewSet for retrieving governorates with all related data (GET only)."""
+class GovernorateViewSet(viewsets.ModelViewSet):
+    """ViewSet for managing governorates.
+
+    Business Rules:
+    - list and retrieve: Public (no authentication required)
+    - update and partial_update: Require permission with EMPLOYEE context
+    - create and delete: Not allowed
+    """
 
     queryset = (
         Governorate.objects.all()
@@ -329,9 +335,64 @@ class GovernorateViewSet(viewsets.ReadOnlyModelViewSet):
         .prefetch_related("districts", "nearest_governorate")
         .order_by("code")
     )
-    serializer_class = GovernorateListSerializer
     filter_backends = [DjangoFilterBackend]
     filterset_class = GovernorateFilter
+
+    def get_serializer_class(
+        self: "GovernorateViewSet",
+    ) -> type[serializers.ModelSerializer]:
+        """Return appropriate serializer based on action."""
+        if self.action in ["update", "partial_update"]:
+            from .serializers import GovernorateUpdateSerializer
+
+            return GovernorateUpdateSerializer
+        return GovernorateListSerializer
+
+    def get_permissions(
+        self: "GovernorateViewSet",
+    ) -> list[Any]:
+        """Return permission classes based on action."""
+        from rest_framework.permissions import AllowAny
+
+        from identity.permissions import HasPermissionWithContext
+
+        if self.action in ["list", "retrieve"]:
+            # Public access - no authentication required
+            return [AllowAny()]
+        elif self.action in ["update", "partial_update"]:
+            # Require permission with EMPLOYEE context
+            return [
+                HasPermissionWithContext(
+                    "content.governorate.update_governorate",
+                    access_context="EMPLOYEE",
+                ),
+            ]
+        # For create and delete, deny access (use default permissions which will deny)
+        return super().get_permissions()
+
+    def create(
+        self: "GovernorateViewSet",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Create operation is not allowed."""
+        return Response(
+            {"detail": "Create operation is not allowed for governorates."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+    def destroy(
+        self: "GovernorateViewSet",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Delete operation is not allowed."""
+        return Response(
+            {"detail": "Delete operation is not allowed for governorates."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
 
 
 class StatisticsView(APIView):
