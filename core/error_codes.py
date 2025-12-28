@@ -98,4 +98,9 @@ ERROR_CODES = {
     # Add your custom error codes here
     "only_one_record_allowed": "Only one record is allowed in this resource.",
     "invalid_percentage": "Invalid percentage.",
+    "invalid_chart_type": "Invalid chart type.",
+    "invalid_placement": "Invalid placement.",
+    "invalid_chart_id": "Invalid chart ID.",
+    "invalid_color": "Invalid color.",
+    "chart_could_be_deleted": "The chart could be deleted, it could be a technical issue or the chart is deleted.",
 }

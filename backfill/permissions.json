@@ -31,5 +31,71 @@
       "created_at": "2025-12-17T12:00:00Z",
       "updated_at": "2025-12-17T12:00:00Z"
     }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000004",
+    "fields": {
+      "code": "superset_integration.chart.list_superset_charts",
+      "description_en": "Permission to list charts available in Superset (filtered by chart type and search)",
+      "description_ar": "صلاحية عرض قائمة المخططات المتاحة في Superset (مفلترة حسب نوع المخطط والبحث)",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000005",
+    "fields": {
+      "code": "kpi.kpi.list_kpis",
+      "description_en": "Permission to list KPIs (admin view)",
+      "description_ar": "صلاحية عرض قائمة مؤشرات الأداء الرئيسية (واجهة الإدارة)",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000006",
+    "fields": {
+      "code": "kpi.kpi.create_kpi",
+      "description_en": "Permission to create new KPIs",
+      "description_ar": "صلاحية إنشاء مؤشرات أداء رئيسية جديدة",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000007",
+    "fields": {
+      "code": "kpi.kpi.view_kpi",
+      "description_en": "Permission to view KPI details (admin view)",
+      "description_ar": "صلاحية عرض تفاصيل مؤشر الأداء الرئيسي (واجهة الإدارة)",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000008",
+    "fields": {
+      "code": "kpi.kpi.update_kpi",
+      "description_en": "Permission to update KPIs and refresh snapshots",
+      "description_ar": "صلاحية تحديث مؤشرات الأداء الرئيسية وتحديث اللقطات",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000009",
+    "fields": {
+      "code": "kpi.kpi.delete_kpi",
+      "description_en": "Permission to delete KPIs",
+      "description_ar": "صلاحية حذف مؤشرات الأداء الرئيسية",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
   }
 ]

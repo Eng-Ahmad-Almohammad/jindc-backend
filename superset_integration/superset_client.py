@@ -400,6 +400,121 @@ class SupersetClient:
         return result
 
     # ------------------------------------------------------------------ #
+    # Public chart operations
+    # ------------------------------------------------------------------ #
+    def list_charts(
+        self: "SupersetClient",
+        filters: Optional[Dict[str, Any]] = None,
+        page: Optional[int] = None,
+        page_size: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Fetch charts from Superset with optional filters and pagination."""
+        if not self._is_token_valid():
+            self._authenticate()
+
+        charts_url = f"{self.base_url}/api/v1/chart/"
+        headers = self._get_headers()
+
+        # Build query payload
+        query_payload: Dict[str, Any] = {}
+        if filters:
+            query_payload.update(filters)
+
+        if page is not None:
+            query_payload["page"] = max(page - 1, 0)
+
+        if page_size is not None:
+            query_payload["page_size"] = max(page_size, 1)
+
+        params: Dict[str, Any] = {}
+        if query_payload:
+            params["q"] = json.dumps(query_payload)
+
+        try:
+            response = self.session.get(
+                charts_url,
+                headers=headers,
+                params=params,
+                timeout=30,
+            )
+            response.raise_for_status()
+        except requests.RequestException as exc:
+            logger.error("Failed to fetch charts from Superset: %s", exc)
+            raise Exception(f"Failed to fetch charts: {exc}") from exc
+
+        result = response.json()
+        charts = result.get("result", [])
+        count = result.get("count", len(charts))
+        logger.info(
+            "Retrieved %s charts from Superset (total count: %s)",
+            len(charts),
+            count,
+        )
+        return {
+            "result": charts,
+            "count": count,
+        }
+
+    def get_chart_by_id(self: "SupersetClient", chart_id: int) -> Dict[str, Any]:
+        """Fetch details of a specific chart by ID."""
+        if not self._is_token_valid():
+            self._authenticate()
+
+        chart_url = f"{self.base_url}/api/v1/chart/{chart_id}"
+        headers = self._get_headers()
+
+        try:
+            response = self.session.get(chart_url, headers=headers, timeout=30)
+            response.raise_for_status()
+        except requests.RequestException as exc:
+            logger.error(
+                "Failed to fetch chart %s from Superset: %s",
+                chart_id,
+                exc,
+            )
+            raise Exception(f"Failed to fetch chart: {exc}") from exc
+
+        result = response.json()
+        chart = result.get("result")
+        if chart is None:
+            raise Exception(
+                f"Superset returned an empty result for chart {chart_id}",
+            )
+
+        logger.info("Retrieved chart %s from Superset", chart_id)
+        return chart
+
+    def get_chart_data(
+        self: "SupersetClient",
+        query_context: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """Get chart data using query_context from a chart."""
+        if not self._is_token_valid():
+            self._authenticate()
+
+        data_url = f"{self.base_url}/api/v1/chart/data"
+        headers = self._get_headers()
+
+        try:
+            response = self.session.post(
+                data_url,
+                json=query_context,
+                headers=headers,
+                timeout=120,
+            )
+            response.raise_for_status()
+        except requests.RequestException as exc:
+            logger.error(
+                "Failed to fetch chart data from Superset: %s",
+                exc,
+            )
+            raise Exception(f"Failed to fetch chart data: {exc}") from exc
+
+        result = response.json()
+        logger.info("Retrieved chart data from Superset")
+        return result
+
+    # ------------------------------------------------------------------ #
     # Public dashboard operations
     # ------------------------------------------------------------------ #
     def get_dashboard_by_id(
@@ -611,6 +726,39 @@ class SupersetClientManager:
     ) -> Dict[str, Any]:
         """Get dataset data using client."""
         return cls.get_client().get_dataset_data(dataset_id, query_context, column)
+
+    # ------------------------------------------------------------------ #
+    # Chart helpers
+    # ------------------------------------------------------------------ #
+    @classmethod
+    def list_charts(
+        cls: "SupersetClientManager",
+        filters: Optional[Dict[str, Any]] = None,
+        page: Optional[int] = None,
+        page_size: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """List charts using client with optional filters and pagination."""
+        return cls.get_client().list_charts(
+            filters=filters,
+            page=page,
+            page_size=page_size,
+        )
+
+    @classmethod
+    def get_chart_by_id(
+        cls: "SupersetClientManager",
+        chart_id: int,
+    ) -> Dict[str, Any]:
+        """Get chart details using client."""
+        return cls.get_client().get_chart_by_id(chart_id)
+
+    @classmethod
+    def get_chart_data(
+        cls: "SupersetClientManager",
+        query_context: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """Get chart data using client."""
+        return cls.get_client().get_chart_data(query_context)
 
     # ------------------------------------------------------------------ #
     # Dashboard helpers

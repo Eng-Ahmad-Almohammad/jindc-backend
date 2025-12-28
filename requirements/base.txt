@@ -21,3 +21,5 @@ whitenoise==6.11.0
 drf-standardized-errors==0.15.0
 django-simple-history==3.11.0
 django-redis==6.0.0
+celery==5.4.0
+celery[redis]==5.4.0

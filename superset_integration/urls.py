@@ -4,6 +4,7 @@ from django.urls import include, path
 from rest_framework.routers import SimpleRouter
 
 from .views import (
+    AvailableChartsView,
     AvailableDashboardsView,
     AvailableDatasetsView,
     DashboardListCreateView,
@@ -13,8 +14,6 @@ from .views import (
     DatasetDataView,
     DatasetViewSet,
     EmbedTokenView,
-    KPIListCreateView,
-    KPIRetrieveUpdateDestroyView,
     PublishedDashboardsView,
 )
 
@@ -38,16 +37,11 @@ urlpatterns = [
         DatasetDataView.as_view(),
         name="dataset-data",
     ),
-    # KPI endpoints using generics
+    # Chart endpoints
     path(
-        "kpis/",
-        KPIListCreateView.as_view(),
-        name="kpi-list-create",
-    ),
-    path(
-        "kpis/<str:id>/",
-        KPIRetrieveUpdateDestroyView.as_view(),
-        name="kpi-retrieve-update-destroy",
+        "chart/",
+        AvailableChartsView.as_view(),
+        name="available-charts",
     ),
     # Dashboard endpoints using generics
     path(
