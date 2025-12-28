@@ -25,7 +25,6 @@ env = environ.Env(
     TIME_ZONE=(str, "UTC"),
     CORS_ALLOWED_ORIGINS=(list, []),
     USE_MINIO=(bool, True),  # Default to True for production, can be disabled for tests
-    IS_MOCK_KPI=(bool, False),
     ENABLE_PERMISSIONS=(bool, True),  # Feature flag to enable/disable permission system
 )
 
@@ -62,6 +61,7 @@ INSTALLED_APPS = [
     "search",
     "config",
     "identity",
+    "kpi",
 ]
 
 # Add storages only when MinIO is enabled (production/dev)
@@ -162,8 +162,6 @@ AUTHENTICATION_BACKENDS = [
 
 # cors headers config
 CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
-
-IS_MOCK_KPI = env("IS_MOCK_KPI")
 
 # Feature flag for permission system
 ENABLE_PERMISSIONS = env("ENABLE_PERMISSIONS")

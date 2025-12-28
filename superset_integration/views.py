@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.generics import ListCreateAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.request import Request
@@ -15,8 +16,10 @@ from rest_framework.response import Response
 from rest_framework.serializers import Serializer
 from rest_framework.views import APIView
 
-from .filters import DashboardFilter, DatasetFilter, KPIFilter
-from .models import KPI, Dashboard, Dataset, DatasetConfiguration
+from identity.permissions import HasPermissionWithContext
+
+from .filters import DashboardFilter, DatasetFilter
+from .models import Dashboard, Dataset, DatasetConfiguration
 from .serializers import (
     DashboardCreateUpdateSerializer,
     DashboardDetailSerializer,
@@ -27,9 +30,6 @@ from .serializers import (
     DatasetDetailSerializer,
     DatasetListSerializer,
     EmbedTokenSerializer,
-    KPICreateUpdateSerializer,
-    KPIDetailSerializer,
-    KPIListSerializer,
     PublishDatasetSerializer,
     PublishedDashboardSerializer,
     SupersetDashboardSerializer,
@@ -39,6 +39,209 @@ from .serializers import (
 from .superset_client import SupersetClientManager
 
 logger = logging.getLogger(__name__)
+
+
+class AvailableChartsView(APIView):
+    """List charts available in Superset filtered by chart type and search term.
+
+    Requires permission with EMPLOYEE context to access.
+    """
+
+    CHART_TYPE_CHOICES = {
+        "big_number": "big_number_total",
+        "line": "line",
+    }
+
+    def get_permissions(self: "AvailableChartsView") -> list:
+        """Return permission classes for this view."""
+        return [
+            HasPermissionWithContext(
+                "superset_integration.chart.list_superset_charts",
+                access_context="EMPLOYEE",
+            ),
+        ]
+
+    def get(
+        self: "AvailableChartsView",
+        request: Request,
+    ) -> Response:
+        """Return charts available from Superset filtered by chart type and search.
+
+        Query parameters:
+        - chart_type: "big_number" (default) or "line"
+        - search: Search term to filter charts by name (optional)
+        - page: Page number (default: 1)
+        - page_size: Number of results per page (default: 10)
+        """
+        # Validate and get query parameters
+        self._validate_query_params(request)
+
+        page = self._get_pagination_params(request)
+        chart_type = self._get_chart_type(request)
+        search_term = self._get_search_term(request)
+
+        # Build filters
+        filters = self._build_filters(chart_type, search_term)
+        filters["columns"] = ["id", "slice_name", "viz_type"]
+        # Fetch charts from Superset
+        try:
+            superset_response = SupersetClientManager.list_charts(
+                filters=filters,
+                page=page["page"],
+                page_size=page["page_size"],
+            )
+
+            # Format and return response using REST framework pagination format
+            return self._format_response(
+                superset_response,
+                chart_type,
+                request,
+            )
+        except Exception as exc:  # pragma: no cover - relies on external service
+            return Response(
+                {"error": f"Failed to fetch charts: {exc}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+    def _validate_query_params(
+        self: "AvailableChartsView",
+        request: Request,
+    ) -> None:
+        """Validate query parameters and raise ValidationError if invalid."""
+        chart_type = request.query_params.get("chart_type", "big_number")
+        if chart_type not in self.CHART_TYPE_CHOICES:
+            valid_types = ", ".join(self.CHART_TYPE_CHOICES.keys())
+            raise ValidationError(
+                f"Invalid chart_type. Must be one of: {valid_types}",
+                code="invalid_chart_type",
+            )
+
+    def _get_pagination_params(
+        self: "AvailableChartsView",
+        request: Request,
+    ) -> Dict[str, int]:
+        """Extract and validate pagination parameters."""
+        return {
+            "page": self._get_non_negative_int(
+                request.query_params.get("page"),
+                default=1,
+            ),
+            "page_size": self._get_positive_int(
+                request.query_params.get("page_size"),
+                default=10,
+            ),
+        }
+
+    def _get_chart_type(self: "AvailableChartsView", request: Request) -> str:
+        """Extract chart_type parameter with default value."""
+        return request.query_params.get("chart_type", "big_number")
+
+    def _get_search_term(
+        self: "AvailableChartsView",
+        request: Request,
+    ) -> Optional[str]:
+        """Extract search term parameter if provided."""
+        search = request.query_params.get("search", "").strip()
+        return search if search else None
+
+    def _build_filters(
+        self: "AvailableChartsView",
+        chart_type: str,
+        search_term: Optional[str],
+    ) -> Dict[str, List[Dict[str, str]]]:
+        """Build Superset filter format from chart_type and search_term."""
+        filters_list = []
+
+        # Add chart type filter
+        superset_viz_type = self.CHART_TYPE_CHOICES[chart_type]
+        filters_list.append(
+            {
+                "col": "viz_type",
+                "opr": "eq",
+                "value": superset_viz_type,
+            },
+        )
+
+        # Add search filter if provided
+        if search_term:
+            filters_list.append(
+                {
+                    "col": "slice_name",
+                    "opr": "ct",
+                    "value": search_term,
+                },
+            )
+
+        return {"filters": filters_list}
+
+    def _format_response(
+        self: "AvailableChartsView",
+        superset_response: Dict[str, Any],
+        chart_type: str,
+        request: Request,
+    ) -> Response:
+        """Format the response using REST framework pagination format."""
+        charts = superset_response.get("result", [])
+        total = superset_response.get("count", len(charts))
+
+        # Get pagination parameters
+        page_number = self._get_non_negative_int(
+            request.query_params.get("page"),
+            default=1,
+        )
+        page_size = self._get_positive_int(
+            request.query_params.get("page_size"),
+            default=10,
+        )
+
+        # Calculate pagination URLs
+        base_url = request.build_absolute_uri(request.path)
+        query_params = request.query_params.copy()
+
+        # Build next URL
+        next_url = None
+        if page_number * page_size < total:
+            query_params["page"] = page_number + 1
+            next_url = f"{base_url}?{query_params.urlencode()}"
+
+        # Build previous URL
+        previous_url = None
+        if page_number > 1:
+            query_params["page"] = page_number - 1
+            previous_url = f"{base_url}?{query_params.urlencode()}"
+
+        # Format response in standard REST framework pagination format
+        response_data = {
+            "count": total,
+            "next": next_url,
+            "previous": previous_url,
+            "results": charts,
+            "chart_type": chart_type,
+        }
+
+        return Response(response_data, status=status.HTTP_200_OK)
+
+    @staticmethod
+    def _get_non_negative_int(value: Any, default: int) -> int:
+        """Parse a non-negative integer from query params with fallback."""
+        try:
+            parsed = int(value)
+            if parsed >= 0:
+                return parsed
+        except (TypeError, ValueError):
+            pass
+        return default
+
+    @staticmethod
+    def _get_positive_int(value: Any, default: int) -> int:
+        """Parse a positive integer from query params with fallback."""
+        try:
+            parsed = int(value)
+            if parsed > 0:
+                return parsed
+        except (TypeError, ValueError):
+            pass
+        return default
 
 
 class AvailableDatasetsView(APIView):
@@ -277,130 +480,6 @@ class DatasetViewSet(viewsets.ModelViewSet):
         datasets = self.queryset.filter(node_id=folder_id, node__type="folder")
         serializer = self.get_serializer(datasets, many=True)
         return Response(serializer.data)
-
-
-class KPIListCreateView(ListCreateAPIView):
-    """List and create KPIs with place-based filtering."""
-
-    queryset = (
-        KPI.objects.all()
-        .prefetch_related("placements__content_type")
-        .order_by("-created_at")
-    )
-    serializer_class = KPIListSerializer
-    filter_backends = [DjangoFilterBackend]
-    filterset_class = KPIFilter
-
-    def get(
-        self: "KPIListCreateView",
-        request: Request,
-        *args: object,
-        **kwargs: object,
-    ) -> Response:
-        """List KPIs with validation of place filter."""
-        place = request.query_params.get("place")
-
-        # Validate place parameter
-        if not place:
-            return Response(
-                {
-                    "detail": [
-                        "The 'place' query parameter is required. "
-                        "Use 'place=main', 'place=gov&id=<id>', "
-                        "'place=topic&id=<id>', or 'place=section&id=<id>'",
-                    ],
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        # Validate place type
-        valid_places = ["main", "gov", "topic", "section"]
-        if place not in valid_places:
-            return Response(
-                {
-                    "detail": [
-                        f"Invalid place type. Must be one of: {', '.join(valid_places)}",
-                    ],
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        # Validate required parameters based on place type
-        if place in ["gov", "topic", "section"]:
-            entity_id = request.query_params.get("id")
-            if not entity_id:
-                return Response(
-                    {
-                        "detail": [
-                            f"The 'id' query parameter is required when place='{place}'. "
-                            f"Example: ?place={place}&id=<entity_id>",
-                        ],
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-        # Call parent get method (ListAPIView.get)
-        return super().get(request, *args, **kwargs)
-
-    def get_serializer_class(self: "KPIListCreateView") -> Type[Serializer]:
-        """Return appropriate serializer based on HTTP method."""
-        if self.request.method == "POST":
-            return KPICreateUpdateSerializer
-        return KPIListSerializer
-
-    def create(
-        self: "KPIListCreateView",
-        request: Request,
-        *args: object,
-        **kwargs: object,
-    ) -> Response:
-        """Create a new KPI."""
-        serializer = self.get_serializer(
-            data=request.data,
-            context={"request": request},
-        )
-        serializer.is_valid(raise_exception=True)
-        kpi = serializer.save()
-
-        # Use detail serializer for response
-        detail_serializer = KPIDetailSerializer(kpi)
-        return Response(detail_serializer.data, status=status.HTTP_201_CREATED)
-
-
-class KPIRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
-    """Retrieve, update, or delete a specific KPI."""
-
-    queryset = KPI.objects.all().prefetch_related("placements__content_type")
-    serializer_class = KPIDetailSerializer
-    lookup_field = "id"
-
-    def get_serializer_class(self: "KPIRetrieveUpdateDestroyView") -> Type[Serializer]:
-        """Return appropriate serializer based on HTTP method."""
-        if self.request.method in ["PUT", "PATCH"]:
-            return KPICreateUpdateSerializer
-        return KPIDetailSerializer
-
-    def update(
-        self: "KPIRetrieveUpdateDestroyView",
-        request: Request,
-        *args: object,
-        **kwargs: object,
-    ) -> Response:
-        """Update a KPI."""
-        partial = kwargs.pop("partial", False)
-        instance = self.get_object()
-        serializer = self.get_serializer(
-            instance,
-            data=request.data,
-            partial=partial,
-            context={"request": request},
-        )
-        serializer.is_valid(raise_exception=True)
-        updated_instance = serializer.save()
-
-        # Use detail serializer for response
-        detail_serializer = KPIDetailSerializer(updated_instance)
-        return Response(detail_serializer.data)
 
 
 class DatasetDataView(APIView):
