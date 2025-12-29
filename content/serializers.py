@@ -3,11 +3,7 @@
 import re
 
 from django.contrib.contenttypes.models import ContentType
-from django.core.files.uploadedfile import InMemoryUploadedFile
 from rest_framework import serializers
-
-from utils.exceptions import FileSizeExceededError, InvalidFileTypeError
-from utils.file import validate_file_by_size_and_mime_type
 
 from .models import ContentNode, District, Governorate, Region, SectionMetadata, TopicMetadata
 
@@ -22,11 +18,8 @@ class TopicMetadataListSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "icon",
-            "logo",
-            "banner",
-            "quality_standards_file",
         ]
-        read_only_fields = ["id", "icon", "logo", "banner", "quality_standards_file"]
+        read_only_fields = ["id", "icon"]
 
 
 class SectionMetadataListSerializer(serializers.ModelSerializer):
@@ -38,11 +31,9 @@ class SectionMetadataListSerializer(serializers.ModelSerializer):
         model = SectionMetadata
         fields = [
             "id",
-            "methodology_en",
-            "methodology_ar",
-            "metadata_file",
+            "icon",
         ]
-        read_only_fields = ["id", "methodology_en", "methodology_ar", "metadata_file"]
+        read_only_fields = ["id", "icon"]
 
 
 class ContentNodeListSerializer(serializers.ModelSerializer):
@@ -521,9 +512,6 @@ class TopicMetadataSerializer(serializers.ModelSerializer):
             "id",
             "node",
             "icon",
-            "logo",
-            "banner",
-            "quality_standards_file",
             "created_at",
             "updated_at",
         ]
@@ -557,73 +545,6 @@ class TopicMetadataSerializer(serializers.ModelSerializer):
                 ["Icon name must be 100 characters or less."],
             )
 
-        return value
-
-    def validate_logo(
-        self: "TopicMetadataSerializer",
-        value: InMemoryUploadedFile,
-    ) -> InMemoryUploadedFile:
-        """Validate the logo file.
-
-        Allowed types: PNG, JPEG, JPG, SVG
-        Max size: 5MB
-
-        Warning:
-            SVG files can contain JavaScript and pose XSS security risks.
-            Consider sanitizing SVG uploads or serving with strict CSP headers.
-        """
-        try:
-            validate_file_by_size_and_mime_type(
-                file=value,
-                max_size_mb=5,
-                allowed_types=["PNG", "JPEG", "JPG", "SVG"],
-            )
-        except (FileSizeExceededError, InvalidFileTypeError) as e:
-            raise serializers.ValidationError([str(e)])
-        return value
-
-    def validate_banner(
-        self: "TopicMetadataSerializer",
-        value: InMemoryUploadedFile,
-    ) -> InMemoryUploadedFile:
-        """Validate the banner file.
-
-        Allowed types: PNG, JPEG, JPG, SVG
-        Max size: 5MB
-
-        Warning:
-            SVG files can contain JavaScript and pose XSS security risks.
-            Consider sanitizing SVG uploads or serving with strict CSP headers.
-        """
-        try:
-            validate_file_by_size_and_mime_type(
-                file=value,
-                max_size_mb=5,
-                allowed_types=["PNG", "JPEG", "JPG", "SVG"],
-            )
-        except (FileSizeExceededError, InvalidFileTypeError) as e:
-            raise serializers.ValidationError([str(e)])
-        return value
-
-    def validate_quality_standards_file(
-        self: "TopicMetadataSerializer",
-        value: InMemoryUploadedFile,
-    ) -> InMemoryUploadedFile:
-        """Validate the quality standards PDF file.
-
-        Allowed types: PDF only
-        Max size: 50MB
-        """
-        if not value:
-            return value
-        try:
-            validate_file_by_size_and_mime_type(
-                file=value,
-                max_size_mb=50,
-                allowed_types=["PDF"],
-            )
-        except (FileSizeExceededError, InvalidFileTypeError) as e:
-            raise serializers.ValidationError([str(e)])
         return value
 
     def validate(self: "TopicMetadataSerializer", attrs: dict) -> dict:
@@ -667,33 +588,40 @@ class SectionMetadataSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "node",
-            "methodology_en",
-            "methodology_ar",
-            "metadata_file",
+            "icon",
             "created_at",
             "updated_at",
         ]
         read_only_fields = ["id", "node", "created_at", "updated_at"]
 
-    def validate_metadata_file(
+    def validate_icon(
         self: "SectionMetadataSerializer",
-        value: InMemoryUploadedFile,
-    ) -> InMemoryUploadedFile:
-        """Validate the metadata file.
+        value: str,
+    ) -> str:
+        """Validate the icon name.
 
-        Allowed types: PDF, CSV, Excel (XLSX, XLS)
-        Max size: 50MB
+        Icon name should be a valid Lucide icon name.
         """
+        # Strip whitespace first
+        value = value.strip() if value else value
+
         if not value:
-            return value
-        try:
-            validate_file_by_size_and_mime_type(
-                file=value,
-                max_size_mb=50,
-                allowed_types=["PDF", "CSV", "XLSX", "XLS"],
+            raise serializers.ValidationError(["Icon name is required."])
+
+        # Basic validation: icon name should be alphanumeric with hyphens/underscores
+        # This matches Lucide icon naming convention
+        if not re.match(r"^[a-z0-9_-]+$", value.lower()):
+            raise serializers.ValidationError(
+                [
+                    "Icon name must contain only lowercase letters, numbers, hyphens, and underscores.",
+                ],
             )
-        except (FileSizeExceededError, InvalidFileTypeError) as e:
-            raise serializers.ValidationError([str(e)])
+
+        if len(value) > 100:
+            raise serializers.ValidationError(
+                ["Icon name must be 100 characters or less."],
+            )
+
         return value
 
     def validate(self: "SectionMetadataSerializer", attrs: dict) -> dict:

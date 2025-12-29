@@ -12,11 +12,7 @@ from rest_framework import serializers
 from content.models import ContentNode, Governorate, MainPage
 from kpi.filters import KPIFilter
 from kpi.models import KPI, KPIPlacement, KPIRefreshJob, KPIRefreshJobLog, KPIRefreshPeriod
-from kpi.serializers import (
-    KPICreateUpdateSerializer,
-    KPIListSerializer,
-    KPIPlacementSerializer,
-)
+from kpi.serializers import KPICreateUpdateSerializer, KPIListSerializer, KPIPlacementSerializer
 
 
 @pytest.mark.django_db
@@ -247,7 +243,9 @@ def test_kpi_create_serializer_empty_placements(kpi_data):
 
 
 @pytest.mark.django_db
-def test_kpi_create_serializer_kpi_limit_per_placement(kpi_data, main_page, mock_extract_kpi_value):
+def test_kpi_create_serializer_kpi_limit_per_placement(
+    kpi_data, main_page, mock_extract_kpi_value
+):
     """Test that serializer enforces 12 KPI limit per placement."""
     # Create 12 KPIs for main page
     main_ct = ContentType.objects.get_for_model(MainPage)
@@ -285,7 +283,9 @@ def test_kpi_filter_no_place_parameter(api_client, multiple_kpis):
 
 
 @pytest.mark.django_db
-def test_kpi_filter_by_main_place(api_client, kpi_with_main_placement, multiple_kpis, main_page):
+def test_kpi_filter_by_main_place(
+    api_client, kpi_with_main_placement, multiple_kpis, main_page
+):
     """Test KPIFilter filters by main place."""
     factory = RequestFactory()
     request = factory.get("/", {"place": "main"})
@@ -299,7 +299,9 @@ def test_kpi_filter_by_main_place(api_client, kpi_with_main_placement, multiple_
 
 
 @pytest.mark.django_db
-def test_kpi_filter_by_governorate_place(api_client, kpi_with_governorate_placement, governorate):
+def test_kpi_filter_by_governorate_place(
+    api_client, kpi_with_governorate_placement, governorate
+):
     """Test KPIFilter filters by governorate place."""
     factory = RequestFactory()
     request = factory.get("/", {"place": "gov", "id": str(governorate.id)})
@@ -364,4 +366,3 @@ def test_kpi_filter_invalid_place(api_client):
     filtered_qs = filter_set.qs
 
     assert filtered_qs.count() == 0
-

@@ -1,31 +1,9 @@
 """Content app models for hierarchical content structure, metadata."""
 
-from typing import Optional, Tuple
-
-from django.conf import settings
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from core.models import BaseModel, MultiLangMixin
-from utils.upload import (
-    section_metadata_upload_path,
-    topic_banner_upload_path,
-    topic_logo_upload_path,
-    topic_quality_standards_upload_path,
-)
-
-
-def _initialize_storage_backends() -> Tuple[Optional[object], Optional[object]]:
-    """Initialize storages based on MinIO configuration."""
-    if getattr(settings, "USE_MINIO", True):
-        from storage_utils.backends import ProxiedS3DownloadStorage, ProxiedS3MediaStorage
-
-        return ProxiedS3MediaStorage(), ProxiedS3DownloadStorage()
-    return None, None
-
-
-media_storage, download_storage = _initialize_storage_backends()
-
 
 # ============================================================
 # =============== Hierarchy: Topic / Section / Folder ========
@@ -77,33 +55,12 @@ class TopicMetadata(BaseModel):
         related_name="topic_meta",
         limit_choices_to={"type": "topic"},
     )
-    quality_standards_file = models.FileField(
-        _("Quality Standards File"),
-        upload_to=topic_quality_standards_upload_path,
-        storage=download_storage,
-        blank=True,
-        null=True,
-    )
     icon = models.CharField(
         _("Icon"),
         max_length=100,
         blank=False,
         null=False,
         help_text=_("Lucide icon name (e.g., 'home', 'user', 'settings')"),
-    )
-    logo = models.ImageField(
-        _("Logo"),
-        upload_to=topic_logo_upload_path,
-        storage=media_storage,
-        blank=False,
-        null=False,
-    )
-    banner = models.ImageField(
-        _("Banner"),
-        upload_to=topic_banner_upload_path,
-        storage=media_storage,
-        blank=False,
-        null=False,
     )
 
     class Meta:
@@ -126,25 +83,12 @@ class SectionMetadata(BaseModel):
         related_name="section_meta",
         limit_choices_to={"type": "section"},
     )
-    methodology_en = models.TextField(
-        _("Methodology (English)"),
-        blank=True,
-        null=True,
-        help_text=_("Methodology description in English"),
-    )
-    methodology_ar = models.TextField(
-        _("Methodology (Arabic)"),
-        blank=True,
-        null=True,
-        help_text=_("Methodology description in Arabic"),
-    )
-    metadata_file = models.FileField(
-        _("Metadata File"),
-        upload_to=section_metadata_upload_path,
-        storage=download_storage,
-        blank=True,
-        null=True,
-        help_text=_("Upload PDF, CSV, or Excel file"),
+    icon = models.CharField(
+        _("Icon"),
+        max_length=100,
+        blank=False,
+        null=False,
+        help_text=_("Lucide icon name (e.g., 'home', 'user', 'settings')"),
     )
 
     class Meta:
