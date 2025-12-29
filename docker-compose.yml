@@ -1,51 +1,148 @@
 services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: jindc-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-jindc}
+      POSTGRES_USER: ${POSTGRES_USER:-jindc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jindc}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-jindc}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - jindc-network
+
+  # Redis Cache & Celery Broker
+  redis:
+    image: redis:8.4.0-alpine
+    container_name: jindc-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - jindc-network
+
+  # MinIO Object Storage
+  minio:
+    image: minio/minio:latest
+    container_name: jindc-minio
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000" # MinIO API
+      - "${MINIO_CONSOLE_PORT:-9001}:9001" # MinIO Console
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - jindc-network
+
+  # MinIO Bucket Initialization
+  minio-init:
+    image: minio/mc:latest
+    container_name: jindc-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      sleep 5;
+      /usr/bin/mc alias set myminio http://minio:9000 ${MINIO_ROOT_USER:-minioadmin} ${MINIO_ROOT_PASSWORD:-minioadmin};
+      /usr/bin/mc mb myminio/jindc-media --ignore-existing;
+      /usr/bin/mc anonymous set download myminio/jindc-media;
+      exit 0;
+      "
+    networks:
+      - jindc-network
+
+  # Django Backend
   backend:
-    image: 172.16.2.36:80/jindc/jindc-backend:test
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: jindc-backend
     command: /code/entrypoint.sh
     env_file:
       - .env
     ports:
-      - "8000:8000"
+      - "${BACKEND_PORT:-8000}:8000"
     depends_on:
-      - redis
-    environment:
-      - REDIS_URL=redis://redis:6379/1
-      - CELERY_BROKER_URL=redis://redis:6379/0
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - jindc-network
 
+  # Celery Worker
   celery-worker:
-    image: 172.16.2.36:80/jindc/jindc-backend:test
-    command: celery -A core worker --loglevel=info --concurrency=2
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: jindc-celery-worker
+    command: python /code/run_celery_worker.py
     env_file:
       - .env
     depends_on:
+      - postgres
       - redis
       - backend
-    environment:
-      - REDIS_URL=redis://redis:6379/1
-      - CELERY_BROKER_URL=redis://redis:6379/0
     restart: unless-stopped
+    networks:
+      - jindc-network
 
+  # Celery Beat (Scheduler)
   celery-beat:
-    image: 172.16.2.36:80/jindc/jindc-backend:test
-    command: celery -A core beat --loglevel=info
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: jindc-celery-beat
+    command: python /code/run_celery_beat.py
     env_file:
       - .env
     depends_on:
+      - postgres
       - redis
       - backend
-    environment:
-      - REDIS_URL=redis://redis:6379/1
-      - CELERY_BROKER_URL=redis://redis:6379/0
     restart: unless-stopped
-
-  redis:
-    image: redis:8.4.0-alpine
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    command: redis-server --appendonly yes
-    restart: unless-stopped
+    networks:
+      - jindc-network
 
 volumes:
+  postgres_data:
+    driver: local
   redis_data:
+    driver: local
+  minio_data:
+    driver: local
+
+networks:
+  jindc-network:
+    driver: bridge
