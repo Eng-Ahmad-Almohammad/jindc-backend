@@ -24,7 +24,10 @@ class KPIFilter(django_filters.FilterSet):
     place = django_filters.CharFilter(method="filter_by_place")
     id = django_filters.CharFilter(method="filter_by_entity_id")
     search = django_filters.CharFilter(method="filter_search")
-    refresh_period = django_filters.CharFilter(field_name="refresh_period", lookup_expr="exact")
+    refresh_period = django_filters.CharFilter(
+        field_name="refresh_period",
+        lookup_expr="exact",
+    )
 
     class Meta:
         """Meta options."""

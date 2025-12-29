@@ -57,7 +57,7 @@ class ContentNodeAdmin(admin.ModelAdmin):
 class TopicMetadataAdmin(admin.ModelAdmin):
     """Admin interface for TopicMetadata."""
 
-    list_display = ["node", "icon", "logo", "banner", "created_at"]
+    list_display = ["node", "icon", "created_at"]
     list_filter = ["created_at"]
     search_fields = ["node__name_en", "node__name_ar"]
     list_select_related = ["node"]
@@ -70,9 +70,9 @@ class TopicMetadataAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Quality Standards",
+            "Metadata",
             {
-                "fields": ["icon", "logo", "banner", "quality_standards_file"],
+                "fields": ["icon"],
             },
         ),
         (
@@ -89,13 +89,11 @@ class TopicMetadataAdmin(admin.ModelAdmin):
 class SectionMetadataAdmin(admin.ModelAdmin):
     """Admin interface for SectionMetadata."""
 
-    list_display = ["node", "created_at"]
+    list_display = ["node", "icon", "created_at"]
     list_filter = ["created_at"]
     search_fields = [
         "node__name_en",
         "node__name_ar",
-        "methodology_en",
-        "methodology_ar",
     ]
     list_select_related = ["node"]
     readonly_fields = ["id", "created_at", "updated_at"]
@@ -107,22 +105,9 @@ class SectionMetadataAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Methodology (English)",
+            "Metadata",
             {
-                "fields": ["methodology_en"],
-            },
-        ),
-        (
-            "Methodology (Arabic)",
-            {
-                "fields": ["methodology_ar"],
-            },
-        ),
-        (
-            "Files",
-            {
-                "fields": ["metadata_file"],
-                "description": "Upload PDF, CSV, or Excel file (max 50MB)",
+                "fields": ["icon"],
             },
         ),
         (

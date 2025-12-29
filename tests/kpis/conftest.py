@@ -46,7 +46,11 @@ def multiple_kpis(kpi_data):
     """Create and return multiple KPI instances."""
     kpis = []
     for i in range(3):
-        kpi_data_copy = {k: v for k, v in kpi_data.items() if k not in ["superset_chart_id", "name_en", "name_ar", "icon"]}
+        kpi_data_copy = {
+            k: v
+            for k, v in kpi_data.items()
+            if k not in ["superset_chart_id", "name_en", "name_ar", "icon"]
+        }
         kpi = KPI.objects.create(
             superset_chart_id=str(100 + i),
             name_en=f"KPI {i + 1}",
@@ -345,4 +349,3 @@ def authenticated_api_client(api_client, user_with_kpi_permissions):
     """Return an authenticated API client with KPI permissions."""
     api_client.force_authenticate(user=user_with_kpi_permissions)
     return api_client
-

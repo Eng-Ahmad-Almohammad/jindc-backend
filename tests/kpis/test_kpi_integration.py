@@ -11,7 +11,6 @@ from rest_framework import status
 from content.models import ContentNode, Governorate, MainPage
 from kpi.models import KPI, KPIPlacement
 
-
 # ============================================================
 # Public API Tests
 # ============================================================
@@ -73,7 +72,9 @@ def test_public_kpi_list_response_structure(api_client, kpi):
 
 
 @pytest.mark.django_db
-def test_public_kpi_list_filter_by_main(api_client, kpi_with_main_placement, multiple_kpis):
+def test_public_kpi_list_filter_by_main(
+    api_client, kpi_with_main_placement, multiple_kpis
+):
     """Test filtering KPIs by main place."""
     url = reverse("kpi-list")
     response = api_client.get(url, {"place": "main"})
@@ -85,7 +86,9 @@ def test_public_kpi_list_filter_by_main(api_client, kpi_with_main_placement, mul
 
 
 @pytest.mark.django_db
-def test_public_kpi_list_filter_by_governorate(api_client, kpi_with_governorate_placement, governorate):
+def test_public_kpi_list_filter_by_governorate(
+    api_client, kpi_with_governorate_placement, governorate
+):
     """Test filtering KPIs by governorate place."""
     url = reverse("kpi-list")
     response = api_client.get(url, {"place": "gov", "id": str(governorate.id)})
@@ -109,7 +112,9 @@ def test_public_kpi_list_filter_by_topic(api_client, kpi_with_topic_placement, t
 
 
 @pytest.mark.django_db
-def test_public_kpi_list_filter_by_section(api_client, kpi_with_section_placement, section):
+def test_public_kpi_list_filter_by_section(
+    api_client, kpi_with_section_placement, section
+):
     """Test filtering KPIs by section place."""
     url = reverse("kpi-list")
     response = api_client.get(url, {"place": "section", "id": str(section.id)})
@@ -175,7 +180,9 @@ def test_admin_kpi_create_requires_permission(api_client, kpi_data, main_page):
 
 
 @pytest.mark.django_db
-def test_admin_kpi_create_with_valid_data(authenticated_api_client, kpi_data, main_page, mock_extract_kpi_value):
+def test_admin_kpi_create_with_valid_data(
+    authenticated_api_client, kpi_data, main_page, mock_extract_kpi_value
+):
     """Test creating a KPI with valid data."""
     kpi_data["placements"] = [{"place": "main"}]
     url = reverse("kpi-admin-list-create")
@@ -193,7 +200,9 @@ def test_admin_kpi_create_with_valid_data(authenticated_api_client, kpi_data, ma
 
 
 @pytest.mark.django_db
-def test_admin_kpi_create_fetches_initial_value(authenticated_api_client, kpi_data, main_page, mock_extract_kpi_value):
+def test_admin_kpi_create_fetches_initial_value(
+    authenticated_api_client, kpi_data, main_page, mock_extract_kpi_value
+):
     """Test that KPI creation fetches initial value from Superset."""
     kpi_data["placements"] = [{"place": "main"}]
     url = reverse("kpi-admin-list-create")
@@ -205,7 +214,9 @@ def test_admin_kpi_create_fetches_initial_value(authenticated_api_client, kpi_da
 
 
 @pytest.mark.django_db
-def test_admin_kpi_create_with_multiple_placements(authenticated_api_client, kpi_data, main_page, governorate, mock_extract_kpi_value):
+def test_admin_kpi_create_with_multiple_placements(
+    authenticated_api_client, kpi_data, main_page, governorate, mock_extract_kpi_value
+):
     """Test creating a KPI with multiple placements."""
     kpi_data["placements"] = [
         {"place": "main"},
@@ -273,7 +284,9 @@ def test_admin_kpi_update_requires_permission(api_client, kpi, kpi_data):
 
 
 @pytest.mark.django_db
-def test_admin_kpi_update_with_valid_data(authenticated_api_client, kpi, kpi_data, main_page):
+def test_admin_kpi_update_with_valid_data(
+    authenticated_api_client, kpi, kpi_data, main_page
+):
     """Test updating a KPI with valid data."""
     kpi_data["name_en"] = "Updated KPI Name"
     kpi_data["placements"] = [{"place": "main"}]
@@ -326,7 +339,9 @@ def test_admin_kpi_preview_requires_permission(api_client, kpi):
 
 
 @pytest.mark.django_db
-def test_admin_kpi_preview_with_valid_id(authenticated_api_client, kpi, mock_extract_kpi_value):
+def test_admin_kpi_preview_with_valid_id(
+    authenticated_api_client, kpi, mock_extract_kpi_value
+):
     """Test previewing a KPI value from Superset."""
     url = reverse("kpi-admin-preview", kwargs={"id": str(kpi.id)})
     response = authenticated_api_client.get(url)
@@ -362,7 +377,9 @@ def test_admin_kpi_refresh_requires_permission(api_client, kpi):
 
 
 @pytest.mark.django_db
-def test_admin_kpi_refresh_with_save_current_as_previous(authenticated_api_client, kpi, mock_extract_kpi_value):
+def test_admin_kpi_refresh_with_save_current_as_previous(
+    authenticated_api_client, kpi, mock_extract_kpi_value
+):
     """Test refreshing a KPI with save_current_as_previous=True."""
     original_current = kpi.current_value
     original_previous = kpi.previous_value
@@ -384,7 +401,9 @@ def test_admin_kpi_refresh_with_save_current_as_previous(authenticated_api_clien
 
 
 @pytest.mark.django_db
-def test_admin_kpi_refresh_without_save_current_as_previous(authenticated_api_client, kpi, mock_extract_kpi_value):
+def test_admin_kpi_refresh_without_save_current_as_previous(
+    authenticated_api_client, kpi, mock_extract_kpi_value
+):
     """Test refreshing a KPI with save_current_as_previous=False."""
     original_previous = kpi.previous_value
 
@@ -444,7 +463,9 @@ def test_admin_available_placements_requires_permission(api_client):
 
 
 @pytest.mark.django_db
-def test_admin_available_placements_returns_structure(authenticated_api_client, main_page, governorate, topic, section):
+def test_admin_available_placements_returns_structure(
+    authenticated_api_client, main_page, governorate, topic, section
+):
     """Test that available placements returns correct structure."""
     url = reverse("kpi-admin-available-placements")
     response = authenticated_api_client.get(url)
@@ -458,7 +479,9 @@ def test_admin_available_placements_returns_structure(authenticated_api_client, 
 
 
 @pytest.mark.django_db
-def test_admin_available_placements_excludes_full_placements(authenticated_api_client, main_page):
+def test_admin_available_placements_excludes_full_placements(
+    authenticated_api_client, main_page
+):
     """Test that available placements excludes placements with 12 KPIs."""
     # Create 12 KPIs for main page
     main_ct = ContentType.objects.get_for_model(MainPage)
@@ -484,7 +507,9 @@ def test_admin_available_placements_excludes_full_placements(authenticated_api_c
 
 
 @pytest.mark.django_db
-def test_admin_available_placements_includes_available_placements(authenticated_api_client, main_page, governorate):
+def test_admin_available_placements_includes_available_placements(
+    authenticated_api_client, main_page, governorate
+):
     """Test that available placements includes placements with less than 12 KPIs."""
     # Create only 5 KPIs for main page
     main_ct = ContentType.objects.get_for_model(MainPage)
@@ -509,4 +534,3 @@ def test_admin_available_placements_includes_available_placements(authenticated_
     assert len(data["main"]) == 1
     assert data["main"][0]["current_count"] == 5
     assert data["main"][0]["available"] is True
-
