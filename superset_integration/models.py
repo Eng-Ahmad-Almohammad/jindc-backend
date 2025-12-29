@@ -59,7 +59,10 @@ class Dataset(BaseModel):
     selected_columns = models.JSONField(
         default=list,
         blank=True,
-        help_text="List of selected column names to publish",
+        help_text=(
+            "List of column mappings with 'name' (Superset column) and 'label' (admin alias). "
+            "Format: [{'name': 'column_name', 'label': 'Display Name'}, ...]"
+        ),
     )
 
     class Meta:
@@ -72,6 +75,52 @@ class Dataset(BaseModel):
     def __str__(self: "Dataset") -> str:
         """Return string representation."""
         return f"{self.name_en} ({self.superset_dataset_id})"
+
+    def get_column_names(self: "Dataset") -> list[str]:
+        """Extract column names from selected_columns for Superset queries.
+
+        Returns:
+            List of Superset column names.
+        """
+        if not self.selected_columns or not isinstance(self.selected_columns, list):
+            return []
+
+        return [
+            col["name"]
+            for col in self.selected_columns
+            if isinstance(col, dict) and "name" in col
+        ]
+
+    def get_column_mapping(self: "Dataset") -> dict[str, str]:
+        """Get mapping of Superset column names to admin-defined labels.
+
+        Returns:
+            Dictionary mapping column name -> label.
+            If label is not provided, uses column name as label.
+        """
+        if not self.selected_columns or not isinstance(self.selected_columns, list):
+            return {}
+
+        mapping = {}
+        for col in self.selected_columns:
+            if isinstance(col, dict) and "name" in col:
+                name = col["name"]
+                label = col.get("label", name)  # Fallback to name if no label
+                mapping[name] = label
+
+        return mapping
+
+    def get_column_label(self: "Dataset", column_name: str) -> str:
+        """Get the admin-defined label for a column name.
+
+        Args:
+            column_name: The Superset column name.
+
+        Returns:
+            The admin-defined label, or the column name if no label exists.
+        """
+        mapping = self.get_column_mapping()
+        return mapping.get(column_name, column_name)
 
 
 class DatasetConfiguration(BaseModel):
@@ -86,7 +135,10 @@ class DatasetConfiguration(BaseModel):
     columns = models.JSONField(
         default=list,
         blank=True,
-        help_text="List of column names for this configuration",
+        help_text=(
+            "List of column names (strings) from the dataset's selected_columns. "
+            "These are the Superset column names (the 'name' field from selected_columns objects)."
+        ),
     )
 
     class Meta:
