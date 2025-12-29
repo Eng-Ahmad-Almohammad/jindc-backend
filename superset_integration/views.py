@@ -512,7 +512,8 @@ class DatasetDataView(APIView):
                 offset = int(offset)
             query_context = {}
             # Build query context from selected columns
-            if dataset.selected_columns:
+            column_names = dataset.get_column_names()
+            if column_names:
                 query_context = {
                     "datasource": {
                         "id": superset_id,
@@ -520,7 +521,7 @@ class DatasetDataView(APIView):
                     },
                     "queries": [
                         {
-                            "columns": dataset.selected_columns,
+                            "columns": column_names,
                             "metrics": [],
                             "orderby": [],
                             "filters": [],
@@ -541,13 +542,70 @@ class DatasetDataView(APIView):
                 query_context,
             )
 
-            return Response(data)
+            # Extract the data from Superset response
+            superset_data = data.get("result", [{}])[0].get("data", {})
+
+            # Map column names to labels
+            column_mapping = dataset.get_column_mapping()
+            if column_mapping and superset_data:
+                mapped_data = self._map_column_names_to_labels(
+                    superset_data,
+                    column_mapping,
+                )
+            else:
+                mapped_data = superset_data
+
+            return Response(mapped_data)
 
         except Exception as e:
             return Response(
                 {"error": f"Failed to fetch dataset data: {str(e)}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
+
+    @staticmethod
+    def _map_column_names_to_labels(
+        data: Dict[str, Any],
+        column_mapping: Dict[str, str],
+    ) -> Dict[str, Any] | List[Dict[str, Any]]:
+        """Map Superset column names to admin-defined labels.
+
+        Handles both columnar format (dict with lists) and row format (list of dicts).
+
+        Args:
+            data: Superset data in either format:
+                - Columnar: {"col1": [val1, val2, ...], "col2": [val1, val2, ...]}
+                - Row: [{"col1": val1, "col2": val2}, {"col1": val1, "col2": val2}]
+            column_mapping: Dictionary mapping column name -> label.
+
+        Returns:
+            Data with column names replaced by labels.
+        """
+        if not data or not column_mapping:
+            return data
+
+        # Check if it's columnar format (dict with lists/arrays)
+        if isinstance(data, dict):
+            if not data:
+                return data
+            # Check if values are lists (columnar format)
+            first_value = next(iter(data.values()))
+            if isinstance(first_value, list):
+                # Columnar format: just rename the keys (most efficient for large datasets)
+                return {
+                    column_mapping.get(key, key): value for key, value in data.items()
+                }
+            # If it's a dict but not columnar, treat as single row
+            return {column_mapping.get(key, key): value for key, value in data.items()}
+
+        # Row format: list of dictionaries
+        if isinstance(data, list):
+            return [
+                {column_mapping.get(key, key): value for key, value in row.items()}
+                for row in data
+            ]
+
+        return data
 
 
 class DashboardListCreateView(ListCreateAPIView):
@@ -902,7 +960,7 @@ class DatasetConfigurationRetrieveView(APIView):
                         },
                     ],
                     "result_format": "json",
-                    "result_type": "results",
+                    "result_type": "full",
                 }
 
             # Get dataset data from Superset
@@ -910,8 +968,31 @@ class DatasetConfigurationRetrieveView(APIView):
                 superset_id,
                 query_context,
             )
+            count = data.get("result", [{}])[0].get("rowcount", {})
+            # Extract the data from Superset response
+            superset_data = data.get("result", [{}])[0].get("data", {})
 
-            return Response(data)
+            # Map column names to labels (only for columns in the configuration)
+            column_mapping = dataset.get_column_mapping()
+            if column_mapping and superset_data:
+                # Filter mapping to only include columns in this configuration
+                config_column_mapping = {
+                    name: label
+                    for name, label in column_mapping.items()
+                    if name in config.columns
+                }
+                mapped_data = DatasetDataView._map_column_names_to_labels(
+                    superset_data,
+                    config_column_mapping,
+                )
+            else:
+                mapped_data = superset_data
+            response_data = {
+                "count": count,
+                "data": mapped_data,
+            }
+
+            return Response(response_data)
 
         except Exception as e:
             return Response(

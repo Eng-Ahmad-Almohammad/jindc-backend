@@ -1,10 +1,52 @@
 # Dataset Configuration API Documentation
 
-This document describes the dataset configuration endpoint and its validation rules. Use this as a reference for frontend implementation.
+This document describes all dataset configuration-related endpoints and their validation rules. Use this as a reference for frontend validation implementation.
 
 ## Base URL
 
 All endpoints are under `/api/v1/superset/` (exact base path may vary based on your Django URL configuration).
+
+## Response Format
+
+All API responses are wrapped by middleware in the following format:
+
+**Success Response (2xx status codes):**
+
+```json
+{
+  "success": true,
+  "data": { ... }
+}
+```
+
+**Error Response (4xx/5xx status codes):**
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error" | "client_error" | "server_error",
+    "errors": [
+      {
+        "attr": "field_name",
+        "code": "error_code",
+        "detail": "Error message"
+      }
+    ]
+  }
+}
+```
+
+The error format follows DRF Standardized Errors handler structure.
+
+---
+
+## Dataset Configuration Endpoints Overview
+
+The Dataset Configuration API provides endpoints for:
+
+- Creating dataset configurations with custom column selections
+- Fetching dataset data using configurations with automatic column label mapping
 
 ---
 
@@ -14,145 +56,337 @@ All endpoints are under `/api/v1/superset/` (exact base path may vary based on y
 
 **POST** `/dataset-configurations/`
 
-Creates a new dataset configuration that specifies which columns to use when querying a published dataset. This allows you to create multiple configurations for the same dataset with different column selections.
+**Authentication:** Not required (public endpoint)
 
-**Request Body:**
+Creates a configuration for a dataset with custom column selection. Configurations allow you to create different views of the same dataset with different column subsets.
+
+#### Request Body (JSON)
+
+The `columns` field accepts two formats:
+
+**Format 1: Array of objects (recommended, consistent with `selected_columns`):**
 
 ```json
 {
-  "dataset_id": "01KATFPEBC7YC1WYJK2RN07W24",
-  "columns": ["column1", "column2", "column3"]
+  "dataset_id": "01J0DATASET123456789",
+  "columns": [
+    {
+      "name": "country",
+      "label": "Country Name"
+    },
+    {
+      "name": "year",
+      "label": "Year"
+    },
+    {
+      "name": "value",
+      "label": "Employment Value"
+    }
+  ]
 }
 ```
 
-**Validation Rules:**
+**Format 2: Array of strings (simpler, backward compatible):**
 
-#### Required Fields:
+```json
+{
+  "dataset_id": "01J0DATASET123456789",
+  "columns": ["country", "year", "value"]
+}
+```
 
-- `dataset_id` (String, ULID format)
+**Note:** When using Format 1, only the `name` values are stored. The `label` field is ignored (labels come from the dataset's `selected_columns`).
+
+#### Field Reference
+
+| Field        | Type   | Required | Description                                                                                                                                       |
+| ------------ | ------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dataset_id` | string | Yes      | Local dataset ULID to create configuration for.                                                                                                   |
+| `columns`    | array  | Yes      | List of column mappings. Can be objects with `name` (and optionally `label`) or simple strings. Must be a subset of dataset's `selected_columns`. |
+
+#### Validation Rules
+
+##### Required Fields:
+
+- `dataset_id` (String)
 
   - Must be provided
-  - Must reference an existing Dataset
-  - The dataset must be published (`is_published=True`)
-  - Error if dataset doesn't exist: `{"dataset_id": ["Invalid pk \"...\" - object does not exist."]}`
-  - Error if dataset is not published:
-    ```json
-    {
-      "dataset_id": [
-        "Dataset must be published (is_published=True) to create a configuration."
-      ]
-    }
-    ```
+  - Must be a valid ULID
+  - Must reference an existing dataset
+  - Dataset must be published (`is_published=True`)
+  - Error codes:
+    - `required`: "This field is required."
+    - `does_not_exist`: "Invalid pk \"<id>\" - object does not exist."
+    - `invalid`: "Dataset must be published (is_published=True) to create a configuration."
 
-- `columns` (Array of strings)
+- `columns` (Array)
   - Must be provided
-  - Must be a list/array
-  - Cannot be null
-  - Each column name must be a string
-  - All columns must exist in the dataset's `selected_columns`
-  - Error if not a list:
-    ```json
-    {
-      "columns": ["Columns must be a list."]
-    }
-    ```
-  - Error if columns are not in dataset's selected_columns:
-    ```json
-    {
-      "columns": [
-        "The following columns are not in the dataset's selected_columns: column1, column2. Available columns: column3, column4, column5"
-      ]
-    }
-    ```
-
-#### Optional Fields:
-
-None - all fields are required.
-
-#### Forbidden Fields:
-
-- `id`: MUST NOT be provided (read-only, auto-generated)
-- `created_at`: MUST NOT be provided (read-only)
-- `updated_at`: MUST NOT be provided (read-only)
-- `url`: MUST NOT be provided (read-only, auto-generated)
+  - Must be an array
+  - Can be either:
+    - Array of objects: `[{"name": "col1", "label": "Label1"}, ...]` - Only `name` is used
+    - Array of strings: `["col1", "col2", ...]`
+  - All column names (from `name` field or direct strings) must exist in the dataset's `selected_columns` (by `name` field)
+  - Can be empty only if dataset has no `selected_columns`
+  - Error codes:
+    - `required`: "This field is required."
+    - `invalid`: "Columns must be a list."
+    - `invalid`: "Each column must be either a string or an object with 'name' field."
+    - `invalid`: "Each column object must have a 'name' field (Superset column name)."
+    - `invalid`: "The following columns are not in the dataset's selected_columns: <columns>. Available columns: <available>"
 
 #### Business Rules:
 
-1. **Dataset Must Be Published**: The dataset referenced by `dataset_id` must have `is_published=True`. If the dataset exists but is not published, validation will fail.
+1. **Dataset Must Be Published**: Only published datasets can have configurations
+2. **Column Subset**: All columns in the configuration must be present in the dataset's `selected_columns` (checked by column `name`)
+3. **Empty Columns**: Empty array is allowed only if the dataset has no `selected_columns`
+4. **Multiple Configurations**: You can create multiple configurations for the same dataset with different column selections
+5. **Column Format**: When using object format, only the `name` field is stored; `label` is ignored (labels come from dataset's `selected_columns`)
 
-2. **Columns Must Be Subset**: All columns specified in the `columns` array must be present in the dataset's `selected_columns` array. If the dataset has no `selected_columns` (empty array), then the configuration's `columns` must also be empty.
-
-3. **Multiple Configurations Per Dataset**: You can create multiple configurations for the same dataset, each with different column selections.
-
-**Response (201 Created):**
+#### Response (201 Created)
 
 ```json
 {
-  "id": "01KATFPEBC7YC1WYJK2RN07W25",
-  "dataset_id": "01KATFPEBC7YC1WYJK2RN07W24",
-  "columns": ["column1", "column2", "column3"],
-  "url": "/api/v1/data/01KATFPEBC7YC1WYJK2RN07W25/?limit=100&offset=0",
-  "created_at": "2024-01-01T00:00:00Z",
-  "updated_at": "2024-01-01T00:00:00Z"
+  "success": true,
+  "data": {
+    "id": "01J0CONFIG123456789",
+    "dataset_id": "01J0DATASET123456789",
+    "columns": ["country", "year", "value"],
+    "url": "/api/v1/data/01J0CONFIG123456789/?limit=100&offset=0",
+    "created_at": "2025-11-10T12:00:00.000Z",
+    "updated_at": "2025-11-10T12:00:00.000Z"
+  }
 }
 ```
 
-**Field Descriptions:**
+#### Field Descriptions
 
-- `id`: String (ULID format, read-only, auto-generated) - Unique identifier for the configuration
-- `dataset_id`: String (ULID format, read-only) - ID of the associated dataset
-- `columns`: Array of strings (read-only) - List of column names for this configuration
-- `url`: String (read-only, auto-generated) - URL endpoint for retrieving data using this configuration
-  - Format: `/api/v1/data/{configuration_id}/?limit=100&offset=0`
-  - This URL can be used to fetch dataset data filtered by the configuration's columns
-- `created_at`: ISO 8601 datetime (read-only) - Timestamp when configuration was created
-- `updated_at`: ISO 8601 datetime (read-only) - Timestamp when configuration was last updated
+- `id`: String (ULID) - Configuration identifier
+- `dataset_id`: String (ULID) - Associated dataset identifier
+- `columns`: Array of strings - List of column names from the dataset's `selected_columns` (the `name` field values). Stored as strings regardless of input format.
+- `url`: String - URL endpoint for retrieving data using this configuration (format: `/api/v1/data/<config_id>/?limit=100&offset=0`)
+- `created_at`: String (ISO 8601) - Creation timestamp
+- `updated_at`: String (ISO 8601) - Last update timestamp
 
-**Error Responses:**
+#### Error Responses
 
 - **400 Bad Request** - Validation errors:
 
   ```json
   {
-    "dataset_id": ["This field is required."]
+    "success": false,
+    "error": {
+      "type": "validation_error",
+      "errors": [
+        {
+          "attr": "dataset_id",
+          "code": "invalid",
+          "detail": "Dataset must be published (is_published=True) to create a configuration."
+        }
+      ]
+    }
   }
   ```
 
   ```json
   {
-    "columns": ["This field is required."]
+    "success": false,
+    "error": {
+      "type": "validation_error",
+      "errors": [
+        {
+          "attr": "columns",
+          "code": "invalid",
+          "detail": "Each column must be either a string or an object with 'name' field."
+        }
+      ]
+    }
   }
   ```
 
   ```json
   {
-    "dataset_id": ["Invalid pk \"invalid_id\" - object does not exist."]
+    "success": false,
+    "error": {
+      "type": "validation_error",
+      "errors": [
+        {
+          "attr": "columns",
+          "code": "invalid",
+          "detail": "Each column object must have a 'name' field (Superset column name)."
+        }
+      ]
+    }
   }
   ```
 
   ```json
   {
-    "dataset_id": [
-      "Dataset must be published (is_published=True) to create a configuration."
-    ]
+    "success": false,
+    "error": {
+      "type": "validation_error",
+      "errors": [
+        {
+          "attr": "columns",
+          "code": "invalid",
+          "detail": "The following columns are not in the dataset's selected_columns: invalid_col. Available columns: country, year, value, sector"
+        }
+      ]
+    }
   }
   ```
+
+---
+
+### 2. Get Dataset Data via Configuration
+
+**GET** `/api/v1/data/<config_id>/`
+
+**Authentication:** Not required (public endpoint)
+
+Returns the actual data from a published dataset using a specific configuration. Column names are automatically mapped to admin-defined labels, and only the columns specified in the configuration are returned.
+
+#### Path Parameters
+
+| Param       | Type   | Required | Description                 |
+| ----------- | ------ | -------- | --------------------------- |
+| `config_id` | string | Yes      | Dataset configuration ULID. |
+
+#### Query Parameters
+
+| Param    | Type | Required | Default | Description                                  |
+| -------- | ---- | -------- | ------- | -------------------------------------------- |
+| `limit`  | int  | No       | 1000    | Maximum number of rows to return (max 1000). |
+| `offset` | int  | No       | 0       | Number of rows to skip (for pagination).     |
+
+Examples:
+
+- `GET /api/v1/data/01J0CONFIG123456789/`
+- `GET /api/v1/data/01J0CONFIG123456789/?limit=100&offset=0`
+
+#### Response (200 OK)
+
+The response format depends on Superset's data format. It can be either:
+
+**Columnar Format (dict with arrays):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "Country Name": ["USA", "UK", "France"],
+    "Year": [2020, 2021, 2022],
+    "Employment Value": [330, 340, 350]
+  }
+}
+```
+
+**Row Format (array of objects):**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "Country Name": "USA",
+      "Year": 2020,
+      "Employment Value": 330
+    },
+    {
+      "Country Name": "UK",
+      "Year": 2021,
+      "Employment Value": 340
+    }
+  ]
+}
+```
+
+**Note:**
+
+- Only columns specified in the configuration are returned
+- Column names from Superset are automatically replaced with the admin-defined labels from the dataset's `selected_columns`
+- The response uses the same format as the regular dataset data endpoint
+
+#### Business Rules:
+
+1. **Configuration Must Exist**: The configuration ID must reference a valid configuration
+2. **Dataset Must Be Published**: The associated dataset must be published (`is_published=True`)
+3. **Column Filtering**: Only columns specified in the configuration are included in the query
+4. **Column Mapping**: Column names are automatically mapped to labels using the dataset's `selected_columns` configuration
+5. **Limit Cap**: Maximum limit is 1000 rows
+
+#### Error Responses
+
+- **400 Bad Request** - Dataset not published:
 
   ```json
   {
-    "columns": ["Columns must be a list."]
+    "success": false,
+    "error": {
+      "type": "client_error",
+      "errors": [
+        {
+          "attr": null,
+          "code": "invalid",
+          "detail": "Dataset is not published (is_published=False)"
+        }
+      ]
+    }
   }
   ```
+
+- **400 Bad Request** - Invalid Superset dataset ID:
 
   ```json
   {
-    "columns": [
-      "The following columns are not in the dataset's selected_columns: invalid_col. Available columns: column1, column2, column3"
-    ]
+    "success": false,
+    "error": {
+      "type": "client_error",
+      "errors": [
+        {
+          "attr": null,
+          "code": "invalid",
+          "detail": "Invalid Superset dataset ID: <error>"
+        }
+      ]
+    }
   }
   ```
 
-- **500 Internal Server Error** - Server error (rare, indicates system issue)
+- **404 Not Found** - Configuration does not exist:
+
+  ```json
+  {
+    "success": false,
+    "error": {
+      "type": "client_error",
+      "errors": [
+        {
+          "attr": null,
+          "code": "not_found",
+          "detail": "Not found."
+        }
+      ]
+    }
+  }
+  ```
+
+- **500 Internal Server Error** - Failed to fetch data from Superset:
+
+  ```json
+  {
+    "success": false,
+    "error": {
+      "type": "server_error",
+      "errors": [
+        {
+          "attr": null,
+          "code": "server_error",
+          "detail": "Failed to fetch dataset data: <exception message>"
+        }
+      ]
+    }
+  }
+  ```
 
 ---
 
@@ -165,204 +399,116 @@ Before sending a POST request to `/dataset-configurations/`:
 - [ ] **dataset_id validation:**
 
   - [ ] Field is present and not empty
-  - [ ] Field is a string (ULID format)
-  - [ ] Dataset exists (call GET `/api/v1/superset/datasets/{dataset_id}/` to verify)
-  - [ ] Dataset is published (`is_published: true`)
-  - [ ] If dataset doesn't exist, show error: "Dataset not found"
-  - [ ] If dataset is not published, show error: "Dataset must be published to create a configuration"
+  - [ ] Field is a valid ULID format
+  - [ ] Dataset exists and is published
 
 - [ ] **columns validation:**
-
   - [ ] Field is present
-  - [ ] Field is an array/list
-  - [ ] Array is not null
-  - [ ] All array elements are strings
-  - [ ] Array is not empty (if dataset has selected_columns)
-  - [ ] All columns exist in dataset's `selected_columns`:
-    - [ ] Fetch dataset details to get `selected_columns`
-    - [ ] Verify each column in request exists in `selected_columns`
-    - [ ] If any column is invalid, show which columns are invalid and list available columns
-
-- [ ] **Read-only fields validation:**
-  - [ ] `id` MUST NOT be included in request
-  - [ ] `created_at` MUST NOT be included in request
-  - [ ] `updated_at` MUST NOT be included in request
-  - [ ] `url` MUST NOT be included in request
-
-### Example Frontend Validation Code Structure
-
-```javascript
-// Dataset configuration validation function
-async function validateDatasetConfiguration(data) {
-  const errors = {};
-
-  // dataset_id validation
-  if (!data.dataset_id || data.dataset_id.trim() === "") {
-    errors.dataset_id = ["Dataset ID is required"];
-  } else {
-    // Verify dataset exists and is published
-    try {
-      const response = await fetch(
-        `/api/v1/superset/datasets/${data.dataset_id}/`
-      );
-      if (!response.ok) {
-        if (response.status === 404) {
-          errors.dataset_id = ["Dataset not found"];
-        } else {
-          errors.dataset_id = ["Failed to verify dataset"];
-        }
-      } else {
-        const dataset = await response.json();
-        if (!dataset.is_published) {
-          errors.dataset_id = [
-            "Dataset must be published (is_published=True) to create a configuration.",
-          ];
-        } else {
-          // Store dataset for columns validation
-          data._dataset = dataset;
-        }
-      }
-    } catch (error) {
-      errors.dataset_id = ["Failed to verify dataset"];
-    }
-  }
-
-  // columns validation
-  if (!data.columns) {
-    errors.columns = ["Columns are required"];
-  } else if (!Array.isArray(data.columns)) {
-    errors.columns = ["Columns must be a list"];
-  } else if (data.columns.length === 0) {
-    // Empty array is allowed only if dataset has no selected_columns
-    if (data._dataset && data._dataset.selected_columns?.length > 0) {
-      errors.columns = ["At least one column must be selected"];
-    }
-  } else {
-    // Validate all columns are strings
-    const invalidTypes = data.columns.filter((col) => typeof col !== "string");
-    if (invalidTypes.length > 0) {
-      errors.columns = ["All column names must be strings"];
-    }
-
-    // Validate columns exist in dataset's selected_columns
-    if (data._dataset) {
-      const selectedColumns = data._dataset.selected_columns || [];
-      const invalidColumns = data.columns.filter(
-        (col) => !selectedColumns.includes(col)
-      );
-      if (invalidColumns.length > 0) {
-        errors.columns = [
-          `The following columns are not in the dataset's selected_columns: ${invalidColumns.join(
-            ", "
-          )}. Available columns: ${selectedColumns.join(", ")}`,
-        ];
-      }
-    }
-  }
-
-  // Ensure read-only fields are not included
-  const readOnlyFields = ["id", "created_at", "updated_at", "url"];
-  readOnlyFields.forEach((field) => {
-    if (field in data) {
-      errors[field] = [`${field} is read-only and must not be included`];
-    }
-  });
-
-  return errors;
-}
-
-// Usage example
-async function createDatasetConfiguration(formData) {
-  // Validate before submission
-  const errors = await validateDatasetConfiguration(formData);
-  if (Object.keys(errors).length > 0) {
-    // Display errors to user
-    displayValidationErrors(errors);
-    return;
-  }
-
-  // Submit to API
-  try {
-    const response = await fetch("/api/v1/superset/dataset-configurations/", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        dataset_id: formData.dataset_id,
-        columns: formData.columns,
-      }),
-    });
-
-    if (!response.ok) {
-      const errorData = await response.json();
-      // Handle API validation errors
-      displayValidationErrors(errorData);
-      return;
-    }
-
-    const configuration = await response.json();
-    // Success - use configuration.url to fetch data
-    console.log("Configuration created:", configuration);
-    console.log("Data URL:", configuration.url);
-  } catch (error) {
-    console.error("Failed to create configuration:", error);
-  }
-}
-```
-
----
-
-## Using Dataset Configurations
-
-After creating a dataset configuration, you can use the returned `url` field to fetch data:
-
-**GET** `{configuration.url}`
-
-Example: `GET /api/v1/data/01KATFPEBC7YC1WYJK2RN07W25/?limit=100&offset=0`
-
-**Query Parameters:**
-
-- `limit` (optional, default: 1000, max: 1000) - Maximum number of rows to return
-- `offset` (optional, default: 0) - Number of rows to skip
-
-**Response:**
-
-Returns data from Superset filtered by the configuration's columns. The response format matches Superset's chart/data API response format.
-
-**Note:** The dataset must be published (`is_published=True`) for the data endpoint to work. If the dataset is not published, the endpoint will return a 400 error.
+  - [ ] Field is an array
+  - [ ] Each item is either:
+    - A string (column name)
+    - An object with `name` field (and optionally `label`)
+  - [ ] If object format, each object has a `name` field (string, not empty)
+  - [ ] All column names exist in dataset's `selected_columns` (by `name` field from the objects)
+  - [ ] Array can be empty only if dataset has no `selected_columns`
+  - [ ] Each column name must match the `name` field from one of the dataset's `selected_columns` objects
 
 ---
 
 ## Common Error Response Format
 
-All validation errors follow this format:
+All validation errors follow the DRF Standardized Errors format wrapped by middleware:
 
 ```json
 {
-  "field_name": ["Error message 1", "Error message 2"]
+  "success": false,
+  "error": {
+    "type": "validation_error" | "client_error" | "server_error",
+    "errors": [
+      {
+        "attr": "field_name",
+        "code": "error_code",
+        "detail": "Error message",
+        "type": "validation_error"
+      }
+    ]
+  }
 }
 ```
 
-For nested validation errors:
+For multiple field errors:
 
 ```json
 {
-  "columns": [
-    "The following columns are not in the dataset's selected_columns: col1, col2. Available columns: col3, col4, col5"
-  ]
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": "dataset_id",
+        "code": "required",
+        "detail": "This field is required.",
+        "type": "validation_error"
+      },
+      {
+        "attr": "columns",
+        "code": "required",
+        "detail": "This field is required.",
+        "type": "validation_error"
+      }
+    ]
+  }
 }
 ```
+
+### Common Error Codes
+
+#### Validation Errors:
+
+- `required`: "This field is required."
+- `invalid`: "Invalid value."
+- `does_not_exist`: "Invalid pk \"<id>\" - object does not exist."
+
+#### Client Errors:
+
+- `not_found`: "Not found."
+
+#### Server Errors:
+
+- `server_error`: "Failed to fetch dataset data: <exception message>"
+
+---
+
+## Integration Notes
+
+1. **Column Format Flexibility**: The `columns` field accepts two formats:
+
+   - **Object format**: `[{"name": "col1", "label": "Label1"}, ...]` - Only `name` is stored
+   - **String format**: `["col1", "col2", ...]` - Simpler, backward compatible
+
+2. **Column Storage**: Regardless of input format, only column names (strings) are stored in the database
+
+3. **Column Label Mapping**: When fetching data via configuration, column names are automatically mapped to labels using the dataset's `selected_columns` configuration
+
+4. **Configuration URL**: The `url` field in the response provides a ready-to-use endpoint for fetching data
+
+5. **Multiple Configurations**: You can create multiple configurations for the same dataset with different column selections
+
+6. **Dataset Requirement**: The dataset must be published (`is_published=True`) before creating a configuration
+
+7. **Column Validation**: All columns in a configuration must exist in the dataset's `selected_columns` (checked by the `name` field)
 
 ---
 
 ## Notes
 
 1. All datetime fields are in ISO 8601 format (UTC)
-2. Dataset IDs use ULID format (26 characters, alphanumeric)
-3. Configuration IDs use ULID format (26 characters, alphanumeric)
-4. The `columns` array can be empty only if the dataset's `selected_columns` is also empty
-5. Multiple configurations can be created for the same dataset with different column selections
-6. The `url` field in the response is a relative path that can be used to fetch data
-7. Dataset must be published before creating a configuration
-8. Column names are case-sensitive and must match exactly with the dataset's `selected_columns`
+2. Configuration IDs are ULIDs (not integers)
+3. Dataset IDs are ULIDs (not integers)
+4. Column names from Superset are automatically mapped to admin-defined labels in data responses
+5. Only published datasets can have configurations
+6. All responses are wrapped by middleware:
+   - Success responses: `{success: true, data: ...}`
+   - Error responses: `{success: false, error: ...}`
+7. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
+8. The `columns` field accepts both object and string formats for flexibility, but only stores column names (strings)

@@ -4,6 +4,7 @@ import logging
 from typing import Any, Dict, Optional
 
 from django.contrib.contenttypes.models import ContentType
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from content.models import ContentNode, Governorate, MainPage
@@ -78,7 +79,10 @@ class DatasetDetailSerializer(serializers.ModelSerializer):
     ) -> ContentNode:
         """Ensure the node is a folder."""
         if value.type != "folder":
-            raise serializers.ValidationError("Datasets can only be linked to folders.")
+            raise serializers.ValidationError(
+                [_("Datasets can only be linked to folders.")],
+                code="invalid",
+            )
         return value
 
 
@@ -104,7 +108,10 @@ class DatasetCreateSerializer(serializers.ModelSerializer):
     ) -> ContentNode:
         """Ensure the node is a folder."""
         if value.type != "folder":
-            raise serializers.ValidationError("Datasets can only be linked to folders.")
+            raise serializers.ValidationError(
+                [_("Datasets can only be linked to folders.")],
+                code="invalid",
+            )
         return value
 
 
@@ -156,10 +163,41 @@ class PublishDatasetSerializer(serializers.Serializer):
     name_en = serializers.CharField(allow_blank=False)
     name_ar = serializers.CharField(allow_blank=False)
     selected_columns = serializers.ListField(
-        child=serializers.CharField(),
+        child=serializers.DictField(
+            child=serializers.CharField(),
+            help_text="Column mapping with 'name' (Superset column) and 'label' (admin alias)",
+        ),
         allow_empty=False,
-        help_text="List of column names to publish",
+        help_text=(
+            "List of column mappings. Format: "
+            "[{'name': 'column_name', 'label': 'Display Name'}, ...]"
+        ),
     )
+
+    def validate_selected_columns(
+        self: "PublishDatasetSerializer",
+        value: list[dict[str, str]],
+    ) -> list[dict[str, str]]:
+        """Validate that each column mapping has 'name' and optionally 'label'."""
+        for col in value:
+            if not isinstance(col, dict):
+                raise serializers.ValidationError(
+                    [
+                        _(
+                            "Each column must be an object with 'name' and 'label' fields.",
+                        ),
+                    ],
+                    code="invalid",
+                )
+            if "name" not in col or not col["name"]:
+                raise serializers.ValidationError(
+                    [_("Each column must have a 'name' field (Superset column name).")],
+                    code="invalid",
+                )
+            # If label is not provided, use name as label
+            if "label" not in col or not col.get("label"):
+                col["label"] = col["name"]
+        return value
 
     def validate_superset_id(self: "PublishDatasetSerializer", value: int) -> int:
         """Ensure the dataset exists in Superset."""
@@ -168,7 +206,10 @@ class PublishDatasetSerializer(serializers.Serializer):
         try:
             self._dataset_details = SupersetClientManager.get_dataset_by_id(value)
         except Exception as exc:  # pragma: no cover - relies on external service
-            raise serializers.ValidationError("Dataset not found in Superset") from exc
+            raise serializers.ValidationError(
+                [_("Dataset not found in Superset")],
+                code="invalid",
+            ) from exc
         return value
 
     def validate(
@@ -179,7 +220,8 @@ class PublishDatasetSerializer(serializers.Serializer):
         superset_id = str(attrs["superset_id"])
         if Dataset.objects.filter(superset_dataset_id=superset_id).exists():
             raise serializers.ValidationError(
-                {"superset_id": "Dataset already published"},
+                {"superset_id": [_("Dataset already published")]},
+                code="invalid",
             )
         return attrs
 
@@ -202,6 +244,19 @@ class DatasetConfigurationCreateSerializer(serializers.ModelSerializer):
         source="dataset",
         help_text="Dataset ID to create configuration for",
     )
+    columns = serializers.ListField(
+        child=serializers.DictField(
+            child=serializers.CharField(),
+            help_text="Column mapping with 'name' (Superset column) and optionally 'label'",
+        ),
+        allow_empty=True,
+        help_text=(
+            "List of column mappings. Format: "
+            "[{'name': 'column_name', 'label': 'Display Name'}, ...] "
+            "or simple strings: ['column_name', ...]. "
+            "Only the 'name' values are stored."
+        ),
+    )
 
     class Meta:
         """Meta options."""
@@ -216,9 +271,61 @@ class DatasetConfigurationCreateSerializer(serializers.ModelSerializer):
         """Validate that the dataset exists and is published."""
         if not value.is_published:
             raise serializers.ValidationError(
-                "Dataset must be published (is_published=True) to create a configuration.",
+                [
+                    _(
+                        "Dataset must be published (is_published=True) to create a configuration.",
+                    ),
+                ],
+                code="invalid",
             )
         return value
+
+    def validate_columns(
+        self: "DatasetConfigurationCreateSerializer",
+        value: list[dict[str, str] | str],
+    ) -> list[str]:
+        """Validate and normalize columns to a list of column names.
+
+        Accepts either:
+        - List of objects: [{"name": "col1", "label": "Label1"}, ...]
+        - List of strings: ["col1", "col2", ...]
+
+        Returns a list of column names (strings).
+        """
+        if not isinstance(value, list):
+            raise serializers.ValidationError(
+                [_("Columns must be a list.")],
+                code="invalid",
+            )
+
+        column_names = []
+        for col in value:
+            if isinstance(col, dict):
+                # New format: {"name": "col1", "label": "Label1"}
+                if "name" not in col or not col["name"]:
+                    raise serializers.ValidationError(
+                        [
+                            _(
+                                "Each column object must have a 'name' field (Superset column name).",
+                            ),
+                        ],
+                        code="invalid",
+                    )
+                column_names.append(col["name"])
+            elif isinstance(col, str):
+                # Simple format: "col1"
+                column_names.append(col)
+            else:
+                raise serializers.ValidationError(
+                    [
+                        _(
+                            "Each column must be either a string or an object with 'name' field.",
+                        ),
+                    ],
+                    code="invalid",
+                )
+
+        return column_names
 
     def validate(
         self: "DatasetConfigurationCreateSerializer",
@@ -231,22 +338,18 @@ class DatasetConfigurationCreateSerializer(serializers.ModelSerializer):
         if not dataset:
             return attrs
 
-        if not isinstance(columns, list):
-            raise serializers.ValidationError({"columns": "Columns must be a list."})
-
-        selected_columns = dataset.selected_columns or []
-        if not isinstance(selected_columns, list):
-            selected_columns = []
+        # Get column names from dataset
+        selected_column_names = dataset.get_column_names()
 
         # Check if all columns in the request are in the dataset's selected_columns
-        invalid_columns = [col for col in columns if col not in selected_columns]
+        invalid_columns = [col for col in columns if col not in selected_column_names]
         if invalid_columns:
             raise serializers.ValidationError(
                 {
                     "columns": (
-                        f"The following columns are not in the dataset's selected_columns: "
+                        f"{_('The following columns are not in the dataset\'s selected_columns: ')} "
                         f"{', '.join(invalid_columns)}. "
-                        f"Available columns: {', '.join(selected_columns)}"
+                        f"{_('Available columns: ')}{', '.join(selected_column_names)}"
                     ),
                 },
             )
