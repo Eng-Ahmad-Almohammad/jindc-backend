@@ -1,0 +1,81 @@
+services:
+  # Redis Cache & Celery Broker
+  redis:
+    image: redis:8.4.0-alpine
+    container_name: jindc-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - jindc-network
+
+  # Django Backend
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: jindc-backend
+    command: /code/entrypoint.sh
+    env_file:
+      - .env
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - jindc-network
+
+  # Celery Worker
+  celery-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: jindc-celery-worker
+    command: python /code/run_celery_worker.py
+    env_file:
+      - .env
+    depends_on:
+      - redis
+      - backend
+    restart: unless-stopped
+    networks:
+      - jindc-network
+
+  # Celery Beat (Scheduler)
+  celery-beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: jindc-celery-beat
+    command: python /code/run_celery_beat.py
+    env_file:
+      - .env
+    depends_on:
+      - redis
+      - backend
+    restart: unless-stopped
+    networks:
+      - jindc-network
+    volumes:
+      - .:/code
+      - celerybeat_data:/tmp
+
+volumes:
+  redis_data:
+    driver: local
+  celerybeat_data:
+    driver: local
+
+networks:
+  jindc-network:
+    driver: bridge
