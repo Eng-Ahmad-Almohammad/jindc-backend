@@ -26,6 +26,13 @@ env = environ.Env(
     CORS_ALLOWED_ORIGINS=(list, []),
     USE_MINIO=(bool, True),  # Default to True for production, can be disabled for tests
     ENABLE_PERMISSIONS=(bool, True),  # Feature flag to enable/disable permission system
+    CSRF_TRUSTED_ORIGINS=(list, []),
+    CSRF_COOKIE_DOMAIN=(str, ""),
+    SESSION_COOKIE_DOMAIN=(str, ""),
+    CSRF_COOKIE_SECURE=(bool, False),
+    SESSION_COOKIE_SECURE=(bool, False),
+    CSRF_COOKIE_SAMESITE=(str, "Lax"),
+    SESSION_COOKIE_SAMESITE=(str, "Lax"),
 )
 
 # Quick-start development settings - unsuitable for production
@@ -165,3 +172,15 @@ CORS_ALLOWED_ORIGINS = env("CORS_ALLOWED_ORIGINS")
 
 # Feature flag for permission system
 ENABLE_PERMISSIONS = env("ENABLE_PERMISSIONS")
+
+# CSRF
+CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
+
+CSRF_COOKIE_DOMAIN = env("CSRF_COOKIE_DOMAIN")
+SESSION_COOKIE_DOMAIN = env("SESSION_COOKIE_DOMAIN")
+
+CSRF_COOKIE_SECURE = env("CSRF_COOKIE_SECURE")
+SESSION_COOKIE_SECURE = env("SESSION_COOKIE_SECURE")
+
+CSRF_COOKIE_SAMESITE = env("CSRF_COOKIE_SAMESITE")
+SESSION_COOKIE_SAMESITE = env("SESSION_COOKIE_SAMESITE")
