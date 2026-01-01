@@ -792,6 +792,419 @@ class ContentTreeSerializer(serializers.ModelSerializer):
         ]
 
 
+class ContentTreeRangeSerializer(serializers.ModelSerializer):
+    """Serializer for content tree with level range filtering (from/to)."""
+
+    sections = serializers.SerializerMethodField()
+    folders = serializers.SerializerMethodField()
+    datasets = serializers.SerializerMethodField()
+    metadata = serializers.SerializerMethodField()
+    dashboards = serializers.SerializerMethodField()
+    kpis = serializers.SerializerMethodField()
+
+    def get_metadata(
+        self: "ContentTreeRangeSerializer",
+        obj: ContentNode,
+    ) -> dict | None:
+        """Get metadata based on node type (topic or section)."""
+        from_level = self.context.get("from_level", 1)
+        to_level = self.context.get("to_level", 4)
+
+        # Level 1: Topics
+        if (
+            obj.type == "topic"
+            and 1 >= from_level
+            and 1 <= to_level
+            and hasattr(obj, "topic_meta")
+        ):
+            return TopicMetadataListSerializer(obj.topic_meta).data
+        # Level 2: Sections
+        if (
+            obj.type == "section"
+            and 2 >= from_level
+            and 2 <= to_level
+            and hasattr(obj, "section_meta")
+        ):
+            return SectionMetadataListSerializer(obj.section_meta).data
+        return None
+
+    def get_dashboards(
+        self: "ContentTreeRangeSerializer",
+        obj: ContentNode,
+    ) -> list:
+        """Get dashboards associated with this node (for topics, sections, and folders)."""
+        from superset_integration.models import Dashboard
+
+        from_level = self.context.get("from_level", 1)
+        to_level = self.context.get("to_level", 4)
+
+        contentnode_ct = ContentType.objects.get_for_model(ContentNode)
+
+        # Topics (level 1)
+        if obj.type == "topic" and 1 >= from_level and 1 <= to_level:
+            dashboards = Dashboard.objects.filter(
+                content_type=contentnode_ct,
+                object_id=str(obj.id),
+                is_published=True,
+            )
+            return [
+                {
+                    "id": dashboard.id,
+                    "name_en": dashboard.name_en,
+                    "name_ar": dashboard.name_ar,
+                    "superset_dashboard_id": dashboard.superset_dashboard_id,
+                    "is_published": dashboard.is_published,
+                }
+                for dashboard in dashboards
+            ]
+
+        # Sections (level 2)
+        if obj.type == "section" and 2 >= from_level and 2 <= to_level:
+            dashboards = Dashboard.objects.filter(
+                content_type=contentnode_ct,
+                object_id=str(obj.id),
+                is_published=True,
+            )
+            return [
+                {
+                    "id": dashboard.id,
+                    "name_en": dashboard.name_en,
+                    "name_ar": dashboard.name_ar,
+                    "superset_dashboard_id": dashboard.superset_dashboard_id,
+                    "is_published": dashboard.is_published,
+                }
+                for dashboard in dashboards
+            ]
+
+        # Folders (level 3)
+        if obj.type == "folder" and 3 >= from_level and 3 <= to_level:
+            dashboards = Dashboard.objects.filter(
+                content_type=contentnode_ct,
+                object_id=str(obj.id),
+                is_published=True,
+            )
+            return [
+                {
+                    "id": dashboard.id,
+                    "name_en": dashboard.name_en,
+                    "name_ar": dashboard.name_ar,
+                    "superset_dashboard_id": dashboard.superset_dashboard_id,
+                    "is_published": dashboard.is_published,
+                }
+                for dashboard in dashboards
+            ]
+
+        return []
+
+    def get_kpis(
+        self: "ContentTreeRangeSerializer",
+        obj: ContentNode,
+    ) -> list:
+        """Get KPIs associated with this node (for topics and sections)."""
+        from kpi.models import KPIPlacement
+
+        from_level = self.context.get("from_level", 1)
+        to_level = self.context.get("to_level", 4)
+
+        # KPIs are only on topics (level 1) and sections (level 2)
+        contentnode_ct = ContentType.objects.get_for_model(ContentNode)
+
+        # Topics (level 1)
+        if obj.type == "topic" and 1 >= from_level and 1 <= to_level:
+            placements = KPIPlacement.objects.filter(
+                content_type=contentnode_ct,
+                object_id=str(obj.id),
+            ).select_related("kpi")
+
+            return [
+                {
+                    "id": placement.kpi.id,
+                    "name_en": placement.kpi.name_en,
+                    "name_ar": placement.kpi.name_ar,
+                    "description_en": placement.kpi.description_en,
+                    "description_ar": placement.kpi.description_ar,
+                    "superset_chart_id": placement.kpi.superset_chart_id,
+                    "refresh_period": placement.kpi.refresh_period,
+                    "positive_change_color": placement.kpi.positive_change_color,
+                    "negative_change_color": placement.kpi.negative_change_color,
+                    "current_value": (
+                        str(placement.kpi.current_value)
+                        if placement.kpi.current_value is not None
+                        else None
+                    ),
+                    "previous_value": (
+                        str(placement.kpi.previous_value)
+                        if placement.kpi.previous_value is not None
+                        else None
+                    ),
+                    "icon": placement.kpi.icon,
+                    "unit_en": placement.kpi.unit_en,
+                    "unit_ar": placement.kpi.unit_ar,
+                }
+                for placement in placements
+            ]
+
+        # Sections (level 2)
+        if obj.type == "section" and 2 >= from_level and 2 <= to_level:
+            placements = KPIPlacement.objects.filter(
+                content_type=contentnode_ct,
+                object_id=str(obj.id),
+            ).select_related("kpi")
+
+            return [
+                {
+                    "id": placement.kpi.id,
+                    "name_en": placement.kpi.name_en,
+                    "name_ar": placement.kpi.name_ar,
+                    "description_en": placement.kpi.description_en,
+                    "description_ar": placement.kpi.description_ar,
+                    "superset_chart_id": placement.kpi.superset_chart_id,
+                    "refresh_period": placement.kpi.refresh_period,
+                    "positive_change_color": placement.kpi.positive_change_color,
+                    "negative_change_color": placement.kpi.negative_change_color,
+                    "current_value": (
+                        str(placement.kpi.current_value)
+                        if placement.kpi.current_value is not None
+                        else None
+                    ),
+                    "previous_value": (
+                        str(placement.kpi.previous_value)
+                        if placement.kpi.previous_value is not None
+                        else None
+                    ),
+                    "icon": placement.kpi.icon,
+                    "unit_en": placement.kpi.unit_en,
+                    "unit_ar": placement.kpi.unit_ar,
+                }
+                for placement in placements
+            ]
+
+        return []
+
+    class Meta:
+        """Meta options."""
+
+        model = ContentNode
+        fields = [
+            "id",
+            "name_en",
+            "name_ar",
+            "description_en",
+            "description_ar",
+            "sections",
+            "folders",
+            "datasets",
+            "metadata",
+            "dashboards",
+            "kpis",
+        ]
+
+    def get_sections(self: "ContentTreeRangeSerializer", obj: ContentNode) -> list:
+        """Get nested children based on node type and level range.
+
+        - For topics: returns sections (level 2)
+        - For sections: returns folders (level 3)
+        - For folders: returns empty (datasets are handled separately)
+        """
+        from_level = self.context.get("from_level", 1)
+        to_level = self.context.get("to_level", 4)
+
+        contentnode_ct = ContentType.objects.get_for_model(ContentNode)
+
+        # Handle topics: return sections (level 2)
+        if obj.type == "topic":
+            # If level 2 (sections) is not in range, return empty
+            if 2 < from_level or 2 > to_level:
+                return []
+
+            sections = obj.children.filter(type="section").prefetch_related(
+                "children__datasets",
+                "section_meta",
+            )
+
+            return [
+                {
+                    "id": section.id,
+                    "name_en": section.name_en,
+                    "name_ar": section.name_ar,
+                    "description_en": section.description_en,
+                    "description_ar": section.description_ar,
+                    "metadata": (
+                        SectionMetadataListSerializer(section.section_meta).data
+                        if hasattr(section, "section_meta")
+                        else None
+                    ),
+                    "folders": (
+                        self._get_folders(section, contentnode_ct)
+                        if 3 >= from_level and 3 <= to_level
+                        else []
+                    ),
+                    "dashboards": (
+                        self._get_section_dashboards(section, contentnode_ct)
+                        if 2 >= from_level and 2 <= to_level
+                        else []
+                    ),
+                    "kpis": (
+                        self._get_section_kpis(section, contentnode_ct)
+                        if 2 >= from_level and 2 <= to_level
+                        else []
+                    ),
+                }
+                for section in sections
+            ]
+
+        # Handle sections: return empty (folders are in separate 'folders' field)
+        if obj.type == "section":
+            return []
+
+        # Handle folders: return empty (datasets are in separate 'datasets' field)
+        return []
+
+    def _get_folders(
+        self: "ContentTreeRangeSerializer",
+        section: ContentNode,
+        contentnode_ct: ContentType,
+    ) -> list:
+        """Get folders with datasets and dashboards (level 3)."""
+        from superset_integration.models import Dashboard
+
+        from_level = self.context.get("from_level", 1)
+        to_level = self.context.get("to_level", 4)
+
+        folders = section.children.filter(type="folder")
+        return [
+            {
+                "id": folder.id,
+                "name_en": folder.name_en,
+                "name_ar": folder.name_ar,
+                "datasets": (
+                    self._get_datasets(folder)
+                    if 4 >= from_level and 4 <= to_level
+                    else []
+                ),
+                "dashboards": [
+                    {
+                        "id": dashboard.id,
+                        "name_en": dashboard.name_en,
+                        "name_ar": dashboard.name_ar,
+                        "superset_dashboard_id": dashboard.superset_dashboard_id,
+                        "is_published": dashboard.is_published,
+                    }
+                    for dashboard in Dashboard.objects.filter(
+                        content_type=contentnode_ct,
+                        object_id=str(folder.id),
+                        is_published=True,
+                    )
+                ],
+            }
+            for folder in folders
+        ]
+
+    def get_folders(self: "ContentTreeRangeSerializer", obj: ContentNode) -> list:
+        """Get folders when serializing a section directly (level 3)."""
+        from_level = self.context.get("from_level", 1)
+        to_level = self.context.get("to_level", 4)
+
+        # Only return folders if this is a section and level 3 is in range
+        if obj.type == "section" and 3 >= from_level and 3 <= to_level:
+            contentnode_ct = ContentType.objects.get_for_model(ContentNode)
+            return self._get_folders(obj, contentnode_ct)
+
+        # For topics, folders are nested in sections, not at top level
+        # For folders, this field is not applicable
+        return []
+
+    def get_datasets(self: "ContentTreeRangeSerializer", obj: ContentNode) -> list:
+        """Get datasets when serializing a folder directly (level 4)."""
+        from_level = self.context.get("from_level", 1)
+        to_level = self.context.get("to_level", 4)
+
+        # Only return datasets if this is a folder and level 4 is in range
+        if obj.type == "folder" and 4 >= from_level and 4 <= to_level:
+            return self._get_datasets(obj)
+
+        # For other types, datasets are nested in folders, not at top level
+        return []
+
+    def _get_datasets(self: "ContentTreeRangeSerializer", folder: ContentNode) -> list:
+        """Get datasets for a folder (level 4)."""
+        return [
+            {
+                "id": dataset.id,
+                "name_en": dataset.name_en,
+                "name_ar": dataset.name_ar,
+                "superset_dataset_id": dataset.superset_dataset_id,
+                "is_published": dataset.is_published,
+            }
+            for dataset in folder.datasets.all()
+        ]
+
+    def _get_section_dashboards(
+        self: "ContentTreeRangeSerializer",
+        section: ContentNode,
+        contentnode_ct: ContentType,
+    ) -> list:
+        """Get dashboards for a section (level 2)."""
+        from superset_integration.models import Dashboard
+
+        dashboards = Dashboard.objects.filter(
+            content_type=contentnode_ct,
+            object_id=str(section.id),
+            is_published=True,
+        )
+        return [
+            {
+                "id": dashboard.id,
+                "name_en": dashboard.name_en,
+                "name_ar": dashboard.name_ar,
+                "superset_dashboard_id": dashboard.superset_dashboard_id,
+                "is_published": dashboard.is_published,
+            }
+            for dashboard in dashboards
+        ]
+
+    def _get_section_kpis(
+        self: "ContentTreeRangeSerializer",
+        section: ContentNode,
+        contentnode_ct: ContentType,
+    ) -> list:
+        """Get KPIs for a section (level 2)."""
+        from kpi.models import KPIPlacement
+
+        placements = KPIPlacement.objects.filter(
+            content_type=contentnode_ct,
+            object_id=str(section.id),
+        ).select_related("kpi")
+
+        return [
+            {
+                "id": placement.kpi.id,
+                "name_en": placement.kpi.name_en,
+                "name_ar": placement.kpi.name_ar,
+                "description_en": placement.kpi.description_en,
+                "description_ar": placement.kpi.description_ar,
+                "superset_chart_id": placement.kpi.superset_chart_id,
+                "refresh_period": placement.kpi.refresh_period,
+                "positive_change_color": placement.kpi.positive_change_color,
+                "negative_change_color": placement.kpi.negative_change_color,
+                "current_value": (
+                    str(placement.kpi.current_value)
+                    if placement.kpi.current_value is not None
+                    else None
+                ),
+                "previous_value": (
+                    str(placement.kpi.previous_value)
+                    if placement.kpi.previous_value is not None
+                    else None
+                ),
+                "icon": placement.kpi.icon,
+                "unit_en": placement.kpi.unit_en,
+                "unit_ar": placement.kpi.unit_ar,
+            }
+            for placement in placements
+        ]
+
+
 class RegionSerializer(serializers.ModelSerializer):
     """Serializer for Region."""
 

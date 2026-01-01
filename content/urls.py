@@ -4,6 +4,7 @@ from django.urls import include, path
 from rest_framework_nested import routers
 
 from .views import (
+    ContentTreeRangeView,
     ContentTreeView,
     FolderViewSet,
     GovernorateViewSet,
@@ -46,6 +47,8 @@ urlpatterns = [
     path("", include(sections_router.urls)),
     # Tree view
     path("tree/", ContentTreeView.as_view(), name="content-tree"),
+    # Tree range view (with from/to level parameters)
+    path("tree-range/", ContentTreeRangeView.as_view(), name="content-tree-range"),
     # Statistics view
     path("statistics/", StatisticsView.as_view(), name="content-statistics"),
 ]
