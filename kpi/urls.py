@@ -9,6 +9,14 @@ from kpi.views import (
     KPIAdminRefreshView,
     KPIAdminRetrieveUpdateDestroyView,
     KPIListView,
+    KPIWithTrendsAdminAvailablePlacementsView,
+    KPIWithTrendsAdminAvailableTopicsView,
+    KPIWithTrendsAdminListCreateView,
+    KPIWithTrendsAdminPreviewChartView,
+    KPIWithTrendsAdminRetrieveUpdateDestroyView,
+    KPIWithTrendsPublicDetailView,
+    KPIWithTrendsPublicTopicKPIsView,
+    KPIWithTrendsPublicTopicsView,
 )
 
 urlpatterns = [
@@ -17,6 +25,22 @@ urlpatterns = [
         "",
         KPIListView.as_view(),
         name="kpi-list",
+    ),
+    # Public KPI With Trends endpoints
+    path(
+        "with-trends/public/topics/",
+        KPIWithTrendsPublicTopicsView.as_view(),
+        name="kpi-with-trends-public-topics",
+    ),
+    path(
+        "with-trends/public/topic-kpis/",
+        KPIWithTrendsPublicTopicKPIsView.as_view(),
+        name="kpi-with-trends-public-topic-kpis",
+    ),
+    path(
+        "with-trends/public/<str:id>/",
+        KPIWithTrendsPublicDetailView.as_view(),
+        name="kpi-with-trends-public-detail",
     ),
     # Admin KPI endpoints (use cached DB values, fast)
     # Put specific paths before parameterized ones to avoid URL conflicts
@@ -44,5 +68,31 @@ urlpatterns = [
         "admin/<str:id>/",
         KPIAdminRetrieveUpdateDestroyView.as_view(),
         name="kpi-admin-retrieve-update-destroy",
+    ),
+    # KPI With Trends admin endpoints
+    path(
+        "with-trends/admin/available-placements/",
+        KPIWithTrendsAdminAvailablePlacementsView.as_view(),
+        name="kpi-with-trends-admin-available-placements",
+    ),
+    path(
+        "with-trends/admin/available-topics/",
+        KPIWithTrendsAdminAvailableTopicsView.as_view(),
+        name="kpi-with-trends-admin-available-topics",
+    ),
+    path(
+        "with-trends/admin/preview-chart/",
+        KPIWithTrendsAdminPreviewChartView.as_view(),
+        name="kpi-with-trends-admin-preview-chart",
+    ),
+    path(
+        "with-trends/admin/",
+        KPIWithTrendsAdminListCreateView.as_view(),
+        name="kpi-with-trends-admin-list-create",
+    ),
+    path(
+        "with-trends/admin/<str:id>/",
+        KPIWithTrendsAdminRetrieveUpdateDestroyView.as_view(),
+        name="kpi-with-trends-admin-retrieve-update-destroy",
     ),
 ]

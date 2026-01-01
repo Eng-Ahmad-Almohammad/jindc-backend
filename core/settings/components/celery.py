@@ -77,4 +77,11 @@ CELERY_BEAT_SCHEDULE = {
             minute=0,
         ),
     },
+    "refresh-kpi-with-trends-cache": {
+        "task": "kpi.tasks.refresh_kpi_with_trends_cache",
+        "schedule": crontab(
+            hour=4,
+            minute=0,
+        ),
+    },
 }

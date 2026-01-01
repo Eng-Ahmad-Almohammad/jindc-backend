@@ -53,7 +53,7 @@ class AvailableChartsView(APIView):
 
     CHART_TYPE_CHOICES = {
         "big_number": "big_number_total",
-        "line": "line",
+        "big_number_with_trend": "big_number",
     }
 
     def get_permissions(self: "AvailableChartsView") -> list:
@@ -668,7 +668,7 @@ class DashboardListCreateView(ListCreateAPIView):
                 except (ValueError, TypeError):
                     raise ValidationError(
                         {"superset_dashboard_id": "Invalid Superset dashboard ID"},
-                        code="Invalid",
+                        code="invalid",
                     )
 
                 # Get dashboard details from Superset to ensure it exists
@@ -680,7 +680,7 @@ class DashboardListCreateView(ListCreateAPIView):
                 ).exists():
                     raise ValidationError(
                         {"superset_dashboard_id": "Dashboard already published"},
-                        code="Invalid",
+                        code="invalid",
                     )
 
                 # Enable embedding in Superset and get embed UUID
