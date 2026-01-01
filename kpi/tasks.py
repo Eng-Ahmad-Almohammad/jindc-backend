@@ -2,6 +2,7 @@
 
 import logging
 import time
+from datetime import timedelta
 from decimal import Decimal
 from typing import Any, Dict, List
 
@@ -17,8 +18,10 @@ from kpi.models import (
     KPIRefreshJobLogStatus,
     KPIRefreshJobStatus,
     KPIRefreshPeriod,
+    KPIWithTrends,
 )
 from kpi.serializers import _extract_kpi_value_from_chart
+from kpi.utils import extract_trend_data_from_chart, update_kpi_with_trends_cache
 
 logger = logging.getLogger(__name__)
 
@@ -313,3 +316,157 @@ def _refresh_kpi(kpi: KPI, job: KPIRefreshJob, start_time: float) -> dict:
             "status": KPIRefreshJobLogStatus.FAILED,
             "error": error_msg,
         }
+
+
+@shared_task(
+    bind=True,
+    name="kpi.tasks.refresh_kpi_with_trends_cache",
+    ignore_result=True,  # Don't store results in Redis - we log everything to DB
+)
+def refresh_kpi_with_trends_cache(  # noqa: C901
+    self: Task,
+    force: bool = False,
+    kpi_with_trends_id: str | None = None,
+) -> Dict[str, Any] | None:
+    """Refresh KPI With Trends cache based on their refresh interval.
+
+    This task checks if the cache needs to be refreshed based on:
+    - `last_cached_at` + `cache_refresh_interval_hours` < current time
+    - Or if `last_cached_at` is None (first time caching)
+
+    Args:
+        force: If True, refresh all KPI With Trends regardless of refresh interval
+        kpi_with_trends_id: If provided, refresh only this specific KPI With Trends
+
+    Returns:
+        dict with job statistics
+    """
+    logger.info("Starting KPI With Trends cache refresh job")
+
+    try:
+        # Get KPI With Trends to process
+        if kpi_with_trends_id:
+            kpis_with_trends = KPIWithTrends.objects.filter(id=kpi_with_trends_id)
+            if not kpis_with_trends.exists():
+                error_msg = f"KPI With Trends with id '{kpi_with_trends_id}' not found"
+                logger.error(error_msg)
+                return {
+                    "status": "failed",
+                    "error": error_msg,
+                }
+        else:
+            kpis_with_trends = KPIWithTrends.objects.all()
+
+        # Filter KPIs that need refresh (unless force)
+        if not force:
+            kpis_to_refresh = _filter_kpi_with_trends_needing_refresh(kpis_with_trends)
+        else:
+            kpis_to_refresh = list(kpis_with_trends)
+
+        total_kpis = len(kpis_to_refresh)
+        logger.info(f"Found {total_kpis} KPI With Trends to process")
+
+        if total_kpis == 0:
+            logger.info("No KPI With Trends need cache refresh at this time")
+            return {
+                "status": "completed",
+                "total_kpis": 0,
+                "successful_kpis": 0,
+                "failed_kpis": 0,
+            }
+
+        # Process each KPI With Trends
+        successful_count = 0
+        failed_count = 0
+        job_start_time = time.time()
+
+        for kpi_with_trends in kpis_to_refresh:
+            kpi_start_time = time.time()
+
+            try:
+                # Fetch trend data from Superset
+                trend_data = extract_trend_data_from_chart(
+                    kpi_with_trends.superset_chart_id,
+                )
+
+                if trend_data is None:
+                    error_msg = (
+                        "Failed to fetch trend data from Superset (returned None)"
+                    )
+                    logger.warning(
+                        f"⏭️  {kpi_with_trends.name_en} (ID: {kpi_with_trends.id}): {error_msg}",
+                    )
+                    failed_count += 1
+                    continue
+
+                # Update cache using helper function
+                if update_kpi_with_trends_cache(kpi_with_trends, trend_data):
+                    successful_count += 1
+                    processing_time = time.time() - kpi_start_time
+                    current_value = trend_data.get("current_value")
+                    year = trend_data.get("year")
+                    trend_points = trend_data.get("trend_points", [])
+                    logger.info(
+                        f"✅ {kpi_with_trends.name_en} (ID: {kpi_with_trends.id}): "
+                        f"Cached value: {current_value}, Year: {year}, "
+                        f"Trend points: {len(trend_points)} ({processing_time:.2f}s)",
+                    )
+                else:
+                    failed_count += 1
+
+            except Exception as exc:
+                failed_count += 1
+                error_msg = f"Error refreshing KPI With Trends cache: {str(exc)}"
+                logger.exception(
+                    f"Error processing KPI With Trends {kpi_with_trends.id}: {exc}",
+                )
+
+        execution_time = time.time() - job_start_time
+        logger.info(
+            f"Cache refresh completed: {successful_count} succeeded, "
+            f"{failed_count} failed ({execution_time:.2f}s)",
+        )
+
+        return {
+            "status": "completed",
+            "total_kpis": total_kpis,
+            "successful_kpis": successful_count,
+            "failed_kpis": failed_count,
+            "execution_time_seconds": execution_time,
+        }
+
+    except Exception as exc:
+        logger.exception(f"Job execution failed: {exc}")
+        raise
+
+
+def _filter_kpi_with_trends_needing_refresh(
+    kpis_with_trends: QuerySet[KPIWithTrends] | List[KPIWithTrends],
+) -> List[KPIWithTrends]:
+    """Filter KPI With Trends that need cache refresh based on their refresh interval.
+
+    Args:
+        kpis_with_trends: QuerySet or list of KPIWithTrends instances
+
+    Returns:
+        List of KPIWithTrends that need refresh
+    """
+    now = timezone.now()
+    kpis_needing_refresh = []
+
+    for kpi_with_trends in kpis_with_trends:
+        # If never cached, needs refresh
+        if kpi_with_trends.last_cached_at is None:
+            kpis_needing_refresh.append(kpi_with_trends)
+            continue
+
+        # Check if refresh interval has passed
+        refresh_interval_hours = kpi_with_trends.cache_refresh_interval_hours or 24
+        next_refresh_time = kpi_with_trends.last_cached_at + timedelta(
+            hours=refresh_interval_hours,
+        )
+
+        if now >= next_refresh_time:
+            kpis_needing_refresh.append(kpi_with_trends)
+
+    return kpis_needing_refresh

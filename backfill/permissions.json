@@ -97,5 +97,60 @@
       "created_at": "2025-12-17T12:00:00Z",
       "updated_at": "2025-12-17T12:00:00Z"
     }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000010",
+    "fields": {
+      "code": "kpi.kpiwithtrends.list_kpiwithtrends",
+      "description_en": "Permission to list KPI With Trends (admin view)",
+      "description_ar": "صلاحية عرض قائمة مؤشرات الأداء الرئيسية مع الاتجاهات (واجهة الإدارة)",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000011",
+    "fields": {
+      "code": "kpi.kpiwithtrends.create_kpiwithtrends",
+      "description_en": "Permission to create new KPI With Trends",
+      "description_ar": "صلاحية إنشاء مؤشرات أداء رئيسية مع اتجاهات جديدة",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000012",
+    "fields": {
+      "code": "kpi.kpiwithtrends.view_kpiwithtrends",
+      "description_en": "Permission to view KPI With Trends details (admin view)",
+      "description_ar": "صلاحية عرض تفاصيل مؤشر الأداء الرئيسي مع الاتجاهات (واجهة الإدارة)",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000013",
+    "fields": {
+      "code": "kpi.kpiwithtrends.update_kpiwithtrends",
+      "description_en": "Permission to update KPI With Trends",
+      "description_ar": "صلاحية تحديث مؤشرات الأداء الرئيسية مع الاتجاهات",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000014",
+    "fields": {
+      "code": "kpi.kpiwithtrends.delete_kpiwithtrends",
+      "description_en": "Permission to delete KPI With Trends",
+      "description_ar": "صلاحية حذف مؤشرات الأداء الرئيسية مع الاتجاهات",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
   }
 ]

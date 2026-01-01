@@ -6,6 +6,8 @@ from django.db.models import Q, QuerySet
 
 from content.models import ContentNode, Governorate, MainPage
 
+from .models import KPIWithTrends  # noqa: F401
+from .models import KPIWithTrendsPlacement  # noqa: F401
 from .models import KPI, KPIPlacement
 
 
@@ -142,4 +144,183 @@ class KPIFilter(django_filters.FilterSet):
             | Q(description_en__icontains=value)
             | Q(description_ar__icontains=value)
             | Q(superset_chart_id__icontains=value),
+        )
+
+
+class KPIWithTrendsFilter(django_filters.FilterSet):
+    """Filters for KPI With Trends list endpoint.
+
+    Supported query params:
+    - place: string (optional) - Filter by placement type: 'main' or 'gov'
+    - place_id: string (optional) - ID of MainPage or Governorate (required if place is provided)
+    - topic_id: string (optional) - ID of the topic ContentNode
+    - search: string (optional) - Search in name_en, name_ar, description_en, description_ar, superset_chart_id
+
+    Examples:
+    - Filter by place only: ?place=main
+    - Filter by topic only: ?topic_id=01JDQKTOPIC00000000001
+    - Filter by place + topic: ?place=main&place_id=01JDQKMAINPAGE0000000001&topic_id=01JDQKTOPIC00000000001
+    - Filter by governorate + topic: ?place=gov&place_id=01JDQKGOV000000000001&topic_id=01JDQKTOPIC00000000001
+    """
+
+    place = django_filters.CharFilter(method="filter_by_place")
+    place_id = django_filters.CharFilter(method="filter_by_place_id")
+    topic_id = django_filters.CharFilter(method="filter_by_topic")
+    search = django_filters.CharFilter(method="filter_search")
+
+    class Meta:
+        """Meta options."""
+
+        model = KPIWithTrends
+        fields = ["place", "place_id", "topic_id", "search"]
+
+    def filter_queryset(
+        self: "KPIWithTrendsFilter",
+        queryset: QuerySet[KPIWithTrends],
+    ) -> QuerySet[KPIWithTrends]:
+        """Apply filters."""
+        return super().filter_queryset(queryset)
+
+    def filter_by_place(
+        self: "KPIWithTrendsFilter",
+        queryset: QuerySet[KPIWithTrends],
+        name: str,
+        value: str,
+    ) -> QuerySet[KPIWithTrends]:
+        """Filter KPI With Trends by placement type (main or gov)."""
+        if not value:
+            return queryset
+
+        place = value.lower()
+
+        if place == "main":
+            # Get MainPage content type
+            mainpage_ct = ContentType.objects.get_for_model(MainPage)
+            # Get all MainPage IDs (should be only one)
+            mainpage_ids = MainPage.objects.values_list("id", flat=True)
+            # Filter KPIWithTrends that have placements on MainPage
+            placement_ids = KPIWithTrendsPlacement.objects.filter(
+                content_type=mainpage_ct,
+                object_id__in=[str(mid) for mid in mainpage_ids],
+            ).values_list("kpi_with_trends_id", flat=True)
+            return queryset.filter(id__in=placement_ids)
+
+        elif place == "gov":
+            # Get place_id from request (optional for gov)
+            place_id = self.request.query_params.get("place_id")
+            gov_ct = ContentType.objects.get_for_model(Governorate)
+            if not place_id:
+                # If place=gov but no place_id, return all KPIs connected to any governorate
+                placement_ids = KPIWithTrendsPlacement.objects.filter(
+                    content_type=gov_ct,
+                ).values_list("kpi_with_trends_id", flat=True)
+                return queryset.filter(id__in=placement_ids)
+
+            # Get Governorate by id
+            try:
+                Governorate.objects.get(id=place_id)
+            except Governorate.DoesNotExist:
+                return KPIWithTrends.objects.none()
+
+            # Filter KPIWithTrends that have placements on this Governorate
+            placement_ids = KPIWithTrendsPlacement.objects.filter(
+                content_type=gov_ct,
+                object_id=place_id,
+            ).values_list("kpi_with_trends_id", flat=True)
+            return queryset.filter(id__in=placement_ids)
+
+        # Invalid place type
+        return KPIWithTrends.objects.none()
+
+    def filter_by_place_id(
+        self: "KPIWithTrendsFilter",
+        queryset: QuerySet[KPIWithTrends],
+        name: str,
+        value: str,
+    ) -> QuerySet[KPIWithTrends]:
+        """Filter by place_id (MainPage or Governorate ID).
+
+        This works in conjunction with filter_by_place.
+        If place=main, filters by MainPage ID.
+        If place=gov, filters by Governorate ID.
+        """
+        if not value:
+            return queryset
+
+        # Get place type from request
+        place = self.request.query_params.get("place", "").lower()
+
+        if place == "main":
+            # Get MainPage content type
+            mainpage_ct = ContentType.objects.get_for_model(MainPage)
+            # Verify MainPage exists
+            try:
+                MainPage.objects.get(id=value)
+            except MainPage.DoesNotExist:
+                return KPIWithTrends.objects.none()
+
+            # Filter KPIWithTrends that have placements on this MainPage
+            placement_ids = KPIWithTrendsPlacement.objects.filter(
+                content_type=mainpage_ct,
+                object_id=value,
+            ).values_list("kpi_with_trends_id", flat=True)
+            return queryset.filter(id__in=placement_ids)
+
+        elif place == "gov":
+            # Get Governorate content type
+            gov_ct = ContentType.objects.get_for_model(Governorate)
+            # Verify Governorate exists
+            try:
+                Governorate.objects.get(id=value)
+            except Governorate.DoesNotExist:
+                return KPIWithTrends.objects.none()
+
+            # Filter KPIWithTrends that have placements on this Governorate
+            placement_ids = KPIWithTrendsPlacement.objects.filter(
+                content_type=gov_ct,
+                object_id=value,
+            ).values_list("kpi_with_trends_id", flat=True)
+            return queryset.filter(id__in=placement_ids)
+
+        # If place is not specified, we can't determine which model to use
+        # Return queryset as is (no filtering)
+        return queryset
+
+    def filter_by_topic(
+        self: "KPIWithTrendsFilter",
+        queryset: QuerySet[KPIWithTrends],
+        name: str,
+        value: str,
+    ) -> QuerySet[KPIWithTrends]:
+        """Filter KPI With Trends by topic ID."""
+        if not value:
+            return queryset
+
+        # Verify topic exists and is a topic
+        try:
+            topic = ContentNode.objects.get(id=value, type="topic")
+        except ContentNode.DoesNotExist:
+            return KPIWithTrends.objects.none()
+
+        # Filter KPIWithTrends that have placements with this topic
+        placement_ids = KPIWithTrendsPlacement.objects.filter(
+            topic=topic,
+        ).values_list("kpi_with_trends_id", flat=True)
+        return queryset.filter(id__in=placement_ids)
+
+    def filter_search(
+        self: "KPIWithTrendsFilter",
+        queryset: QuerySet[KPIWithTrends],
+        name: str,
+        value: str,
+    ) -> QuerySet[KPIWithTrends]:
+        """Search in name_en, name_ar, description_en and description_ar."""
+        if not value:
+            return queryset
+
+        return queryset.filter(
+            Q(name_en__icontains=value)
+            | Q(name_ar__icontains=value)
+            | Q(description_en__icontains=value)
+            | Q(description_ar__icontains=value),
         )

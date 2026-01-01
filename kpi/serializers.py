@@ -1,106 +1,20 @@
 """Serializers for kpi app models."""
 
-import json
 import logging
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Any, Optional
 
 from django.contrib.contenttypes.models import ContentType
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from content.models import ContentNode, Governorate, MainPage
-from kpi.models import KPI, KPIPlacement
+from kpi.models import KPI, KPIPlacement, KPIWithTrends, KPIWithTrendsPlacement
+from kpi.utils import extract_kpi_value_from_chart
 from superset_integration.superset_client import SupersetClientManager
 
 logger = logging.getLogger(__name__)
-
-
-def _extract_value_from_chart_data(data: Dict[str, Any]) -> Optional[Any]:
-    """Extract numeric value from Superset chart data response.
-
-    Handles different response structures for big number charts:
-    - Option 1: {"result": [{"data": [{"key": value}], ...}], ...}
-    - Option 2: {"result": [{"data": value, ...}], ...}
-    - Option 3: {"result": [{"value": value, ...}], ...}
-
-    Args:
-        data: Chart data response from Superset API
-
-    Returns:
-        Extracted numeric value, or None if extraction fails
-    """
-    result = data.get("result", [])
-    if not result or len(result) == 0:
-        return None
-
-    query_result = result[0]
-
-    # Check for data array
-    data_array = query_result.get("data")
-    if data_array is not None:
-        if isinstance(data_array, list) and len(data_array) > 0:
-            # data_array[0] is a dict, get the first value
-            first_item = data_array[0]
-            if isinstance(first_item, dict) and first_item:
-                # Convert dict_values to list to get first value
-                return list(first_item.values())[0]
-            return first_item
-        elif not isinstance(data_array, list):
-            return data_array
-
-    return None
-
-
-def _extract_kpi_value_from_chart(
-    superset_chart_id: str,
-) -> Optional[Any]:
-    """Extract KPI value from Superset chart data.
-
-    Fetches chart details to get query_context, then uses it to fetch chart data.
-    Returns the numeric value from the chart data, or None if extraction fails.
-    """
-    try:
-        chart_id = int(superset_chart_id)
-
-        # Get chart details to retrieve query_context
-        chart_details = SupersetClientManager.get_chart_by_id(chart_id)
-        query_context_str = chart_details.get("query_context")
-        if not query_context_str:
-            logger.warning(
-                "No query_context found for chart %s",
-                superset_chart_id,
-            )
-            return None
-
-        # Parse query_context from JSON string
-        try:
-            query_context = (
-                json.loads(query_context_str)
-                if isinstance(query_context_str, str)
-                else query_context_str
-            )
-        except (json.JSONDecodeError, TypeError) as exc:
-            logger.warning(
-                "Failed to parse query_context for chart %s: %s",
-                superset_chart_id,
-                exc,
-            )
-            return None
-
-        # Fetch chart data using query_context
-        data = SupersetClientManager.get_chart_data(query_context)
-
-        # Extract value from chart data response
-        return _extract_value_from_chart_data(data)
-
-    except Exception as exc:  # pragma: no cover - relies on external service
-        logger.warning(
-            "Failed to fetch KPI value from Superset for chart %s: %s",
-            superset_chart_id,
-            exc,
-        )
-        return None
 
 
 class KPIPlacementSerializer(serializers.ModelSerializer):
@@ -372,6 +286,36 @@ class AvailablePlacementsResponseSerializer(serializers.Serializer):
     sections = AvailablePlacementSerializer(many=True, required=False)
 
 
+class AvailableTopicForPlaceSerializer(serializers.Serializer):
+    """Serializer for available topic within a place."""
+
+    id = serializers.CharField()
+    name_en = serializers.CharField()
+    name_ar = serializers.CharField()
+    current_count = serializers.IntegerField()
+    available = serializers.BooleanField()
+    max_allowed = serializers.IntegerField(default=8)
+
+
+class PlaceWithAvailableTopicsSerializer(serializers.Serializer):
+    """Serializer for a place with its available topics."""
+
+    id = serializers.CharField()
+    name_en = serializers.CharField()
+    name_ar = serializers.CharField()
+    topics = AvailableTopicForPlaceSerializer(many=True, required=False)
+
+
+class KPIWithTrendsAvailablePlacementsResponseSerializer(serializers.Serializer):
+    """Serializer for available KPI With Trends placements response.
+
+    Groups placements by place (main/governorates), showing available topics for each place.
+    """
+
+    main = PlaceWithAvailableTopicsSerializer(required=False)
+    governorates = PlaceWithAvailableTopicsSerializer(many=True, required=False)
+
+
 class KPICreateUpdateSerializer(serializers.ModelSerializer):
     """Serializer for creating and updating KPIs with multiple placements.
 
@@ -553,7 +497,7 @@ class KPICreateUpdateSerializer(serializers.ModelSerializer):
         if superset_chart_id:
             try:
                 # Use existing function to extract value from chart
-                value = _extract_kpi_value_from_chart(superset_chart_id)
+                value = extract_kpi_value_from_chart(superset_chart_id)
 
                 if value is not None:
                     # Set initial current_value and snapshot date
@@ -823,3 +767,740 @@ class KPIAdminRefreshSerializer(serializers.Serializer):
             "If false: Only fetch new from Superset → current_value (previous_value unchanged)."
         ),
     )
+
+
+# ============================================================
+# =============== KPI With Trends Serializers ===============
+# ============================================================
+
+
+class KPIWithTrendsPlacementSerializer(serializers.ModelSerializer):
+    """Serializer for KPI With Trends placement information."""
+
+    place_type = serializers.SerializerMethodField()
+    place_id = serializers.CharField(source="object_id", read_only=True)
+    place_info = serializers.SerializerMethodField()
+    topic_id = serializers.CharField(source="topic.id", read_only=True)
+    topic_info = serializers.SerializerMethodField()
+
+    class Meta:
+        """Meta options."""
+
+        model = KPIWithTrendsPlacement
+        fields = [
+            "id",
+            "place_type",
+            "place_id",
+            "place_info",
+            "topic_id",
+            "topic_info",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+    def get_place_type(
+        self: "KPIWithTrendsPlacementSerializer",
+        obj: KPIWithTrendsPlacement,
+    ) -> str:
+        """Get the type of place (main or gov)."""
+        content_type = obj.content_type
+        if content_type.model == "mainpage":
+            return "main"
+        elif content_type.model == "governorate":
+            return "gov"
+        return "unknown"
+
+    def get_place_info(
+        self: "KPIWithTrendsPlacementSerializer",
+        obj: KPIWithTrendsPlacement,
+    ) -> dict | None:
+        """Get basic information about the place (MainPage or Governorate)."""
+        place = obj.place
+        if place is None:
+            return None
+
+        content_type = obj.content_type
+        if content_type.model == "mainpage":
+            return {
+                "id": str(place.id),
+                "type": "mainpage",
+            }
+        elif content_type.model == "governorate":
+            return {
+                "id": str(place.id),
+                "code": place.code,
+                "name_en": place.name_en,
+                "name_ar": place.name_ar,
+            }
+        return None
+
+    def get_topic_info(
+        self: "KPIWithTrendsPlacementSerializer",
+        obj: KPIWithTrendsPlacement,
+    ) -> dict | None:
+        """Get basic information about the topic."""
+        topic = obj.topic
+        if topic is None:
+            return None
+
+        return {
+            "id": str(topic.id),
+            "type": topic.type,
+            "name_en": topic.name_en,
+            "name_ar": topic.name_ar,
+        }
+
+
+class KPIWithTrendsListSerializer(serializers.ModelSerializer):
+    """Admin serializer for listing KPI With Trends (uses cached DB values)."""
+
+    placements = KPIWithTrendsPlacementSerializer(many=True, read_only=True)
+    placements_count = serializers.SerializerMethodField()
+
+    class Meta:
+        """Meta options."""
+
+        model = KPIWithTrends
+        fields = [
+            "id",
+            "name_en",
+            "name_ar",
+            "description_en",
+            "description_ar",
+            "superset_chart_id",
+            "source_en",
+            "source_ar",
+            "icon",
+            "unit_en",
+            "unit_ar",
+            "x_axis_label_en",
+            "x_axis_label_ar",
+            "y_axis_label_en",
+            "y_axis_label_ar",
+            "positive_change_color",
+            "negative_change_color",
+            "cached_value",
+            "cached_year",
+            "cached_trend_points",
+            "cached_trend_color",
+            "last_cached_at",
+            "cache_refresh_interval_hours",
+            "max_cached_trend_points",
+            "placements_count",
+            "placements",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "created_at",
+            "updated_at",
+            "cached_value",
+            "cached_year",
+            "cached_trend_points",
+            "last_cached_at",
+        ]
+
+    def get_placements_count(
+        self: "KPIWithTrendsListSerializer",
+        obj: KPIWithTrends,
+    ) -> int:
+        """Get count of placements for this KPI With Trends."""
+        return obj.placements.count()
+
+
+class KPIWithTrendsDetailSerializer(serializers.ModelSerializer):
+    """Admin detailed serializer for KPI With Trends (uses cached DB values)."""
+
+    placements = KPIWithTrendsPlacementSerializer(many=True, read_only=True)
+
+    class Meta:
+        """Meta options."""
+
+        model = KPIWithTrends
+        fields = [
+            "id",
+            "name_en",
+            "name_ar",
+            "description_en",
+            "description_ar",
+            "superset_chart_id",
+            "source_en",
+            "source_ar",
+            "icon",
+            "unit_en",
+            "unit_ar",
+            "x_axis_label_en",
+            "x_axis_label_ar",
+            "y_axis_label_en",
+            "y_axis_label_ar",
+            "positive_change_color",
+            "negative_change_color",
+            "cached_value",
+            "cached_year",
+            "cached_trend_points",
+            "cached_trend_color",
+            "last_cached_at",
+            "cache_refresh_interval_hours",
+            "max_cached_trend_points",
+            "placements",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "created_at",
+            "updated_at",
+            "cached_value",
+            "cached_year",
+            "cached_trend_points",
+            "last_cached_at",
+        ]
+
+
+class KPIWithTrendsPublicSerializer(serializers.ModelSerializer):
+    """Public serializer for KPI With Trends (uses cached DB values, read-only).
+
+    Lightweight serializer for public endpoints, includes only essential fields.
+    """
+
+    class Meta:
+        """Meta options."""
+
+        model = KPIWithTrends
+        fields = [
+            "id",
+            "name_en",
+            "name_ar",
+            "description_en",
+            "description_ar",
+            "source_en",
+            "source_ar",
+            "icon",
+            "unit_en",
+            "unit_ar",
+            "x_axis_label_en",
+            "x_axis_label_ar",
+            "y_axis_label_en",
+            "y_axis_label_ar",
+            "positive_change_color",
+            "negative_change_color",
+            "cached_value",
+            "cached_year",
+            "cached_trend_points",
+            "cached_trend_color",
+        ]
+        read_only_fields = ["__all__"]
+
+
+class SectionPublicSerializer(serializers.Serializer):
+    """Public serializer for a section with basic information."""
+
+    id = serializers.CharField()
+    name_en = serializers.CharField()
+    name_ar = serializers.CharField()
+    description_en = serializers.CharField(allow_null=True, required=False)
+    description_ar = serializers.CharField(allow_null=True, required=False)
+    icon = serializers.CharField(allow_null=True, required=False)
+
+
+class TopicPublicSerializer(serializers.Serializer):
+    """Public serializer for a topic with basic information and sections."""
+
+    id = serializers.CharField()
+    name_en = serializers.CharField()
+    name_ar = serializers.CharField()
+    description_en = serializers.CharField(allow_null=True, required=False)
+    description_ar = serializers.CharField(allow_null=True, required=False)
+    icon = serializers.CharField(allow_null=True, required=False)
+    sections = SectionPublicSerializer(many=True, required=False)
+
+
+class TopicsPublicResponseSerializer(serializers.Serializer):
+    """Serializer for public topics list response."""
+
+    topics = TopicPublicSerializer(many=True)
+
+
+class KPIWithTrendsPlacementDataSerializer(serializers.Serializer):
+    """Serializer for placement data within KPI With Trends creation.
+
+    Placement structure:
+    - place: "main" or "gov" (required)
+    - place_id: ID of MainPage or Governorate (optional for 'main', required for 'gov')
+    - topic_id: ID of the topic (required)
+
+    Note: For 'main', place_id is optional since there's only one MainPage instance.
+    """
+
+    place = serializers.ChoiceField(
+        choices=["main", "gov"],
+        help_text="Place type: 'main' or 'gov'",
+    )
+    place_id = serializers.CharField(
+        required=False,
+        allow_blank=False,
+        allow_null=True,
+        help_text="ID of MainPage or Governorate (optional for 'main', required for 'gov')",
+    )
+    topic_id = serializers.CharField(
+        required=True,
+        allow_blank=False,
+        help_text="ID of the topic ContentNode",
+    )
+
+    def validate(self: "KPIWithTrendsPlacementDataSerializer", attrs: dict) -> dict:
+        """Validate that place_id and topic_id are valid."""
+        place = attrs.get("place")
+        place_id = attrs.get("place_id")
+        topic_id = attrs.get("topic_id")
+
+        # Validate place_id based on place type
+        self._validate_place_id(place, place_id)
+
+        # Validate topic_id
+        self._validate_topic_id(topic_id)
+
+        return attrs
+
+    def _validate_place_id(
+        self: "KPIWithTrendsPlacementDataSerializer",
+        place: str,
+        place_id: str | None,
+    ) -> None:
+        """Validate place_id based on place type."""
+        if place == "main":
+            # For main, place_id is optional - we'll use the single MainPage instance
+            if place_id:
+                try:
+                    MainPage.objects.get(id=place_id)
+                except MainPage.DoesNotExist:
+                    raise serializers.ValidationError(
+                        {"place_id": [_(f"MainPage with id '{place_id}' not found")]},
+                        code="invalid",
+                    )
+        elif place == "gov":
+            # For gov, place_id is required
+            if not place_id:
+                raise serializers.ValidationError(
+                    {"place_id": [_("place_id is required when place='gov'")]},
+                    code="invalid",
+                )
+            try:
+                Governorate.objects.get(id=place_id)
+            except Governorate.DoesNotExist:
+                raise serializers.ValidationError(
+                    {"place_id": [_(f"Governorate with id '{place_id}' not found")]},
+                    code="invalid",
+                )
+
+    def _validate_topic_id(
+        self: "KPIWithTrendsPlacementDataSerializer",
+        topic_id: str,
+    ) -> None:
+        """Validate topic_id."""
+        try:
+            topic = ContentNode.objects.get(id=topic_id)
+            if topic.type != "topic":
+                raise serializers.ValidationError(
+                    {
+                        "topic_id": [
+                            _(f"ContentNode with id '{topic_id}' is not a topic"),
+                        ],
+                    },
+                    code="invalid",
+                )
+        except ContentNode.DoesNotExist:
+            raise serializers.ValidationError(
+                {"topic_id": [_(f"Topic with id '{topic_id}' not found")]},
+                code="invalid",
+            )
+
+
+class KPIWithTrendsCreateUpdateSerializer(serializers.ModelSerializer):
+    """Serializer for creating and updating KPI With Trends with placements.
+
+    A KPI With Trends can be placed on MainPage or Governorate, associated with a Topic.
+    The placements field accepts a list of placement objects, each specifying:
+    - place: "main" or "gov"
+    - place_id: ID of MainPage or Governorate
+    - topic_id: ID of the topic
+
+    Example placements:
+    [
+        {"place": "main", "place_id": "01JDQKMAINPAGE0000000001", "topic_id": "01JDQKTOPIC00000000001"},
+        {"place": "gov", "place_id": "01JDQKGOV000000000001", "topic_id": "01JDQKTOPIC00000000002"}
+    ]
+    """
+
+    placements = KPIWithTrendsPlacementDataSerializer(
+        many=True,
+        required=False,
+        allow_empty=False,
+    )
+
+    class Meta:
+        """Meta options."""
+
+        model = KPIWithTrends
+        fields = [
+            "name_en",
+            "name_ar",
+            "description_en",
+            "description_ar",
+            "superset_chart_id",
+            "source_en",
+            "source_ar",
+            "icon",
+            "unit_en",
+            "unit_ar",
+            "x_axis_label_en",
+            "x_axis_label_ar",
+            "y_axis_label_en",
+            "y_axis_label_ar",
+            "positive_change_color",
+            "negative_change_color",
+            "cached_trend_color",
+            "cache_refresh_interval_hours",
+            "max_cached_trend_points",
+            "placements",
+        ]
+
+    def __init__(
+        self: "KPIWithTrendsCreateUpdateSerializer",
+        *args: object,
+        **kwargs: object,
+    ) -> None:
+        """Initialize serializer and set placements as required for POST/PUT, optional for PATCH."""
+        super().__init__(*args, **kwargs)
+        # Get request method from context
+        request = self.context.get("request")
+        if request and hasattr(request, "method"):
+            # For POST and PUT, placements are required
+            # For PATCH, placements are optional
+            if request.method in ["POST", "PUT"]:
+                self.fields["placements"].required = True
+                self.fields["placements"].allow_empty = False
+            elif request.method == "PATCH":
+                self.fields["placements"].required = False
+                self.fields["placements"].allow_empty = False
+
+    def validate_superset_chart_id(
+        self: "KPIWithTrendsCreateUpdateSerializer",
+        value: str,
+    ) -> str:
+        """Ensure the chart exists in Superset and has type 'big_number'."""
+        try:
+            # Convert string to int for Superset API call
+            chart_id = int(value)
+        except (ValueError, TypeError):
+            raise serializers.ValidationError(
+                [_("Chart ID must be a valid integer.")],
+                code="invalid",
+            )
+
+        try:
+            chart_details = SupersetClientManager.get_chart_by_id(chart_id)
+            # Verify chart type is 'big_number' (for big_number_with_trend)
+            viz_type = chart_details.get("viz_type", "")
+            if viz_type != "big_number":
+                raise serializers.ValidationError(
+                    [_(f"Chart must have type 'big_number', but found '{viz_type}'")],
+                    code="invalid",
+                )
+        except serializers.ValidationError:
+            raise
+        except Exception as exc:  # pragma: no cover - relies on external service
+            raise serializers.ValidationError(
+                [_("Chart not found in Superset")],
+                code="invalid",
+            ) from exc
+
+        return value
+
+    def validate_positive_change_color(
+        self: "KPIWithTrendsCreateUpdateSerializer",
+        value: str,
+    ) -> str:
+        """Validate hex color code format."""
+        import re
+
+        if not re.match(r"^#[0-9A-Fa-f]{6}$", value):
+            raise serializers.ValidationError(
+                [_("Color must be a valid hex color code (e.g., #10b981)")],
+                code="invalid",
+            )
+        return value
+
+    def validate_negative_change_color(
+        self: "KPIWithTrendsCreateUpdateSerializer",
+        value: str,
+    ) -> str:
+        """Validate hex color code format."""
+        import re
+
+        if not re.match(r"^#[0-9A-Fa-f]{6}$", value):
+            raise serializers.ValidationError(
+                [_("Color must be a valid hex color code (e.g., #ef4444)")],
+                code="invalid",
+            )
+        return value
+
+    def validate_cached_trend_color(
+        self: "KPIWithTrendsCreateUpdateSerializer",
+        value: str,
+    ) -> str:
+        """Validate hex color code format."""
+        import re
+
+        if not re.match(r"^#[0-9A-Fa-f]{6}$", value):
+            raise serializers.ValidationError(
+                [_("Color must be a valid hex color code (e.g., #10b981)")],
+                code="invalid_color",
+            )
+        return value
+
+    def validate_placements(
+        self: "KPIWithTrendsCreateUpdateSerializer",
+        value: list,
+    ) -> list:
+        """Validate that placements array is not empty and check limits."""
+        request = self.context.get("request")
+        if request and hasattr(request, "method"):
+            # For POST and PUT, placements must be provided and not empty
+            if request.method in ["POST", "PUT"] and not value:
+                raise serializers.ValidationError(
+                    [_("At least one placement is required.")],
+                    code="invalid",
+                )
+        # For PATCH, if placements are provided, they must not be empty
+        elif value is not None and not value:
+            raise serializers.ValidationError(
+                [
+                    _(
+                        "Placements array cannot be empty. Omit the field to keep existing placements.",
+                    ),
+                ],
+                code="invalid",
+            )
+
+        # Validate KPI With Trends limit per placement (max 8 per place per topic)
+        if value:
+            # Get the instance if updating (for PATCH/PUT)
+            instance = self.instance if hasattr(self, "instance") else None
+
+            for placement_data in value:
+                # Check limit for this placement
+                self._check_kpi_with_trends_limit_for_placement(
+                    placement_data,
+                    exclude_kpi_with_trends=instance,
+                )
+
+        return value
+
+    @transaction.atomic
+    def create(
+        self: "KPIWithTrendsCreateUpdateSerializer",
+        validated_data: dict,
+    ) -> KPIWithTrends:
+        """Create KPI With Trends and its placements atomically."""
+        # Extract placements data
+        placements_data = validated_data.pop("placements", [])
+
+        # Create the KPI With Trends
+        kpi_with_trends = KPIWithTrends.objects.create(**validated_data)
+
+        # Create all placements
+        for placement_data in placements_data:
+            self._create_placement(kpi_with_trends, placement_data)
+
+        return kpi_with_trends
+
+    def update(
+        self: "KPIWithTrendsCreateUpdateSerializer",
+        instance: KPIWithTrends,
+        validated_data: dict,
+    ) -> KPIWithTrends:
+        """Update KPI With Trends and replace all placements if provided."""
+        # Extract placements data
+        placements_data = validated_data.pop("placements", None)
+
+        # Update KPI With Trends fields
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+
+        # If placements are provided in the request, delete all existing and recreate
+        if placements_data is not None:
+            # Delete all existing placements
+            instance.placements.all().delete()
+
+            # Create new placements
+            for placement_data in placements_data:
+                self._create_placement(instance, placement_data)
+
+        return instance
+
+    def _create_placement(
+        self: "KPIWithTrendsCreateUpdateSerializer",
+        kpi_with_trends: KPIWithTrends,
+        placement_data: dict,
+    ) -> KPIWithTrendsPlacement:
+        """Create a placement for a KPI With Trends.
+
+        Args:
+            kpi_with_trends: The KPIWithTrends instance
+            placement_data: Dictionary with 'place', 'place_id', and 'topic_id'
+
+        Returns:
+            Created KPIWithTrendsPlacement instance
+
+        Raises:
+            ValidationError: If placement data is invalid
+        """
+        place = placement_data.get("place")
+        place_id = placement_data.get("place_id")
+        topic_id = placement_data.get("topic_id")
+
+        # Get place entity and content type
+        content_type, place_entity = self._get_place_entity(place, place_id)
+
+        # Get topic
+        topic = self._get_topic_entity(topic_id)
+
+        # Create placement
+        placement = KPIWithTrendsPlacement.objects.create(
+            kpi_with_trends=kpi_with_trends,
+            content_type=content_type,
+            object_id=str(place_entity.id),
+            topic=topic,
+        )
+
+        return placement
+
+    def _get_place_entity(
+        self: "KPIWithTrendsCreateUpdateSerializer",
+        place: str,
+        place_id: str | None,
+    ) -> tuple[ContentType, MainPage | Governorate]:
+        """Get place entity and content type based on place type."""
+        if place == "main":
+            content_type = ContentType.objects.get_for_model(MainPage)
+            # For main, if place_id is not provided, get the single MainPage instance
+            if place_id:
+                try:
+                    place_entity = MainPage.objects.get(id=place_id)
+                except MainPage.DoesNotExist:
+                    raise serializers.ValidationError(
+                        {"placements": [_("MainPage not found")]},
+                        code="invalid_placement",
+                    )
+            else:
+                # Get the single MainPage instance
+                place_entity = MainPage.objects.first()
+                if not place_entity:
+                    raise serializers.ValidationError(
+                        {"placements": [_("MainPage does not exist")]},
+                        code="invalid_placement",
+                    )
+            return (content_type, place_entity)
+
+        elif place == "gov":
+            if not place_id:
+                raise serializers.ValidationError(
+                    {"placements": [_("place_id is required when place='gov'")]},
+                    code="invalid_placement",
+                )
+            content_type = ContentType.objects.get_for_model(Governorate)
+            try:
+                place_entity = Governorate.objects.get(id=place_id)
+            except Governorate.DoesNotExist:
+                raise serializers.ValidationError(
+                    {"placements": [_("Governorate not found")]},
+                    code="invalid_placement",
+                )
+            return (content_type, place_entity)
+
+        raise serializers.ValidationError(
+            {"placements": [_("Invalid place type. Must be 'main' or 'gov'")]},
+            code="invalid_placement",
+        )
+
+    def _get_topic_entity(
+        self: "KPIWithTrendsCreateUpdateSerializer",
+        topic_id: str,
+    ) -> ContentNode:
+        """Get topic entity."""
+        try:
+            topic = ContentNode.objects.get(id=topic_id, type="topic")
+        except ContentNode.DoesNotExist:
+            raise serializers.ValidationError(
+                {"placements": [_("Topic not found or is not a topic")]},
+                code="invalid_placement",
+            )
+        return topic
+
+    def _check_kpi_with_trends_limit_for_placement(
+        self: "KPIWithTrendsCreateUpdateSerializer",
+        placement_data: dict,
+        exclude_kpi_with_trends: KPIWithTrends | None = None,
+    ) -> None:
+        """Check if placement has reached the maximum KPI With Trends limit (8 per place per topic).
+
+        Args:
+            placement_data: Dictionary with 'place', 'place_id', and 'topic_id'
+            exclude_kpi_with_trends: KPIWithTrends to exclude from count (for updates)
+
+        Raises:
+            ValidationError: If placement has reached the limit of 8 KPI With Trends
+        """
+        place = placement_data.get("place")
+        place_id = placement_data.get("place_id")
+        topic_id = placement_data.get("topic_id")
+
+        # Get place entity and content type
+        try:
+            content_type, place_entity = self._get_place_entity(place, place_id)
+        except serializers.ValidationError:
+            # If place validation fails, skip limit check (will be caught by other validation)
+            return
+
+        # Get topic entity
+        try:
+            topic = self._get_topic_entity(topic_id)
+        except serializers.ValidationError:
+            # If topic validation fails, skip limit check (will be caught by other validation)
+            return
+
+        # Count existing KPI With Trends for this (place, topic) combination
+        existing_placements = KPIWithTrendsPlacement.objects.filter(
+            content_type=content_type,
+            object_id=str(place_entity.id),
+            topic=topic,
+        )
+
+        # Exclude current KPI With Trends if updating
+        if exclude_kpi_with_trends:
+            existing_placements = existing_placements.exclude(
+                kpi_with_trends=exclude_kpi_with_trends,
+            )
+
+        current_count = existing_placements.count()
+
+        # Check limit (max 8 KPI With Trends per place per topic)
+        if current_count >= 8:
+            # Get entity names for error message
+            place_name = getattr(place_entity, "name_en", None) or str(place_entity)
+            topic_name = topic.name_en if topic else "Unknown"
+            raise serializers.ValidationError(
+                {
+                    "placements": [
+                        _(
+                            f"Maximum of 8 KPI With Trends allowed per place per topic. "
+                            f"'{topic_name}' on '{place_name}' ({place}) already has 8 KPI With Trends.",
+                        ),
+                    ],
+                },
+                code="invalid",
+            )

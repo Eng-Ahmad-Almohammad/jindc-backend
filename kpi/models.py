@@ -228,3 +228,226 @@ class KPIRefreshJobLog(BaseModel):
     def __str__(self: "KPIRefreshJobLog") -> str:
         """Return string representation."""
         return f"{self.kpi.name_en} - {self.status} - {self.created_at}"
+
+
+class KPIWithTrends(MultiLangMixin, BaseModel):
+    """KPI Card with big number and trend chart.
+
+    This is separate from KPI model because:
+    - No refresh logic needed (data fetched on-demand from Superset)
+    - No snapshot tracking (real-time data)
+    - Different chart type (big_number_with_trend)
+    - Different data structure (time series)
+    - Different placement logic (MainPage/Gov + Topic)
+    """
+
+    superset_chart_id = models.CharField(
+        _("Superset Chart ID"),
+        max_length=100,
+        help_text=_("ID of the Superset chart with type 'big_number'"),
+    )
+
+    # Source attribution (admin-provided)
+    source_en = models.CharField(
+        _("Source (English)"),
+        max_length=255,
+        blank=True,
+        default="",
+        help_text=_("Information source in English (e.g., 'Ministry of Economy')"),
+    )
+
+    source_ar = models.CharField(
+        _("Source (Arabic)"),
+        max_length=255,
+        blank=True,
+        default="",
+        help_text=_("Information source in Arabic (e.g., 'وزارة الاقتصاد')"),
+    )
+
+    # Visual settings
+    icon = models.CharField(
+        _("Icon"),
+        max_length=100,
+        blank=False,
+        null=False,
+        help_text=_("Lucide icon name (e.g., 'home', 'user', 'settings')"),
+    )
+
+    unit_en = models.CharField(
+        _("Unit (English)"),
+        max_length=50,
+        blank=True,
+        default="",
+        help_text=_("Unit of measurement in English (e.g., 'people', 'USD', 'kg')"),
+    )
+
+    unit_ar = models.CharField(
+        _("Unit (Arabic)"),
+        max_length=50,
+        blank=True,
+        default="",
+        help_text=_("Unit of measurement in Arabic (e.g., 'أشخاص', 'دولار', 'كجم')"),
+    )
+
+    # Chart axis labels
+    x_axis_label_en = models.CharField(
+        _("X-Axis Label (English)"),
+        max_length=100,
+        blank=True,
+        default="",
+        help_text=_("Label for X-axis in English (e.g., 'Year', 'Month')"),
+    )
+
+    x_axis_label_ar = models.CharField(
+        _("X-Axis Label (Arabic)"),
+        max_length=100,
+        blank=True,
+        default="",
+        help_text=_("Label for X-axis in Arabic (e.g., 'السنة', 'الشهر')"),
+    )
+
+    y_axis_label_en = models.CharField(
+        _("Y-Axis Label (English)"),
+        max_length=100,
+        blank=True,
+        default="",
+        help_text=_("Label for Y-axis in English (e.g., 'Million JOD', 'Percentage')"),
+    )
+
+    y_axis_label_ar = models.CharField(
+        _("Y-Axis Label (Arabic)"),
+        max_length=100,
+        blank=True,
+        default="",
+        help_text=_("Label for Y-axis in Arabic (e.g., 'مليون دينار', 'نسبة مئوية')"),
+    )
+
+    positive_change_color = models.CharField(
+        _("Positive Change Color"),
+        max_length=7,
+        default="#10b981",
+        help_text=_("Hex color code for positive percentage changes"),
+    )
+
+    negative_change_color = models.CharField(
+        _("Negative Change Color"),
+        max_length=7,
+        default="#ef4444",
+        help_text=_("Hex color code for negative percentage changes"),
+    )
+
+    # Cached data for fast page loading (collapsed cards)
+    cached_value = models.DecimalField(
+        _("Cached Value"),
+        max_digits=20,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text=_("Cached big number value for fast page loading"),
+    )
+
+    cached_year = models.CharField(
+        _("Cached Year"),
+        max_length=4,
+        blank=True,
+        default="",
+        help_text=_("Year extracted from cached data (e.g., '2025')"),
+    )
+
+    cached_trend_points = models.JSONField(
+        _("Cached Trend Points"),
+        default=list,
+        blank=True,
+        help_text=_(
+            "Last 5-10 data points for drawing mock trend line. "
+            "Format: [{'date': '2024-01-01', 'value': 1000}, ...]",
+        ),
+    )
+
+    last_cached_at = models.DateTimeField(
+        _("Last Cached At"),
+        null=True,
+        blank=True,
+        help_text=_("Timestamp when cached value was last updated"),
+    )
+
+    cache_refresh_interval_hours = models.IntegerField(
+        _("Cache Refresh Interval (Hours)"),
+        default=24,
+        help_text=_("How often to refresh cached value (in hours). Default: 24 hours"),
+    )
+    cached_trend_color = models.CharField(
+        _("Cached Trend Color"),
+        max_length=7,
+        default="#10b981",
+        help_text=_("Hex color code for cached trend color"),
+    )
+    max_cached_trend_points = models.IntegerField(
+        _("Max Cached Trend Points"),
+        default=10,
+        help_text=_(
+            "Maximum number of trend points to cache (for mock trend line). Default: 10",
+        ),
+    )
+
+    history = HistoricalRecords()
+
+    class Meta:
+        """Meta options."""
+
+        verbose_name = _("KPI With Trends")
+        verbose_name_plural = _("KPIs With Trends")
+        db_table = "kpi_with_trends"
+
+    def __str__(self: "KPIWithTrends") -> str:
+        """Return string representation."""
+        return f"{self.superset_chart_id} - {self.name_en}"
+
+
+class KPIWithTrendsPlacement(BaseModel):
+    """Placement of a KPI With Trends.
+
+    Placement logic:
+    - KPIWithTrends are placed on MainPage or Governorate
+    - But they are associated with a specific Topic
+    - Example: "Economy topic on MainPage" or "Agriculture topic on Amman Governorate"
+
+    The unique constraint ensures:
+    - One KPIWithTrends per (MainPage/Gov + Topic) combination
+    - Same topic can have different KPIs on different places
+    - Same place can have different topics
+    """
+
+    kpi_with_trends = models.ForeignKey(
+        KPIWithTrends,
+        on_delete=models.CASCADE,
+        related_name="placements",
+    )
+
+    # Place: MainPage or Governorate (using GenericForeignKey)
+    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
+    object_id = models.CharField(max_length=26)
+    place = GenericForeignKey("content_type", "object_id")
+
+    # Topic: The topic this KPI is associated with
+    topic = models.ForeignKey(
+        "content.ContentNode",
+        on_delete=models.CASCADE,
+        related_name="kpi_with_trends_placements",
+        limit_choices_to={"type": "topic"},
+        help_text=_("The topic this KPI is associated with"),
+    )
+
+    class Meta:
+        """Meta options."""
+
+        unique_together = ("kpi_with_trends", "content_type", "object_id", "topic")
+        verbose_name = _("KPI With Trends Placement")
+        verbose_name_plural = _("KPI With Trends Placements")
+        db_table = "kpi_with_trends_placement"
+
+    def __str__(self: "KPIWithTrendsPlacement") -> str:
+        """Return string representation."""
+        place_name = str(self.place) if self.place else "Unknown"
+        topic_name = self.topic.name_en if self.topic else "Unknown"
+        return f"{self.kpi_with_trends.name_en} - {topic_name} on {place_name}"
