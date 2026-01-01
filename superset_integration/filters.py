@@ -4,7 +4,7 @@ import django_filters
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import QuerySet
 
-from content.models import ContentNode, Governorate, MainPage
+from content.models import ContentNode
 
 from .models import Dashboard, Dataset
 
@@ -29,110 +29,41 @@ class DashboardFilter(django_filters.FilterSet):
     """Filters for Dashboard list endpoint.
 
     Supported query params:
-    - place: string (optional) - Filter by entity type: 'main', 'gov', 'topic', 'section', 'folder'
-    - id: string (conditional) - Required when place='gov', 'topic', 'section', or 'folder'. Entity ID
+    - section_id: string (optional) - Filter by section ContentNode ID
     - is_published: boolean (optional) - Filter by published status
     """
 
-    place = django_filters.CharFilter(method="filter_by_place")
-    id = django_filters.CharFilter(method="filter_by_entity_id")
+    section_id = django_filters.CharFilter(method="filter_by_section_id")
     is_published = django_filters.BooleanFilter(field_name="is_published")
 
     class Meta:
         """Meta options."""
 
         model = Dashboard
-        fields = ["place", "id", "is_published"]
+        fields = ["section_id", "is_published"]
 
-    def filter_queryset(
-        self: "DashboardFilter",
-        queryset: QuerySet[Dashboard],
-    ) -> QuerySet[Dashboard]:
-        """Override to apply optional place filter and other filters."""
-        # Always call parent filter_queryset to apply all filters (including is_published)
-        # The place filter is handled in filter_by_place method
-        return super().filter_queryset(queryset)
-
-    def filter_by_place(  # noqa: C901
+    def filter_by_section_id(
         self: "DashboardFilter",
         queryset: QuerySet[Dashboard],
         name: str,
         value: str,
     ) -> QuerySet[Dashboard]:
-        """Filter Dashboards by entity type."""
+        """Filter Dashboards by section ContentNode ID."""
         if not value:
-            # If place is not provided, return all dashboards (no filtering)
             return queryset
 
-        place = value.lower()
-
-        if place == "main":
-            # Get MainPage content type
-            mainpage_ct = ContentType.objects.get_for_model(MainPage)
-            # Get all MainPage IDs (should be only one)
-            mainpage_ids = MainPage.objects.values_list("id", flat=True)
-            # Filter Dashboards that belong to MainPage
-            return queryset.filter(
-                content_type=mainpage_ct,
-                object_id__in=[str(mid) for mid in mainpage_ids],
-            )
-
-        elif place == "gov":
-            # Get entity_id from request
-            entity_id = self.request.query_params.get("id")
-            if not entity_id:
+        # Get ContentNode by id and verify it's a section
+        try:
+            content_node = ContentNode.objects.get(id=value)
+            if content_node.type != "section":
                 return Dashboard.objects.none()
+        except ContentNode.DoesNotExist:
+            return Dashboard.objects.none()
 
-            # Get Governorate by id
-            try:
-                governorate = Governorate.objects.get(id=entity_id)
-            except Governorate.DoesNotExist:
-                return Dashboard.objects.none()
-
-            # Get Governorate content type
-            gov_ct = ContentType.objects.get_for_model(Governorate)
-            # Filter Dashboards that belong to this Governorate
-            return queryset.filter(
-                content_type=gov_ct,
-                object_id=str(governorate.id),
-            )
-
-        elif place in ["topic", "section", "folder"]:
-            # Get entity_id from request
-            entity_id = self.request.query_params.get("id")
-            if not entity_id:
-                return Dashboard.objects.none()
-
-            # Get ContentNode by id and verify type
-            try:
-                content_node = ContentNode.objects.get(id=entity_id)
-                if place == "topic" and content_node.type != "topic":
-                    return Dashboard.objects.none()
-                if place == "section" and content_node.type != "section":
-                    return Dashboard.objects.none()
-                if place == "folder" and content_node.type != "folder":
-                    return Dashboard.objects.none()
-            except ContentNode.DoesNotExist:
-                return Dashboard.objects.none()
-
-            # Get ContentNode content type
-            contentnode_ct = ContentType.objects.get_for_model(ContentNode)
-            # Filter Dashboards that belong to this ContentNode
-            return queryset.filter(
-                content_type=contentnode_ct,
-                object_id=entity_id,
-            )
-
-        # Invalid place type
-        return Dashboard.objects.none()
-
-    def filter_by_entity_id(
-        self: "DashboardFilter",
-        queryset: QuerySet[Dashboard],
-        name: str,
-        value: str,
-    ) -> QuerySet[Dashboard]:
-        """This filter method is handled by filter_by_place - just return queryset as is."""
-        # The actual filtering is done in filter_by_place based on place type
-        # This method exists to satisfy the FilterSet interface
-        return queryset
+        # Get ContentNode content type
+        contentnode_ct = ContentType.objects.get_for_model(ContentNode)
+        # Filter Dashboards that belong to this section
+        return queryset.filter(
+            content_type=contentnode_ct,
+            object_id=value,
+        )

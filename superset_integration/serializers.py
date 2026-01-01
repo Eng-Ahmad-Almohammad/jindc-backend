@@ -7,7 +7,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
-from content.models import ContentNode, Governorate, MainPage
+from content.models import ContentNode
 from superset_integration.models import Dashboard, Dataset, DatasetConfiguration
 
 logger = logging.getLogger(__name__)
@@ -582,17 +582,15 @@ class DashboardDetailSerializer(serializers.ModelSerializer):
 class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
     """Serializer for creating and updating Dashboards with direct entity relationship."""
 
-    place = serializers.ChoiceField(
-        choices=["main", "gov", "topic", "section", "folder"],
-        help_text="Place type: 'main', 'gov', 'topic', 'section', or 'folder'",
-        write_only=True,
-    )
     entity_id = serializers.CharField(
         required=False,
         allow_blank=False,
-        allow_null=True,
+        allow_null=False,
         write_only=True,
-        help_text="Required if place='gov', 'topic', 'section', or 'folder'. Not required for 'main'. Entity ID",
+        help_text=(
+            "Required for create (POST) and full update (PUT). "
+            "Optional for partial update (PATCH). Section ContentNode ID (ULID format)"
+        ),
     )
 
     class Meta:
@@ -606,117 +604,77 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
             "description_ar",
             "superset_dashboard_id",
             "is_published",
-            "place",
             "entity_id",
         ]
 
-    def validate(  # noqa: C901
+    def validate(
         self: "DashboardCreateUpdateSerializer",
         attrs: dict,
     ) -> dict:
-        """Validate place and entity_id, and enforce one-to-one relationships."""
-        place = attrs.get("place")
+        """Validate entity_id is a section and enforce one-to-one relationships."""
         entity_id = attrs.get("entity_id")
+        is_create = self.instance is None
+        is_partial_update = self.instance is not None and self.partial
 
-        # For updates (PATCH), if place and entity_id are not provided, skip validation
+        # For partial updates (PATCH), if entity_id is not provided, skip validation
         # This allows partial updates like just updating is_published
-        if self.instance is not None and place is None and entity_id is None:
-            # This is an update without changing place/entity_id, skip entity validation
+        if is_partial_update and entity_id is None:
+            # This is a partial update without changing entity_id, skip entity validation
             return attrs
 
-        # Validate entity_id is provided for non-main places
-        if place in ["gov", "topic", "section", "folder"] and not entity_id:
+        # For create (POST) and full update (PUT), entity_id is required
+        if not entity_id:
+            if is_create:
+                raise serializers.ValidationError(
+                    {"entity_id": ["Entity ID is required for creating a dashboard"]},
+                )
+            else:
+                # PUT request without entity_id
+                raise serializers.ValidationError(
+                    {"entity_id": ["Entity ID is required for full update (PUT)"]},
+                )
+
+        # Get section entity and content_type
+        try:
+            entity = ContentNode.objects.get(id=entity_id)
+            # Verify it's a section
+            if entity.type != "section":
+                raise serializers.ValidationError(
+                    {
+                        "entity_id": [
+                            f"ContentNode with id '{entity_id}' is not a section",
+                        ],
+                    },
+                )
+        except ContentNode.DoesNotExist:
             raise serializers.ValidationError(
-                {"entity_id": [f"Entity ID is required when place='{place}'"]},
+                {"entity_id": [f"ContentNode with id '{entity_id}' not found"]},
             )
-
-        # Get entity and content_type
-        entity = None
-        content_type = None
-
-        if place == "main":
-            # Get MainPage (should be only one) - no entity_id required
-            entity = MainPage.objects.first()
-            if not entity:
-                raise serializers.ValidationError(
-                    {"place": ["MainPage does not exist"]},
-                )
-            content_type = ContentType.objects.get_for_model(MainPage)
-
-        elif place == "gov":
-            try:
-                entity = Governorate.objects.get(id=entity_id)
-            except Governorate.DoesNotExist:
-                raise serializers.ValidationError(
-                    {"entity_id": [f"Governorate with id '{entity_id}' not found"]},
-                )
-            content_type = ContentType.objects.get_for_model(Governorate)
-
-        elif place in ["topic", "section", "folder"]:
-            try:
-                entity = ContentNode.objects.get(id=entity_id)
-                # Verify type matches
-                if place == "topic" and entity.type != "topic":
-                    raise serializers.ValidationError(
-                        {
-                            "entity_id": [
-                                f"ContentNode with id '{entity_id}' is not a topic",
-                            ],
-                        },
-                    )
-                if place == "section" and entity.type != "section":
-                    raise serializers.ValidationError(
-                        {
-                            "entity_id": [
-                                f"ContentNode with id '{entity_id}' is not a section",
-                            ],
-                        },
-                    )
-                if place == "folder" and entity.type != "folder":
-                    raise serializers.ValidationError(
-                        {
-                            "entity_id": [
-                                f"ContentNode with id '{entity_id}' is not a folder",
-                            ],
-                        },
-                    )
-            except ContentNode.DoesNotExist:
-                raise serializers.ValidationError(
-                    {"entity_id": [f"ContentNode with id '{entity_id}' not found"]},
-                )
-            content_type = ContentType.objects.get_for_model(ContentNode)
+        content_type = ContentType.objects.get_for_model(ContentNode)
 
         # Store entity info in attrs for use in create/update
         attrs["_entity"] = entity
         attrs["_content_type"] = content_type
 
-        # Validation: One-to-one relationship for non-folder entities
-        # For main, gov, topic, section: each entity can have only one dashboard
-        # For folder: many dashboards allowed per folder
-        if place and place != "folder" and entity:
-            # Check if entity already has a dashboard
-            existing_dashboard = (
-                Dashboard.objects.filter(
-                    content_type=content_type,
-                    object_id=str(entity.id),
-                )
-                .exclude(id=self.instance.id if self.instance else None)
-                .first()
+        # Validation: One-to-one relationship - each section can have only one dashboard
+        existing_dashboard = (
+            Dashboard.objects.filter(
+                content_type=content_type,
+                object_id=str(entity.id),
             )
+            .exclude(id=self.instance.id if self.instance else None)
+            .first()
+        )
 
-            if existing_dashboard:
-                raise serializers.ValidationError(
-                    {
-                        "place": [
-                            f"This {place} already has a dashboard. "
-                            f"Each {place} can only have one dashboard.",
-                        ],
-                    },
-                )
-
-        # Validation: Each dashboard (except folder) belongs to only one entity
-        # For folder: dashboard can belong to one folder only (but folder can have many)
-        # This is already enforced by the model structure (single content_type/object_id)
+        if existing_dashboard:
+            raise serializers.ValidationError(
+                {
+                    "entity_id": [
+                        "This section already has a dashboard. "
+                        "Each section can only have one dashboard.",
+                    ],
+                },
+            )
 
         return attrs
 
@@ -752,7 +710,6 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
         from .superset_client import SupersetClientManager
 
         # Extract entity info
-        validated_data.pop("place")  # Remove place (not stored in model)
         validated_data.pop(
             "entity_id",
             None,
@@ -817,6 +774,31 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
 # ============================================================
 # =============== Dashboard Serializers (from dashboards) ===
 # ============================================================
+
+
+class AvailableSectionSerializer(serializers.Serializer):
+    """Serializer for available section entity."""
+
+    id = serializers.CharField()
+    name_en = serializers.CharField()
+    name_ar = serializers.CharField()
+    description_en = serializers.CharField(
+        allow_null=True,
+        allow_blank=True,
+        required=False,
+    )
+    description_ar = serializers.CharField(
+        allow_null=True,
+        allow_blank=True,
+        required=False,
+    )
+    available = serializers.BooleanField()
+
+
+class AvailableSectionsResponseSerializer(serializers.Serializer):
+    """Serializer for available sections response."""
+
+    sections = AvailableSectionSerializer(many=True, required=False)
 
 
 class SupersetDashboardSerializer(serializers.Serializer):

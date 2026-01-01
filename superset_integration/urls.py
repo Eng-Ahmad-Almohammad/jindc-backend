@@ -7,6 +7,7 @@ from .views import (
     AvailableChartsView,
     AvailableDashboardsView,
     AvailableDatasetsView,
+    AvailableSectionsView,
     DashboardListCreateView,
     DashboardRetrieveUpdateDestroyView,
     DatasetColumnsView,
@@ -53,6 +54,11 @@ urlpatterns = [
         "dashboards/available/",
         AvailableDashboardsView.as_view(),
         name="available_dashboards",
+    ),
+    path(
+        "dashboards/available-sections/",
+        AvailableSectionsView.as_view(),
+        name="available-sections",
     ),
     path(
         "dashboards/published/",

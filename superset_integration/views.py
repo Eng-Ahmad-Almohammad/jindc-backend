@@ -3,7 +3,9 @@
 import logging
 from typing import Any, Dict, List, Optional, Type
 
+from django.contrib.contenttypes.models import ContentType
 from django.db import models
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status, viewsets
@@ -16,11 +18,13 @@ from rest_framework.response import Response
 from rest_framework.serializers import Serializer
 from rest_framework.views import APIView
 
+from content.models import ContentNode
 from identity.permissions import HasPermissionWithContext
 
 from .filters import DashboardFilter, DatasetFilter
 from .models import Dashboard, Dataset, DatasetConfiguration
 from .serializers import (
+    AvailableSectionsResponseSerializer,
     DashboardCreateUpdateSerializer,
     DashboardDetailSerializer,
     DashboardListSerializer,
@@ -628,36 +632,7 @@ class DashboardListCreateView(ListCreateAPIView):
         *args: object,
         **kwargs: object,
     ) -> Response:
-        """List Dashboards with optional place filter."""
-        place = request.query_params.get("place")
-
-        # Validate place type if provided
-        if place:
-            valid_places = ["main", "gov", "topic", "section", "folder"]
-            if place not in valid_places:
-                return Response(
-                    {
-                        "detail": [
-                            f"Invalid place type. Must be one of: {', '.join(valid_places)}",
-                        ],
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            # Validate required parameters based on place type
-            if place in ["gov", "topic", "section", "folder"]:
-                entity_id = request.query_params.get("id")
-                if not entity_id:
-                    return Response(
-                        {
-                            "detail": [
-                                f"The 'id' query parameter is required when place='{place}'. "
-                                f"Example: ?place={place}&id=<entity_id>",
-                            ],
-                        },
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
-
+        """List Dashboards with optional section_id filter."""
         # Call parent get method (ListAPIView.get)
         return super().get(request, *args, **kwargs)
 
@@ -691,9 +666,9 @@ class DashboardListCreateView(ListCreateAPIView):
                 try:
                     superset_id = int(superset_dashboard_id)
                 except (ValueError, TypeError):
-                    return Response(
-                        {"error": "Invalid Superset dashboard ID"},
-                        status=status.HTTP_400_BAD_REQUEST,
+                    raise ValidationError(
+                        {"superset_dashboard_id": "Invalid Superset dashboard ID"},
+                        code="Invalid",
                     )
 
                 # Get dashboard details from Superset to ensure it exists
@@ -703,9 +678,9 @@ class DashboardListCreateView(ListCreateAPIView):
                 if Dashboard.objects.filter(
                     superset_dashboard_id=superset_dashboard_id,
                 ).exists():
-                    return Response(
-                        {"error": "Dashboard already published"},
-                        status=status.HTTP_400_BAD_REQUEST,
+                    raise ValidationError(
+                        {"superset_dashboard_id": "Dashboard already published"},
+                        code="Invalid",
                     )
 
                 # Enable embedding in Superset and get embed UUID
@@ -745,6 +720,88 @@ class DashboardListCreateView(ListCreateAPIView):
         # Use detail serializer for response
         detail_serializer = DashboardDetailSerializer(dashboard)
         return Response(detail_serializer.data, status=status.HTTP_201_CREATED)
+
+
+class AvailableSectionsView(APIView):
+    """View for getting all available sections for dashboard placement.
+
+    Returns only sections that don't have a dashboard yet, so frontend can show
+    only available options in the dashboard creation wizard.
+    """
+
+    def get_permissions(self: "AvailableSectionsView") -> list:
+        """Return permission classes for this view."""
+        return [
+            HasPermissionWithContext(
+                "superset_integration.dashboard.create_dashboard",
+                access_context="EMPLOYEE",
+            ),
+        ]
+
+    def get(self: "AvailableSectionsView", request: Request) -> Response:
+        """Get all available sections (sections without dashboards).
+
+        Query parameters:
+        - search: Search term to filter sections by name_en or name_ar (optional)
+
+        Returns a list of sections that don't have a dashboard yet.
+        Each section includes id, name_en, name_ar, description_en, description_ar, and available flag.
+        """
+        search_term = self._get_search_term(request)
+
+        # Get all sections
+        section_ct = ContentType.objects.get_for_model(ContentNode)
+        sections_queryset = ContentNode.objects.filter(type="section").select_related(
+            "section_meta",
+        )
+
+        # Apply search filter if provided
+        if search_term:
+            sections_queryset = sections_queryset.filter(
+                Q(name_en__icontains=search_term) | Q(name_ar__icontains=search_term),
+            )
+
+        # Get all section IDs that already have dashboards
+        sections_with_dashboards = set(
+            Dashboard.objects.filter(
+                content_type=section_ct,
+            )
+            .values_list("object_id", flat=True)
+            .distinct(),
+        )
+
+        # Build list of available sections (sections without dashboards)
+        result = {"sections": []}
+        for section in sections_queryset:
+            section_id_str = str(section.id)
+            if section_id_str not in sections_with_dashboards:
+                result["sections"].append(
+                    {
+                        "id": section_id_str,
+                        "name_en": section.name_en,
+                        "name_ar": section.name_ar,
+                        "description_en": section.description_en or None,
+                        "description_ar": section.description_ar or None,
+                        "available": True,
+                    },
+                )
+
+        # Serialize and return
+        response_serializer = AvailableSectionsResponseSerializer(data=result)
+        response_serializer.is_valid(raise_exception=True)
+
+        return Response(
+            response_serializer.validated_data,
+            status=status.HTTP_200_OK,
+        )
+
+    def _get_search_term(
+        self: "AvailableSectionsView",
+        request: Request,
+    ) -> Optional[str]:
+        """Extract search term parameter."""
+        search = request.query_params.get("search", "").strip()
+        return search if search else None
 
 
 class DashboardRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
