@@ -130,6 +130,7 @@ List all KPIs with optional place-based filtering. Returns all KPIs by default, 
       "current_value": "1000000.00",
       "previous_value": "950000.00",
       "icon": "users",
+      "icon_color": "#10b981",
       "unit_en": "people",
       "unit_ar": "أشخاص",
       "placements_count": 2,
@@ -180,6 +181,7 @@ List all KPIs with optional place-based filtering. Returns all KPIs by default, 
 - `current_value`: String (nullable) - Current snapshot value as decimal string
 - `previous_value`: String (nullable) - Previous snapshot value as decimal string
 - `icon`: String - Lucide icon name
+- `icon_color`: String - Hex color code for the icon (e.g., `"#10b981"`)
 - `unit_en`: String - Unit of measurement in English
 - `unit_ar`: String - Unit of measurement in Arabic
 - `placements_count`: Integer - Number of placements for this KPI

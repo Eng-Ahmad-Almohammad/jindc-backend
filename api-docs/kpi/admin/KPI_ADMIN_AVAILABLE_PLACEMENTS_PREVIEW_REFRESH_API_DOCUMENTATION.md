@@ -421,6 +421,7 @@ Refreshes the KPI snapshot by fetching the current value from Superset and updat
     "previous_value": "1000000.00",
     "last_snapshot_date": "2024-01-15T10:30:00Z",
     "icon": "users",
+    "icon_color": "#10b981",
     "unit_en": "people",
     "unit_ar": "أشخاص",
     "placements": [

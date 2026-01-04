@@ -187,6 +187,7 @@ List all KPIs with pagination, filtering, and search capabilities. Uses cached D
         "previous_value": "950000.00",
         "last_snapshot_date": "2024-01-01T00:00:00Z",
         "icon": "users",
+        "icon_color": "#10b981",
         "unit_en": "people",
         "unit_ar": "أشخاص",
         "placements_count": 2,
@@ -243,6 +244,7 @@ List all KPIs with pagination, filtering, and search capabilities. Uses cached D
   - `previous_value`: String (nullable) - Previous snapshot value as decimal string
   - `last_snapshot_date`: String (nullable) - ISO 8601 datetime of last snapshot
   - `icon`: String - Lucide icon name (e.g., `"users"`, `"home"`, `"settings"`)
+  - `icon_color`: String - Hex color code for the icon (e.g., `"#10b981"`)
   - `unit_en`: String - Unit of measurement in English
   - `unit_ar`: String - Unit of measurement in Arabic
   - `placements_count`: Integer - Number of placements for this KPI
@@ -281,6 +283,7 @@ Create a new KPI with one or more placements. The system will automatically fetc
   "positive_change_color": "#10b981",
   "negative_change_color": "#ef4444",
   "icon": "users",
+  "icon_color": "#10b981",
   "unit_en": "people",
   "unit_ar": "أشخاص",
   "previous_value": null,
@@ -340,6 +343,14 @@ Create a new KPI with one or more placements. The system will automatically fetc
   - Error codes:
     - `required`: "This field is required."
     - `max_length`: "Ensure this field has no more than 100 characters."
+
+- `icon_color` (String)
+
+  - Optional
+  - Default: `"#10b981"`
+  - Must be a valid hex color code (format: `#RRGGBB`)
+  - Error codes:
+    - `invalid_color`: "Color must be a valid hex color code (e.g., #10b981)"
 
 - `placements` (Array)
   - Must be provided
@@ -480,6 +491,7 @@ Each placement object in the `placements` array must have:
     "previous_value": null,
     "last_snapshot_date": null,
     "icon": "users",
+    "icon_color": "#10b981",
     "unit_en": "people",
     "unit_ar": "أشخاص",
     "placements_count": 3,
@@ -724,6 +736,7 @@ const kpiData = {
   positive_change_color: "#10b981",
   negative_change_color: "#ef4444",
   icon: "users",
+  icon_color: "#10b981",
   unit_en: "people",
   unit_ar: "أشخاص",
   placements: [

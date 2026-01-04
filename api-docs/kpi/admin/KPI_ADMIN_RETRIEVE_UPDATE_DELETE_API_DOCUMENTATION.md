@@ -101,6 +101,7 @@ Retrieve a specific KPI by its ID. Uses cached DB values for fast response.
     "previous_value": "950000.00",
     "last_snapshot_date": "2024-01-01T00:00:00Z",
     "icon": "users",
+    "icon_color": "#10b981",
     "unit_en": "people",
     "unit_ar": "أشخاص",
     "placements": [
@@ -150,6 +151,7 @@ Retrieve a specific KPI by its ID. Uses cached DB values for fast response.
 - `previous_value`: String (nullable) - Previous snapshot value as decimal string
 - `last_snapshot_date`: String (nullable) - ISO 8601 datetime of last snapshot (read-only)
 - `icon`: String - Lucide icon name
+- `icon_color`: String - Hex color code for the icon (e.g., `"#10b981"`)
 - `unit_en`: String - Unit of measurement in English
 - `unit_ar`: String - Unit of measurement in Arabic
 - `placements`: Array - List of placement objects
@@ -249,6 +251,7 @@ Update a specific KPI. PUT requires all fields, PATCH allows partial updates.
   "positive_change_color": "#10b981",
   "negative_change_color": "#ef4444",
   "icon": "users",
+  "icon_color": "#10b981",
   "unit_en": "people",
   "unit_ar": "أشخاص",
   "previous_value": "900000.00",
@@ -313,6 +316,13 @@ Update a specific KPI. PUT requires all fields, PATCH allows partial updates.
   - Error codes:
     - `required`: "This field is required."
     - `max_length`: "Ensure this field has no more than 100 characters."
+
+- `icon_color` (String)
+  - Optional
+  - Default: `"#10b981"`
+  - Must be a valid hex color code (format: `#RRGGBB`)
+  - Error codes:
+    - `invalid_color`: "Color must be a valid hex color code (e.g., #10b981)"
 
 - `placements` (Array)
   - Required for PUT, optional for PATCH
@@ -426,6 +436,7 @@ Same as create endpoint. See [KPI Admin List & Create API Documentation](./KPI_A
     "previous_value": "900000.00",
     "last_snapshot_date": "2024-01-01T00:00:00Z",
     "icon": "users",
+    "icon_color": "#10b981",
     "unit_en": "people",
     "unit_ar": "أشخاص",
     "placements": [
@@ -638,6 +649,7 @@ const updateData = {
   positive_change_color: "#10b981",
   negative_change_color: "#ef4444",
   icon: "users",
+  icon_color: "#10b981",
   unit_en: "people",
   unit_ar: "أشخاص",
   previous_value: "900000.00",
