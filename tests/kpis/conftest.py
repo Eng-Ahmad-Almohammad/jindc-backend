@@ -240,7 +240,7 @@ def mock_superset_list_charts_response():
 @pytest.fixture
 def mock_extract_kpi_value():
     """Mock the _extract_kpi_value_from_chart function."""
-    with patch("kpi.serializers._extract_kpi_value_from_chart") as mock:
+    with patch("kpi.utils.extract_kpi_value_from_chart") as mock:
         mock.return_value = Decimal("1000.00")
         yield mock
 

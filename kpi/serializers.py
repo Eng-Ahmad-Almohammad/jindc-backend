@@ -108,6 +108,7 @@ class KPIListSerializer(serializers.ModelSerializer):
             "current_value",
             "previous_value",
             "icon",
+            "icon_color",
             "unit_en",
             "unit_ar",
             "placements_count",
@@ -146,6 +147,7 @@ class KPIAdminListSerializer(serializers.ModelSerializer):
             "previous_value",
             "last_snapshot_date",
             "icon",
+            "icon_color",
             "unit_en",
             "unit_ar",
             "placements_count",
@@ -184,6 +186,7 @@ class KPIDetailSerializer(serializers.ModelSerializer):
             "previous_value",
             "last_snapshot_date",
             "icon",
+            "icon_color",
             "unit_en",
             "unit_ar",
             "value",
@@ -223,6 +226,7 @@ class KPIAdminDetailSerializer(serializers.ModelSerializer):
             "previous_value",
             "last_snapshot_date",
             "icon",
+            "icon_color",
             "unit_en",
             "unit_ar",
             "placements",
@@ -349,6 +353,7 @@ class KPICreateUpdateSerializer(serializers.ModelSerializer):
             "negative_change_color",
             "previous_value",
             "icon",
+            "icon_color",
             "unit_en",
             "unit_ar",
             "placements",
@@ -430,6 +435,20 @@ class KPICreateUpdateSerializer(serializers.ModelSerializer):
         if not re.match(r"^#[0-9A-Fa-f]{6}$", value):
             raise serializers.ValidationError(
                 [_("Color must be a valid hex color code (e.g., #ef4444)")],
+                code="invalid_color",
+            )
+        return value
+
+    def validate_icon_color(
+        self: "KPICreateUpdateSerializer",
+        value: str,
+    ) -> str:
+        """Validate hex color code format."""
+        import re
+
+        if not re.match(r"^#[0-9A-Fa-f]{6}$", value):
+            raise serializers.ValidationError(
+                [_("Color must be a valid hex color code (e.g., #10b981)")],
                 code="invalid_color",
             )
         return value

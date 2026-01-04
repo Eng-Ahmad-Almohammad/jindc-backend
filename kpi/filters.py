@@ -17,6 +17,7 @@ class KPIFilter(django_filters.FilterSet):
     Supported query params:
     - place: string (optional) - Filter by placement type: 'main', 'gov', 'topic', 'section'
     - id: string (conditional) - Required when place='gov', 'topic', or 'section'. Entity ID
+    - gov_code: string (optional) - Filter by governorate code (e.g., 'AM', 'IR')
     - search: string (optional) - Search in name_en, name_ar, description_en, description_ar, superset_chart_id
     - refresh_period: string (optional) - Filter by refresh period: 'year' or 'quarter'
 
@@ -25,6 +26,7 @@ class KPIFilter(django_filters.FilterSet):
 
     place = django_filters.CharFilter(method="filter_by_place")
     id = django_filters.CharFilter(method="filter_by_entity_id")
+    gov_code = django_filters.CharFilter(method="filter_by_gov_code")
     search = django_filters.CharFilter(method="filter_search")
     refresh_period = django_filters.CharFilter(
         field_name="refresh_period",
@@ -35,7 +37,7 @@ class KPIFilter(django_filters.FilterSet):
         """Meta options."""
 
         model = KPI
-        fields = ["place", "id", "search", "refresh_period"]
+        fields = ["place", "id", "gov_code", "search", "refresh_period"]
 
     def filter_queryset(self: "KPIFilter", queryset: QuerySet[KPI]) -> QuerySet[KPI]:
         """Apply filters. If place is not provided, return all KPIs."""
@@ -127,6 +129,31 @@ class KPIFilter(django_filters.FilterSet):
         # The actual filtering is done in filter_by_place based on place type
         # This method exists to satisfy the FilterSet interface
         return queryset
+
+    def filter_by_gov_code(
+        self: "KPIFilter",
+        queryset: QuerySet[KPI],
+        name: str,
+        value: str,
+    ) -> QuerySet[KPI]:
+        """Filter KPIs by governorate code."""
+        if not value:
+            return queryset
+
+        # Get Governorate by code
+        try:
+            governorate = Governorate.objects.get(code=value)
+        except Governorate.DoesNotExist:
+            return KPI.objects.none()
+
+        # Get Governorate content type
+        gov_ct = ContentType.objects.get_for_model(Governorate)
+        # Filter KPIs that have placements on this Governorate
+        placement_ids = KPIPlacement.objects.filter(
+            content_type=gov_ct,
+            object_id=str(governorate.id),
+        ).values_list("kpi_id", flat=True)
+        return queryset.filter(id__in=placement_ids)
 
     def filter_search(
         self: "KPIFilter",

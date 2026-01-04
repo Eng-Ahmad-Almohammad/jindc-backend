@@ -20,7 +20,7 @@ from kpi.models import (
     KPIRefreshPeriod,
     KPIWithTrends,
 )
-from kpi.serializers import _extract_kpi_value_from_chart
+from kpi.utils import extract_kpi_value_from_chart
 from kpi.utils import extract_trend_data_from_chart, update_kpi_with_trends_cache
 
 logger = logging.getLogger(__name__)
@@ -234,7 +234,7 @@ def _refresh_kpi(kpi: KPI, job: KPIRefreshJob, start_time: float) -> dict:
     """
     try:
         # Fetch new value from Superset
-        new_value = _extract_kpi_value_from_chart(kpi.superset_chart_id)
+        new_value = extract_kpi_value_from_chart(kpi.superset_chart_id)
 
         if new_value is None:
             error_msg = "Failed to fetch value from Superset (returned None)"

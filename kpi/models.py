@@ -22,7 +22,7 @@ class KPI(MultiLangMixin, BaseModel):
     superset_chart_id = models.CharField(
         _("Superset Chart ID"),
         max_length=100,
-        unique=True,
+        unique=False,
         help_text=_("ID of the Superset chart with type 'big'"),
     )
 
@@ -81,6 +81,13 @@ class KPI(MultiLangMixin, BaseModel):
         blank=False,
         null=False,
         help_text=_("Lucide icon name (e.g., 'home', 'user', 'settings')"),
+    )
+
+    icon_color = models.CharField(
+        _("Icon Color"),
+        max_length=7,
+        default="#10b981",
+        help_text=_("Hex color code for the icon (e.g., #10b981)"),
     )
 
     unit_en = models.CharField(
