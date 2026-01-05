@@ -422,18 +422,20 @@ def update_kpi_with_trends_cache(
 def validate_place_params(
     place: str | None,
     place_id: str | None,
-) -> tuple[str, str | None]:
-    """Validate place and place_id parameters for KPI With Trends public endpoints.
+    gov_code: str | None = None,
+) -> tuple[str, str | None, str | None]:
+    """Validate place, place_id, and gov_code parameters for KPI With Trends public endpoints.
 
     Args:
         place: Place type ("main" or "gov")
-        place_id: Governorate ID (required if place="gov")
+        place_id: Governorate ID (required if place="gov" and gov_code is not provided)
+        gov_code: Governorate code (optional, alternative to place_id when place="gov")
 
     Returns:
-        Tuple of (validated_place, validated_place_id)
+        Tuple of (validated_place, validated_place_id, validated_gov_code)
 
     Raises:
-        ValidationError: If place or place_id is invalid
+        ValidationError: If place, place_id, or gov_code is invalid
     """
     if not place:
         raise ValidationError(
@@ -455,17 +457,27 @@ def validate_place_params(
             code="invalid_choice",
         )
 
-    if place == "gov" and not place_id:
+    if place == "gov" and not place_id and not gov_code:
         raise ValidationError(
             {
                 "place_id": [
-                    _("place_id is required when place='gov'"),
+                    _("place_id or gov_code is required when place='gov'"),
                 ],
             },
             code="required",
         )
 
-    return place, place_id
+    if place == "gov" and place_id and gov_code:
+        raise ValidationError(
+            {
+                "place_id": [
+                    _("Cannot provide both place_id and gov_code. Use one or the other."),
+                ],
+            },
+            code="invalid",
+        )
+
+    return place, place_id, gov_code
 
 
 def _get_topic_if_provided(topic_id: str | None) -> ContentNode | None:
@@ -526,14 +538,16 @@ def _get_main_page_placements(
 
 
 def _get_governorate_placements(
-    place_id: str,
+    place_id: str | None,
     topic: ContentNode | None,
+    gov_code: str | None = None,
 ) -> Any:
     """Get placements queryset for governorate.
 
     Args:
-        place_id: Governorate ID
+        place_id: Governorate ID (optional if gov_code is provided)
         topic: Optional topic to filter by
+        gov_code: Governorate code (optional, alternative to place_id)
 
     Returns:
         Queryset of KPIWithTrendsPlacement objects
@@ -542,16 +556,40 @@ def _get_governorate_placements(
         ValidationError: If governorate is not found
     """
     gov_ct = ContentType.objects.get_for_model(Governorate)
-    try:
-        governorate = Governorate.objects.get(id=place_id)
-    except Governorate.DoesNotExist:
+
+    # Get governorate by ID or code
+    if gov_code:
+        try:
+            governorate = Governorate.objects.get(code=gov_code)
+        except Governorate.DoesNotExist:
+            raise ValidationError(
+                {
+                    "gov_code": [
+                        _(f"Governorate with code '{gov_code}' not found"),
+                    ],
+                },
+                code="not_found",
+            )
+    elif place_id:
+        try:
+            governorate = Governorate.objects.get(id=place_id)
+        except Governorate.DoesNotExist:
+            raise ValidationError(
+                {
+                    "place_id": [
+                        _(f"Governorate with id '{place_id}' not found"),
+                    ],
+                },
+                code="not_found",
+            )
+    else:
         raise ValidationError(
             {
                 "place_id": [
-                    _(f"Governorate with id '{place_id}' not found"),
+                    _("Either place_id or gov_code is required when place='gov'"),
                 ],
             },
-            code="not_found",
+            code="required",
         )
 
     queryset = KPIWithTrendsPlacement.objects.filter(
@@ -571,13 +609,15 @@ def get_placements_queryset(
     place: str,
     place_id: str | None,
     topic_id: str | None = None,
+    gov_code: str | None = None,
 ) -> Any:
     """Get KPI With Trends placements queryset based on place and optional topic.
 
     Args:
         place: Place type ("main" or "gov")
-        place_id: Governorate ID (required if place="gov")
+        place_id: Governorate ID (required if place="gov" and gov_code is not provided)
         topic_id: Optional topic ID to filter placements by topic
+        gov_code: Governorate code (optional, alternative to place_id when place="gov")
 
     Returns:
         Queryset of KPIWithTrendsPlacement objects
@@ -590,15 +630,15 @@ def get_placements_queryset(
     if place == "main":
         return _get_main_page_placements(topic)
     elif place == "gov":
-        if not place_id:
+        if not place_id and not gov_code:
             raise ValidationError(
                 {
                     "place_id": [
-                        _("place_id is required when place='gov'"),
+                        _("place_id or gov_code is required when place='gov'"),
                     ],
                 },
                 code="required",
             )
-        return _get_governorate_placements(place_id, topic)
+        return _get_governorate_placements(place_id, topic, gov_code)
 
     return KPIWithTrendsPlacement.objects.none()

@@ -1160,7 +1160,8 @@ class KPIWithTrendsPublicTopicsView(APIView):
 
     Query parameters:
     - place: "main" or "gov" (required)
-    - place_id: ID of governorate (required if place="gov", optional if place="main")
+    - place_id: ID of governorate (required if place="gov" and gov_code is not provided)
+    - gov_code: Code of governorate (optional, alternative to place_id when place="gov")
 
     Uses cached DB values for fast response. No authentication required.
     """
@@ -1174,12 +1175,13 @@ class KPIWithTrendsPublicTopicsView(APIView):
         """Return topics that have KPI With Trends, filtered by place."""
         place = request.query_params.get("place")
         place_id = request.query_params.get("place_id")
+        gov_code = request.query_params.get("gov_code")
 
         # Validate parameters
-        place, place_id = validate_place_params(place, place_id)
+        place, place_id, gov_code = validate_place_params(place, place_id, gov_code)
 
         # Get placements for this place
-        placements = get_placements_queryset(place, place_id)
+        placements = get_placements_queryset(place, place_id, gov_code=gov_code)
 
         # Get unique topics from placements
         topic_ids = placements.values_list("topic_id", flat=True).distinct()
@@ -1257,7 +1259,8 @@ class KPIWithTrendsPublicTopicKPIsView(APIView):
 
     Query parameters:
     - place: "main" or "gov" (required)
-    - place_id: ID of governorate (required if place="gov", optional if place="main")
+    - place_id: ID of governorate (required if place="gov" and gov_code is not provided)
+    - gov_code: Code of governorate (optional, alternative to place_id when place="gov")
     - topic_id: ID of the topic (required)
 
     Uses cached DB values for fast response. No authentication required.
@@ -1272,6 +1275,7 @@ class KPIWithTrendsPublicTopicKPIsView(APIView):
         """Return KPI With Trends for a specific topic, filtered by place."""
         place = request.query_params.get("place")
         place_id = request.query_params.get("place_id")
+        gov_code = request.query_params.get("gov_code")
         topic_id = request.query_params.get("topic_id")
 
         # Validate topic_id
@@ -1286,10 +1290,10 @@ class KPIWithTrendsPublicTopicKPIsView(APIView):
             )
 
         # Validate place parameters
-        place, place_id = validate_place_params(place, place_id)
+        place, place_id, gov_code = validate_place_params(place, place_id, gov_code)
 
         # Get placements for this topic and place
-        placements = get_placements_queryset(place, place_id, topic_id=topic_id)
+        placements = get_placements_queryset(place, place_id, topic_id=topic_id, gov_code=gov_code)
 
         # Extract KPIs from placements
         kpis = [

@@ -70,12 +70,25 @@ Returns a list of topics that have at least one KPI With Trends placement, filte
     - `invalid_choice`: "Must be one of: main, gov"
 
 - `place_id` (String, conditional)
+
   - ID of Governorate
-  - Required when `place="gov"`
+  - Required when `place="gov"` and `gov_code` is not provided
   - Optional when `place="main"` (only one main page exists)
+  - Cannot be used together with `gov_code`
   - Error codes:
-    - `required`: "place_id is required when place='gov'"
+    - `required`: "place_id or gov_code is required when place='gov'"
     - `not_found`: "Governorate with id '{place_id}' not found"
+    - `invalid`: "Cannot provide both place_id and gov_code. Use one or the other."
+
+- `gov_code` (String, conditional)
+  - Code of Governorate (e.g., "AM", "IR")
+  - Alternative to `place_id` when `place="gov"`
+  - Required when `place="gov"` and `place_id` is not provided
+  - Cannot be used together with `place_id`
+  - Error codes:
+    - `required`: "place_id or gov_code is required when place='gov'"
+    - `not_found`: "Governorate with code '{gov_code}' not found"
+    - `invalid`: "Cannot provide both place_id and gov_code. Use one or the other."
 
 **Validation Rules:**
 
@@ -83,11 +96,14 @@ Returns a list of topics that have at least one KPI With Trends placement, filte
 
    - `place` is required
    - Must be one of: `"main"`, `"gov"`
-   - If `place="gov"`, `place_id` is required
+   - If `place="gov"`, either `place_id` or `gov_code` is required (not both)
 
-2. **Place ID Validation**
-   - When `place="gov"`, `place_id` must be a valid Governorate ID
+2. **Place ID / Governorate Code Validation**
+   - When `place="gov"`, either `place_id` or `gov_code` must be provided
+   - `place_id` and `gov_code` cannot be provided together
    - When `place="main"`, `place_id` is optional (only one main page exists)
+   - `place_id` must be a valid Governorate ID (ULID format)
+   - `gov_code` must be a valid Governorate code (string)
 
 **Response (200 OK):**
 
@@ -182,7 +198,7 @@ Returns a list of topics that have at least one KPI With Trends placement, filte
 }
 ```
 
-#### 400 Bad Request - Missing Place ID for Governorate
+#### 400 Bad Request - Missing Place ID or Governorate Code for Governorate
 
 ```json
 {
@@ -193,14 +209,32 @@ Returns a list of topics that have at least one KPI With Trends placement, filte
       {
         "attr": "place_id",
         "code": "required",
-        "detail": "place_id is required when place='gov'"
+        "detail": "place_id or gov_code is required when place='gov'"
       }
     ]
   }
 }
 ```
 
-#### 400 Bad Request - Governorate Not Found
+#### 400 Bad Request - Both Place ID and Governorate Code Provided
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": "place_id",
+        "code": "invalid",
+        "detail": "Cannot provide both place_id and gov_code. Use one or the other."
+      }
+    ]
+  }
+}
+```
+
+#### 400 Bad Request - Governorate Not Found (by ID)
 
 ```json
 {
@@ -212,6 +246,24 @@ Returns a list of topics that have at least one KPI With Trends placement, filte
         "attr": "place_id",
         "code": "not_found",
         "detail": "Governorate with id '01JDQKGOV000000000001' not found"
+      }
+    ]
+  }
+}
+```
+
+#### 400 Bad Request - Governorate Not Found (by Code)
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": "gov_code",
+        "code": "not_found",
+        "detail": "Governorate with code 'AM' not found"
       }
     ]
   }
@@ -241,11 +293,24 @@ Returns KPI With Trends data for a specific topic, filtered by place. This endpo
 - `place_id` (String, conditional)
 
   - ID of Governorate
-  - Required when `place="gov"`
+  - Required when `place="gov"` and `gov_code` is not provided
   - Optional when `place="main"` (only one main page exists)
+  - Cannot be used together with `gov_code`
   - Error codes:
-    - `required`: "place_id is required when place='gov'"
+    - `required`: "place_id or gov_code is required when place='gov'"
     - `not_found`: "Governorate with id '{place_id}' not found"
+    - `invalid`: "Cannot provide both place_id and gov_code. Use one or the other."
+
+- `gov_code` (String, conditional)
+
+  - Code of Governorate (e.g., "AM", "IR")
+  - Alternative to `place_id` when `place="gov"`
+  - Required when `place="gov"` and `place_id` is not provided
+  - Cannot be used together with `place_id`
+  - Error codes:
+    - `required`: "place_id or gov_code is required when place='gov'"
+    - `not_found`: "Governorate with code '{gov_code}' not found"
+    - `invalid`: "Cannot provide both place_id and gov_code. Use one or the other."
 
 - `topic_id` (String, required)
   - ID of the topic ContentNode
@@ -260,16 +325,19 @@ Returns KPI With Trends data for a specific topic, filtered by place. This endpo
 
    - `place` is required
    - Must be one of: `"main"`, `"gov"`
-   - If `place="gov"`, `place_id` is required
+   - If `place="gov"`, either `place_id` or `gov_code` is required (not both)
 
 2. **Topic ID Validation**
 
    - `topic_id` is required
    - Must be a valid ContentNode of type `"topic"`
 
-3. **Place ID Validation**
-   - When `place="gov"`, `place_id` must be a valid Governorate ID
+3. **Place ID / Governorate Code Validation**
+   - When `place="gov"`, either `place_id` or `gov_code` must be provided
+   - `place_id` and `gov_code` cannot be provided together
    - When `place="main"`, `place_id` is optional
+   - `place_id` must be a valid Governorate ID (ULID format)
+   - `gov_code` must be a valid Governorate code (string)
 
 **Response (200 OK):**
 
@@ -575,7 +643,7 @@ fetch("/api/v1/kpis/with-trends/public/topics/?place=main")
   });
 ```
 
-### 2. Get Topics for a Governorate
+### 2. Get Topics for a Governorate (using place_id)
 
 ```javascript
 const governorateId = "01JDQKGOV000000000001";
@@ -591,7 +659,23 @@ fetch(
   });
 ```
 
-### 3. Get KPIs for a Selected Topic
+### 2b. Get Topics for a Governorate (using gov_code)
+
+```javascript
+const governorateCode = "AM"; // e.g., "AM" for Amman, "IR" for Irbid
+fetch(
+  `/api/v1/kpis/with-trends/public/topics/?place=gov&gov_code=${governorateCode}`
+)
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Topics with KPIs for governorate:", data.data.topics);
+      // Display topics list to user
+    }
+  });
+```
+
+### 3. Get KPIs for a Selected Topic (using place_id)
 
 ```javascript
 const topicId = "01JDQKTOPIC00000000001";
@@ -601,6 +685,25 @@ const placeId = place === "gov" ? "01JDQKGOV000000000001" : undefined;
 const url = `/api/v1/kpis/with-trends/public/topic-kpis/?place=${place}&topic_id=${topicId}${
   placeId ? `&place_id=${placeId}` : ""
 }`;
+
+fetch(url)
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("KPIs for topic:", data.data.kpis);
+      // Display KPI cards to user (collapsed state with cached values)
+    }
+  });
+```
+
+### 3b. Get KPIs for a Selected Topic (using gov_code)
+
+```javascript
+const topicId = "01JDQKTOPIC00000000001";
+const place = "gov";
+const govCode = "AM"; // e.g., "AM" for Amman
+
+const url = `/api/v1/kpis/with-trends/public/topic-kpis/?place=${place}&topic_id=${topicId}&gov_code=${govCode}`;
 
 fetch(url)
   .then((response) => response.json())
@@ -679,10 +782,14 @@ fetch("/api/v1/kpis/with-trends/public/topics/?place=main")
    - Includes sections for each topic
    - Topics are ordered by `created_at`
    - Sections are ordered by `created_at`
+   - When filtering by governorate (`place="gov"`), you can use either `place_id` (ULID) or `gov_code` (string code like "AM", "IR")
+   - `place_id` and `gov_code` cannot be used together
 5. **Topic KPIs Endpoint** (`/with-trends/public/topic-kpis/`):
    - Returns KPI data for a specific topic and place
    - Uses cached values for fast response
    - Called when user selects a topic from the topics list
+   - When filtering by governorate (`place="gov"`), you can use either `place_id` (ULID) or `gov_code` (string code like "AM", "IR")
+   - `place_id` and `gov_code` cannot be used together
 6. **Detail Endpoint** (`/with-trends/public/<id>/`):
    - Fetches real-time data from Superset when user clicks on a KPI card
    - Falls back to cached values if Superset is unavailable
