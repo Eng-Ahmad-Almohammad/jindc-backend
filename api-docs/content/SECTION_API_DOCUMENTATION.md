@@ -62,7 +62,7 @@ Use the nested routes under `/topics/{topic_id}/sections/` to manage sections.
 - `name_ar`: Section name in Arabic
 - `description_en`: Optional English description (nullable, may be empty)
 - `description_ar`: Optional Arabic description (nullable, may be empty)
-- `parent`: Topic ID this section belongs to (read-only)
+- `parent`: Topic ID this section belongs to (read-only). In list views, this is just the ID. In detail views (retrieve), this is a full parent object with metadata.
 - `children_count`: Number of immediate child nodes (folders) under this section (read-only)
 - `kpi_count`: Number of KPIs linked to this section (read-only)
 - `has_metadata`: Boolean indicating if Section Metadata exists (read-only)
@@ -176,7 +176,21 @@ Use the nested routes under `/topics/{topic_id}/sections/` to manage sections.
   "name_ar": "إحصاءات السكان",
   "description_en": "Summary of population KPIs",
   "description_ar": "ملخص مؤشرات السكان",
-  "parent": "01HX7ABCD0000TOPIC001",
+  "parent": {
+    "id": "01HX7ABCD0000TOPIC001",
+    "type": "topic",
+    "name_en": "Economy",
+    "name_ar": "الاقتصاد",
+    "description_en": "Economic indicators and statistics",
+    "description_ar": "مؤشرات وإحصائيات اقتصادية",
+    "topic_metadata": {
+      "id": "01HX7METADATA123456",
+      "icon": "trending-up"
+    },
+    "section_metadata": null,
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-01T00:00:00Z"
+  },
   "metadata": {
     "priority": 1,
     "color": "#F1C40F"
@@ -185,6 +199,8 @@ Use the nested routes under `/topics/{topic_id}/sections/` to manage sections.
   "kpi_count": 12,
   "folder_count": 3,
   "dataset_count": 0,
+  "topic_metadata": null,
+  "children_hierarchy": [...],
   "created_at": "2024-01-15T09:30:00Z",
   "updated_at": "2024-02-01T14:05:00Z"
 }
@@ -192,8 +208,18 @@ Use the nested routes under `/topics/{topic_id}/sections/` to manage sections.
 
 **Additional Fields in Detail Response:**
 
+- `parent`: Full parent object (topic) with metadata (read-only)
+  - `id`: Parent topic ID
+  - `type`: Always `"topic"` for section parents
+  - `name_en`, `name_ar`: Parent topic names
+  - `description_en`, `description_ar`: Parent topic descriptions
+  - `topic_metadata`: Topic metadata object with `id` and `icon` (null if parent is not a topic)
+  - `section_metadata`: Always `null` for topic parents
+  - `created_at`, `updated_at`: Parent topic timestamps
 - `folder_count`: Number of child folders beneath this section (read-only)
 - `dataset_count`: Always `0` for sections (only folders can have datasets)
+- `topic_metadata`: Always `null` for sections (read-only)
+- `children_hierarchy`: Nested structure of children (folders, datasets, dashboards) (read-only)
 
 **Error Responses:**
 

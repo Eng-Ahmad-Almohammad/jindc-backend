@@ -41,6 +41,7 @@ class TopicViewSet(viewsets.ModelViewSet):
         queryset = super().get_queryset().order_by("created_at")
         if self.action == "retrieve":
             # Prefetch children hierarchy for detail view
+            # Note: Topics don't have parents, so no need to prefetch parent metadata
             queryset = queryset.prefetch_related(
                 "children__children__datasets",
                 "children__section_meta",
@@ -82,7 +83,7 @@ class SectionViewSet(viewsets.ModelViewSet):
                 type="section",
                 parent_id=topic_id,
             )
-            .select_related("parent")
+            .select_related("parent", "parent__topic_meta")
             .order_by("created_at")
         )
         if self.action == "retrieve":
@@ -129,7 +130,7 @@ class FolderViewSet(viewsets.ModelViewSet):
                 type="folder",
                 parent_id=section_id,
             )
-            .select_related("parent")
+            .select_related("parent", "parent__section_meta")
             .order_by("created_at")
         )
         if self.action == "retrieve":

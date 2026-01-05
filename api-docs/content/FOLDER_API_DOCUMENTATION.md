@@ -62,7 +62,7 @@ Folders are always nested beneath sections, which are themselves nested beneath 
 - `name_ar`: Folder name (Arabic).
 - `description_en`: Optional English description.
 - `description_ar`: Optional Arabic description.
-- `parent`: Section ID this folder belongs to.
+- `parent`: Section ID this folder belongs to. In list and create responses, this is just the ID. In detail/retrieve responses, this is a full parent object with metadata.
 - `children_count`: Number of direct child nodes (folders do not have children, so typically 0).
 - `kpi_count`: Number of KPIs linked to the folder (always 0 for folders).
 - `has_metadata`: Always false (folders do not have metadata records).
@@ -148,6 +148,8 @@ Creates a folder beneath the specified section.
 }
 ```
 
+**Note:** In list and create responses, `parent` is just the parent section ID. In detail/retrieve responses, `parent` is a full parent object with metadata (see Retrieve Folder section below).
+
 **Error Responses**
 
 - **400 Bad Request** – Validation errors (missing names, duplicates, invalid parent, etc.).
@@ -162,7 +164,61 @@ Creates a folder beneath the specified section.
 
 **GET** `/topics/{topic_id}/sections/{section_id}/folders/{id}/`
 
-**Response (200 OK):** Same structure as Create response.
+**Response (200 OK):**
+
+```json
+{
+  "id": "01J0FOLDER123456789",
+  "type": "folder",
+  "name_en": "Datasets Folder",
+  "name_ar": "مجلد البيانات",
+  "description_en": "Optional English description",
+  "description_ar": "وصف اختياري بالعربية",
+  "parent": {
+    "id": "01J0SECTION123456789",
+    "type": "section",
+    "name_en": "GDP Statistics",
+    "name_ar": "إحصائيات الناتج المحلي",
+    "description_en": "Gross Domestic Product statistics",
+    "description_ar": "إحصائيات الناتج المحلي الإجمالي",
+    "topic_metadata": null,
+    "section_metadata": {
+      "id": "01J0SECTIONMETA123",
+      "icon": "chart-line"
+    },
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-01T00:00:00Z"
+  },
+  "metadata": {
+    "custom_key": "custom_value"
+  },
+  "children_count": 0,
+  "folder_count": 0,
+  "dataset_count": 5,
+  "topic_metadata": null,
+  "children_hierarchy": {
+    "datasets": [...],
+    "dashboards": [...]
+  },
+  "created_at": "2024-01-01T00:00:00Z",
+  "updated_at": "2024-01-01T00:00:00Z"
+}
+```
+
+**Additional Fields in Detail Response:**
+
+- `parent`: Full parent object (section) with metadata (read-only)
+  - `id`: Parent section ID
+  - `type`: Always `"section"` for folder parents
+  - `name_en`, `name_ar`: Parent section names
+  - `description_en`, `description_ar`: Parent section descriptions
+  - `topic_metadata`: Always `null` for section parents
+  - `section_metadata`: Section metadata object with `id` and `icon` (null if parent has no metadata)
+  - `created_at`, `updated_at`: Parent section timestamps
+- `folder_count`: Always `0` for folders (read-only)
+- `dataset_count`: Number of datasets in this folder (read-only)
+- `topic_metadata`: Always `null` for folders (read-only)
+- `children_hierarchy`: Object containing `datasets` and `dashboards` arrays (read-only)
 
 **Error Responses**
 

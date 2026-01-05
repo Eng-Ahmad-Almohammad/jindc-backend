@@ -36,6 +36,53 @@ class SectionMetadataListSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "icon"]
 
 
+class ContentNodeParentSerializer(serializers.ModelSerializer):
+    """Lightweight serializer for parent nodes (no nested parent to avoid recursion).
+
+    Includes basic node information and metadata (topic_metadata or section_metadata).
+    Used for nested parent representation in detail views.
+    """
+
+    topic_metadata = serializers.SerializerMethodField()
+    section_metadata = serializers.SerializerMethodField()
+
+    class Meta:
+        """Meta options."""
+
+        model = ContentNode
+        fields = [
+            "id",
+            "type",
+            "name_en",
+            "name_ar",
+            "description_en",
+            "description_ar",
+            "topic_metadata",
+            "section_metadata",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+    def get_topic_metadata(
+        self: "ContentNodeParentSerializer",
+        obj: ContentNode,
+    ) -> dict | None:
+        """Get topic metadata if parent is a topic."""
+        if obj.type == "topic" and hasattr(obj, "topic_meta"):
+            return TopicMetadataListSerializer(obj.topic_meta).data
+        return None
+
+    def get_section_metadata(
+        self: "ContentNodeParentSerializer",
+        obj: ContentNode,
+    ) -> dict | None:
+        """Get section metadata if parent is a section."""
+        if obj.type == "section" and hasattr(obj, "section_meta"):
+            return SectionMetadataListSerializer(obj.section_meta).data
+        return None
+
+
 class ContentNodeListSerializer(serializers.ModelSerializer):
     """Lightweight serializer for listing content nodes."""
 
@@ -88,6 +135,7 @@ class ContentNodeListSerializer(serializers.ModelSerializer):
 class ContentNodeDetailSerializer(serializers.ModelSerializer):
     """Detailed serializer for content nodes."""
 
+    parent = ContentNodeParentSerializer(read_only=True)
     children_count = serializers.SerializerMethodField()
     folder_count = serializers.SerializerMethodField()
     dataset_count = serializers.SerializerMethodField()
