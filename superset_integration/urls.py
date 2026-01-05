@@ -16,6 +16,7 @@ from .views import (
     DatasetViewSet,
     EmbedTokenView,
     PublishedDashboardsView,
+    TopicSectionsWithDashboardsView,
 )
 
 # Create router
@@ -59,6 +60,11 @@ urlpatterns = [
         "dashboards/available-sections/",
         AvailableSectionsView.as_view(),
         name="available-sections",
+    ),
+    path(
+        "dashboards/topic-sections/",
+        TopicSectionsWithDashboardsView.as_view(),
+        name="topic-sections-with-dashboards",
     ),
     path(
         "dashboards/published/",

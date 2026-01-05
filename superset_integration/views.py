@@ -13,6 +13,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.generics import ListCreateAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.pagination import LimitOffsetPagination
+from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import Serializer
@@ -802,6 +803,109 @@ class AvailableSectionsView(APIView):
         """Extract search term parameter."""
         search = request.query_params.get("search", "").strip()
         return search if search else None
+
+
+class TopicSectionsWithDashboardsView(APIView):
+    """Public API for listing sections that have dashboards, filtered by topic.
+
+    Returns only sections that belong to the specified topic and have at least
+    one dashboard connected to them. This endpoint is lightweight and does not
+    include dashboard data to save bandwidth.
+
+    Query parameters:
+    - topic_id: ID of the topic ContentNode (required)
+
+    Uses cached DB values for fast response. No authentication required.
+    """
+
+    permission_classes = [AllowAny]
+
+    def get(
+        self: "TopicSectionsWithDashboardsView",
+        request: Request,
+    ) -> Response:
+        """Return sections that have dashboards, filtered by topic."""
+        topic_id = request.query_params.get("topic_id")
+
+        # Validate topic_id
+        if not topic_id:
+            raise ValidationError(
+                {
+                    "topic_id": [
+                        "This field is required.",
+                    ],
+                },
+                code="required",
+            )
+
+        # Get topic and verify it exists and is a topic
+        try:
+            topic = ContentNode.objects.get(id=topic_id, type="topic")
+        except ContentNode.DoesNotExist:
+            raise ValidationError(
+                {
+                    "topic_id": [
+                        f"Topic with id '{topic_id}' not found",
+                    ],
+                },
+                code="not_found",
+            )
+
+        # Get all sections that belong to this topic
+        sections_queryset = (
+            ContentNode.objects.filter(
+                parent=topic,
+                type="section",
+            )
+            .select_related("section_meta")
+            .order_by("created_at")
+        )
+
+        if not sections_queryset.exists():
+            return Response(
+                {"sections": []},
+                status=status.HTTP_200_OK,
+            )
+
+        # Get ContentType for sections
+        section_ct = ContentType.objects.get_for_model(ContentNode)
+
+        # Get all section IDs that have dashboards
+        section_ids = list(
+            sections_queryset.values_list("id", flat=True),
+        )
+        section_ids_str = [str(section_id) for section_id in section_ids]
+
+        sections_with_dashboards = set(
+            Dashboard.objects.filter(
+                content_type=section_ct,
+                object_id__in=section_ids_str,
+            )
+            .values_list("object_id", flat=True)
+            .distinct(),
+        )
+
+        # Filter sections to only include those with dashboards
+        sections_data = []
+        for section in sections_queryset:
+            section_id_str = str(section.id)
+            if section_id_str in sections_with_dashboards:
+                section_metadata = getattr(section, "section_meta", None)
+                sections_data.append(
+                    {
+                        "id": section_id_str,
+                        "name_en": section.name_en,
+                        "name_ar": section.name_ar,
+                        "description_en": section.description_en or None,
+                        "description_ar": section.description_ar or None,
+                        "icon": section_metadata.icon if section_metadata else None,
+                    },
+                )
+
+        return Response(
+            {"sections": sections_data},
+            status=status.HTTP_200_OK,
+        )
 
 
 class DashboardRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):

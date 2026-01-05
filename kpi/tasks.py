@@ -20,8 +20,7 @@ from kpi.models import (
     KPIRefreshPeriod,
     KPIWithTrends,
 )
-from kpi.utils import extract_kpi_value_from_chart
-from kpi.utils import extract_trend_data_from_chart, update_kpi_with_trends_cache
+from kpi.utils import extract_kpi_value_from_chart, extract_trend_data_from_chart, update_kpi_with_trends_cache
 
 logger = logging.getLogger(__name__)
 

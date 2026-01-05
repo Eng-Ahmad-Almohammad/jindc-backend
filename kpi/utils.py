@@ -471,7 +471,9 @@ def validate_place_params(
         raise ValidationError(
             {
                 "place_id": [
-                    _("Cannot provide both place_id and gov_code. Use one or the other."),
+                    _(
+                        "Cannot provide both place_id and gov_code. Use one or the other.",
+                    ),
                 ],
             },
             code="invalid",

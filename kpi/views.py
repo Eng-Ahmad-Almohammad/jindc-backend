@@ -1293,7 +1293,12 @@ class KPIWithTrendsPublicTopicKPIsView(APIView):
         place, place_id, gov_code = validate_place_params(place, place_id, gov_code)
 
         # Get placements for this topic and place
-        placements = get_placements_queryset(place, place_id, topic_id=topic_id, gov_code=gov_code)
+        placements = get_placements_queryset(
+            place,
+            place_id,
+            topic_id=topic_id,
+            gov_code=gov_code,
+        )
 
         # Extract KPIs from placements
         kpis = [
