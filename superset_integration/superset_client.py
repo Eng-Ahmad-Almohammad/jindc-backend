@@ -208,7 +208,7 @@ class SupersetClient:
         if not self._access_token:
             self._authenticate()
 
-        csrf_url = f"{self.base_url}/api/v1/security/csrf_token"
+        csrf_url = f"{self.base_url}/api/v1/security/csrf_token/"
         headers = {"Authorization": f"Bearer {self._access_token}"}
 
         try:
