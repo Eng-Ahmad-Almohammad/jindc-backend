@@ -3,6 +3,11 @@
 from .providers.content_nodes import ContentNodeSearchProvider
 from .providers.dashboard import DashboardSearchProvider
 from .providers.dataset import DatasetSearchProvider
+from .providers.district import DistrictSearchProvider
+from .providers.governorate import GovernorateSearchProvider
+from .providers.kpi import KPISearchProvider
+from .providers.kpi_with_trends import KPIWithTrendsSearchProvider
+from .providers.region import RegionSearchProvider
 
 
 class SearchService:
@@ -15,6 +20,11 @@ class SearchService:
             "content_nodes": ContentNodeSearchProvider(),
             "datasets": DatasetSearchProvider(),
             "dashboards": DashboardSearchProvider(),
+            "kpis": KPISearchProvider(),
+            "kpi_with_trends": KPIWithTrendsSearchProvider(),
+            "governorates": GovernorateSearchProvider(),
+            "regions": RegionSearchProvider(),
+            "districts": DistrictSearchProvider(),
         }
 
     def search(

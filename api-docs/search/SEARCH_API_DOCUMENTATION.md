@@ -20,7 +20,7 @@ All routes are relative to the search API namespace, typically:
 
 **GET** `/`
 
-Executes a search across the configured providers (content nodes, datasets, and dashboards by default) and returns a list of matching entries.
+Executes a search across the configured providers (all providers by default) and returns a list of matching entries. Available providers: `content_nodes`, `datasets`, `dashboards`, `kpis`, `kpi_with_trends`, `governorates`, `regions`, `districts`.
 
 #### Query Parameters
 
@@ -29,7 +29,7 @@ Executes a search across the configured providers (content nodes, datasets, and 
 | `q`            | string | Yes      | —       | Search query. Must be non-empty.                                                                             |
 | `limit`        | int    | No       | 10      | Maximum number of results to return (applies to combined results from all providers).                        |
 | `offset`       | int    | No       | 0       | Number of results to skip (for pagination).                                                                  |
-| `providers`    | string | No       | —       | Comma-separated list of provider names (e.g., `content_nodes,datasets,dashboards`).                           |
+| `providers`    | string | No       | —       | Comma-separated list of provider names (e.g., `content_nodes,datasets,dashboards,kpis,governorates`). Available providers: `content_nodes`, `datasets`, `dashboards`, `kpis`, `kpi_with_trends`, `governorates`, `regions`, `districts`. |
 | `type`         | string | No       | —       | Provider-specific filter. For `content_nodes`, accepts comma-separated types (`topic`, `section`, `folder`). |
 | `is_published` | string | No       | —       | Provider-specific filter. For `datasets` and `dashboards`, accepts `true` or `false` to filter by publish status. |
 
@@ -42,7 +42,7 @@ Examples:
 #### Behavior
 
 1. Query is required; missing `q` returns **400 Bad Request**.
-2. `providers` parameter selects which providers to query; if omitted, all registered providers are used (currently `content_nodes`, `datasets`, and `dashboards`).
+2. `providers` parameter selects which providers to query; if omitted, all registered providers are used (currently: `content_nodes`, `datasets`, `dashboards`, `kpis`, `kpi_with_trends`, `governorates`, `regions`, `districts`).
 3. `limit` and `offset` control pagination of the combined results from all providers (default: `limit=10`, `offset=0`).
 4. Results are fetched from each provider (up to 100 per provider), then combined and paginated.
 5. Additional query parameters (such as `type` or `is_published`) are passed to providers as keyword filters.
@@ -159,6 +159,153 @@ Examples:
       },
       "rank": 0.5234,
       "source": "dashboards"
+    },
+    {
+      "id": "01JDQKKPI000000000001",
+      "type": "kpi",
+      "title_en": "Total Population",
+      "title_ar": "إجمالي السكان",
+      "description_en": "Total population count",
+      "description_ar": "عدد السكان الإجمالي",
+      "icon": "users",
+      "icon_color": "#10b981",
+      "positive_change_color": "#10b981",
+      "negative_change_color": "#ef4444",
+      "current_value": "1050000.00",
+      "previous_value": "1000000.00",
+      "unit_en": "people",
+      "unit_ar": "أشخاص",
+      "parent": {
+        "id": "01JDQKTOPIC00000000001",
+        "type": "topic",
+        "title_en": "Economy",
+        "title_ar": "الاقتصاد",
+        "description_en": "Economic indicators",
+        "description_ar": "مؤشرات اقتصادية",
+        "parent": null
+      },
+      "rank": 0.7892,
+      "source": "kpis"
+    },
+    {
+      "id": "01JDQKKPIWT00000000001",
+      "type": "kpi_with_trends",
+      "name_en": "GDP Growth Rate",
+      "name_ar": "معدل نمو الناتج المحلي",
+      "description_en": "Annual GDP growth rate with trend",
+      "description_ar": "معدل نمو الناتج المحلي السنوي مع الاتجاه",
+      "source_en": "Ministry of Economy",
+      "source_ar": "وزارة الاقتصاد",
+      "icon": "trending-up",
+      "x_axis_label_en": "Year",
+      "x_axis_label_ar": "السنة",
+      "y_axis_label_en": "Growth Rate (%)",
+      "y_axis_label_ar": "معدل النمو (%)",
+      "positive_change_color": "#10b981",
+      "negative_change_color": "#ef4444",
+      "cached_value": "3.50",
+      "cached_year": "2025",
+      "cached_trend_points": [...],
+      "cached_trend_color": "#10b981",
+      "unit_en": "percentage",
+      "unit_ar": "نسبة مئوية",
+      "parent": {
+        "id": "01JDQKMAIN00000000001",
+        "type": "mainpage",
+        "title_en": "Main Page",
+        "title_ar": "الصفحة الرئيسية",
+        "parent": null
+      },
+      "topic": {
+        "id": "01JDQKTOPIC00000000001",
+        "type": "topic",
+        "title_en": "Economy",
+        "title_ar": "الاقتصاد",
+        "description_en": "Economic indicators",
+        "description_ar": "مؤشرات اقتصادية",
+        "parent": null
+      },
+      "rank": 0.7123,
+      "source": "kpi_with_trends"
+    },
+    {
+      "id": "01JDQKGOV000000000001",
+      "type": "governorate",
+      "title_en": "Amman",
+      "title_ar": "عمان",
+      "description_en": "Capital governorate",
+      "description_ar": "المحافظة العاصمة",
+      "code": "AM",
+      "parent": {
+        "id": "01JDQKREGION0000000001",
+        "type": "region",
+        "title_en": "Central Region",
+        "title_ar": "المنطقة الوسطى",
+        "description_en": "Central region of Jordan",
+        "description_ar": "المنطقة الوسطى من الأردن",
+        "parent": null
+      },
+      "rank": 0.6543,
+      "source": "governorates"
+    },
+    {
+      "id": "01JDQKREGION0000000001",
+      "type": "region",
+      "title_en": "Central Region",
+      "title_ar": "المنطقة الوسطى",
+      "description_en": "Central region of Jordan",
+      "description_ar": "المنطقة الوسطى من الأردن",
+      "parent": null,
+      "governorates": [
+        {
+          "id": "01JDQKGOV000000000001",
+          "type": "governorate",
+          "title_en": "Amman",
+          "title_ar": "عمان",
+          "description_en": "Capital governorate",
+          "description_ar": "المحافظة العاصمة",
+          "code": "AM"
+        },
+        {
+          "id": "01JDQKGOV000000000002",
+          "type": "governorate",
+          "title_en": "Zarqa",
+          "title_ar": "الزرقاء",
+          "description_en": "Industrial governorate",
+          "description_ar": "المحافظة الصناعية",
+          "code": "ZA"
+        }
+      ],
+      "rank": 0.6123,
+      "source": "regions"
+    },
+    {
+      "id": "01JDQKDISTRICT0000000001",
+      "type": "district",
+      "title_en": "Downtown Amman",
+      "title_ar": "وسط البلد",
+      "description_en": "Central district of Amman",
+      "description_ar": "المنطقة الوسطى من عمان",
+      "parent": {
+        "id": "01JDQKGOV000000000001",
+        "type": "governorate",
+        "title_en": "Amman",
+        "title_ar": "عمان",
+        "description_en": "Capital governorate",
+        "description_ar": "المحافظة العاصمة",
+        "code": "AM",
+        "parent": {
+          "id": "01JDQKREGION0000000001",
+          "type": "region",
+          "title_en": "Central Region",
+          "title_ar": "المنطقة الوسطى",
+          "description_en": "Central region of Jordan",
+          "description_ar": "المنطقة الوسطى من الأردن",
+          "parent": null
+        }
+      },
+      "rank": 0.5432,
+      "source": "districts"
     }
   ]
 }
@@ -169,16 +316,25 @@ Examples:
 - `previous` – URL for the previous page of results (null if on the first page).
 - `results` – Paginated list of result objects (limited by `limit` and `offset`).
   - `id` – Provider-specific identifier (ULID/UUID/PK).
-  - `type` – Provider-specific type (e.g., `topic`, `section`, `folder`, `dataset`).
-  - `title_en`, `title_ar` – Primary titles in English/Arabic.
-  - `description_en`, `description_ar` – Optional descriptions (content nodes only).
-  - `parent` – Recursive parent chain (topics have `parent = null`; folders include section → topic; datasets include folder → section → topic).
+  - `type` – Provider-specific type (e.g., `topic`, `section`, `folder`, `dataset`, `kpi`, `kpi_with_trends`, `governorate`, `region`, `district`).
+  - `title_en`, `title_ar` – Primary titles in English/Arabic (or `name_en`, `name_ar` for `kpi_with_trends`).
+  - `description_en`, `description_ar` – Optional descriptions (varies by provider).
+  - `parent` – Recursive parent chain (topics have `parent = null`; folders include section → topic; datasets include folder → section → topic; KPIs include placement entity; governorates include region; districts include governorate → region).
   - `rank` – Relevance score (only available for PostgreSQL full-text search).
-  - `source` – Provider name that returned this result (`content_nodes`, `datasets`, or `dashboards`).
+  - `source` – Provider name that returned this result (`content_nodes`, `datasets`, `dashboards`, `kpis`, `kpi_with_trends`, `governorates`, `regions`, `districts`).
   - `superset_dataset_id` – Superset dataset ID (datasets only).
   - `superset_dashboard_id` – Superset dashboard ID (dashboards only).
   - `embed_uuid` – Superset embed UUID for embedding (dashboards only, may be null).
   - `is_published` – Publish status (datasets and dashboards only).
+  - `icon`, `icon_color` – Icon information (KPIs and KPI With Trends only).
+  - `unit_en`, `unit_ar` – Unit of measurement (KPIs and KPI With Trends only).
+  - `code` – Governorate code (governorates only).
+  - `governorates` – Array of governorates (regions only).
+  - `topic` – Associated topic (KPI With Trends only).
+  - `current_value`, `previous_value` – KPI snapshot values (KPIs only).
+  - `source_en`, `source_ar` – Information source (KPI With Trends only).
+  - `cached_value`, `cached_year`, `cached_trend_points`, `cached_trend_color` – Cached trend data (KPI With Trends only).
+  - `x_axis_label_en`, `x_axis_label_ar`, `y_axis_label_en`, `y_axis_label_ar` – Chart axis labels (KPI With Trends only).
 
 ### Validation Error (400 Bad Request)
 
@@ -233,6 +389,62 @@ Searches the `Dashboard` model (Superset dashboards):
 - Searches in: dashboard names (English/Arabic).
 - Returns `superset_dashboard_id` and `embed_uuid` (may be null) for embedding purposes.
 
+### `kpis` Provider
+
+Searches the `KPI` model (Key Performance Indicators):
+
+- **PostgreSQL**: Uses full-text search with ranking (`rank` reflects relevance).
+- **SQLite**: Uses `icontains` fallback; `rank` is always `null`.
+- Results include placement context: KPI → placement entity (MainPage, Governorate, Topic, Section).
+- For ContentNode placements, results include parent recursion: KPI → section → topic (if applicable).
+- For Governorate placements, results include region: KPI → governorate → region.
+- Searches in: KPI names (English/Arabic) and descriptions (English/Arabic). **Does NOT search in unit fields** (`unit_en`, `unit_ar`).
+- Returns: `icon`, `icon_color`, `unit_en`, `unit_ar`, `positive_change_color`, `negative_change_color`, `current_value`, `previous_value`.
+- Unit fields are included in results but not used for search matching.
+
+### `kpi_with_trends` Provider
+
+Searches the `KPIWithTrends` model (KPIs with trend charts):
+
+- **PostgreSQL**: Uses full-text search with ranking (`rank` reflects relevance).
+- **SQLite**: Uses `icontains` fallback; `rank` is always `null`.
+- Results include placement context: KPI With Trends → place (MainPage or Governorate) + topic.
+- For Governorate placements, results include region: KPI With Trends → governorate → region.
+- Searches in: KPI names (English/Arabic), descriptions (English/Arabic), and sources (English/Arabic). **Does NOT search in unit fields** (`unit_en`, `unit_ar`).
+- Returns: `name_en`, `name_ar` (instead of `title_en`, `title_ar`), `icon`, `unit_en`, `unit_ar`, `source_en`, `source_ar`, `topic`, `x_axis_label_en`, `x_axis_label_ar`, `y_axis_label_en`, `y_axis_label_ar`, `positive_change_color`, `negative_change_color`, `cached_value`, `cached_year`, `cached_trend_points`, `cached_trend_color`.
+- Unit fields are included in results but not used for search matching.
+
+### `governorates` Provider
+
+Searches the `Governorate` model:
+
+- **PostgreSQL**: Uses full-text search with ranking (`rank` reflects relevance).
+- **SQLite**: Uses `icontains` fallback; `rank` is always `null`.
+- Results include region relationship: governorate → region.
+- Searches in: governorate names (English/Arabic), descriptions (English/Arabic), and code.
+- Returns: `code` and region parent.
+
+### `regions` Provider
+
+Searches the `Region` model:
+
+- **PostgreSQL**: Uses full-text search with ranking (`rank` reflects relevance).
+- **SQLite**: Uses `icontains` fallback; `rank` is always `null`.
+- Results include connected governorates: region → governorates array.
+- Searches in: region names (English/Arabic) and descriptions (English/Arabic).
+- Returns: `governorates` array containing all governorates in the region (with `id`, `type`, `title_en`, `title_ar`, `description_en`, `description_ar`, `code`).
+- No parent (regions are top-level entities).
+
+### `districts` Provider
+
+Searches the `District` model:
+
+- **PostgreSQL**: Uses full-text search with ranking (`rank` reflects relevance).
+- **SQLite**: Uses `icontains` fallback; `rank` is always `null`.
+- Results include full geographic hierarchy: district → governorate → region.
+- Searches in: district names (English/Arabic) and descriptions (English/Arabic).
+- Returns: Full parent chain with governorate and region information.
+
 Additional providers can be registered in `search/providers/`.
 
 ---
@@ -241,14 +453,18 @@ Additional providers can be registered in `search/providers/`.
 
 - [ ] Always send `q` (trim whitespace before submitting).
 - [ ] Use `limit` and `offset` for pagination (default: `limit=10`, `offset=0`).
-- [ ] Use `providers=content_nodes,datasets,dashboards` to search specific providers, or omit to search all.
+- [ ] Use `providers=content_nodes,datasets,dashboards,kpis,governorates` to search specific providers, or omit to search all.
 - [ ] Pass `type=topic,section` to restrict content node results to specific node types.
 - [ ] Pass `is_published=true` to filter datasets and dashboards by publish status.
 - [ ] Handle empty `results` gracefully (e.g., "No matches" messaging).
 - [ ] Display parent breadcrumbs using the recursive `parent` object.
 - [ ] For PostgreSQL deployments, show relevance `rank` (optional); hide when `null`.
-- [ ] Use the `source` field to distinguish between content nodes, datasets, and dashboards in the UI.
+- [ ] Use the `source` field to distinguish between different result types in the UI.
 - [ ] For dashboards, use `embed_uuid` (if available) for embedding Superset dashboards.
+- [ ] For KPIs, display `icon`, `icon_color`, and `unit_en`/`unit_ar` for proper visualization.
+- [ ] For KPI With Trends, note that field names are `name_en`/`name_ar` (not `title_en`/`title_ar`).
+- [ ] For regions, display the `governorates` array to show all governorates in the region.
+- [ ] For governorates, display the `code` field for quick identification.
 - [ ] Debounce search input on the client to reduce load.
 
 ---
@@ -260,11 +476,25 @@ Additional providers can be registered in `search/providers/`.
 - Search with `type=topic` and confirm only topics are returned from content_nodes.
 - Search with `providers=datasets` and verify only dataset results are returned.
 - Search with `providers=dashboards` and verify only dashboard results are returned.
+- Search with `providers=kpis` and verify only KPI results are returned.
+- Search with `providers=kpi_with_trends` and verify only KPI With Trends results are returned.
+- Search with `providers=governorates` and verify only governorate results are returned.
+- Search with `providers=regions` and verify only region results are returned (with governorates array).
+- Search with `providers=districts` and verify only district results are returned.
 - Search with `is_published=true` and confirm only published datasets/dashboards are returned.
 - Search with `is_published=false` and confirm only unpublished datasets/dashboards are returned.
-- Search with `providers=content_nodes,datasets,dashboards` and verify results from all providers.
+- Search with `providers=content_nodes,datasets,dashboards,kpis,governorates` and verify results from all specified providers.
 - Verify dataset results include full parent chain (folder → section → topic).
 - Verify dashboard results include entity information and parent chain (if entity is ContentNode).
+- Verify KPI results include placement context (main page, governorate, topic, or section).
+- Verify KPI With Trends results include both `parent` (place) and `topic` fields.
+- Verify governorate results include region parent.
+- Verify region results include `governorates` array with all connected governorates.
+- Verify district results include full hierarchy (governorate → region).
+- Verify that KPI searches do NOT match against unit fields (unit_en, unit_ar).
+- Verify that KPI With Trends searches do NOT match against unit fields (unit_en, unit_ar).
+- Verify that KPI With Trends searches match against source fields (source_en, source_ar).
+- Verify that governorate searches match against code field.
 - Search with unknown `node` types and expect an empty result set.
 - Request with missing `q` and confirm a 400 response.
 - Request with high `limit` values; ensure backend caps or handles gracefully.
@@ -273,5 +503,7 @@ Additional providers can be registered in `search/providers/`.
 - Verify that dataset searches match against dataset names and parent node names.
 - Verify that dashboard searches match against dashboard names (English/Arabic).
 - Verify dashboard results include `superset_dashboard_id` and `embed_uuid` fields.
+- Verify KPI results include `icon`, `icon_color`, `unit_en`, `unit_ar`, `current_value`, `previous_value`.
+- Verify KPI With Trends results include `name_en`, `name_ar`, `source_en`, `source_ar`, `topic`, and cached trend data.
 
 ---
