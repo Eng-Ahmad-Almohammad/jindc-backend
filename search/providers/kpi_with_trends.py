@@ -3,7 +3,7 @@
 import re
 from typing import Any, Dict, Optional
 
-from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
+from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramSimilarity
 from django.db import connection
 from django.db.models import F, Q
 from django.db.models.query import QuerySet
@@ -74,7 +74,9 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
             "unit_ar": kpi.unit_ar,
             "parent": parent,
             "topic": topic,
-            "rank": getattr(kpi, "rank", None),  # only set for postgres results
+            "rank": getattr(
+                kpi, "total_rank", getattr(kpi, "rank", None)
+            ),  # postgres results
         }
 
     def _serialize_entity(
@@ -179,11 +181,6 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
                 config="english",
             )
             + SearchVector("description_en", weight="B", config="english")
-            + SearchVector(
-                "source_en",
-                weight="B",
-                config="english",
-            )
             + SearchVector("source_en", weight="B", config="english")
         )
         search_vector_ar = (
@@ -193,26 +190,42 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
                 config="arabic",
             )
             + SearchVector("description_ar", weight="B", config="arabic")
-            + SearchVector(
-                "source_ar",
-                weight="B",
-                config="arabic",
-            )
             + SearchVector("source_ar", weight="B", config="arabic")
         )
 
+        # Build QuerySet with Combined Scoring
+        # TrigramSimilarity catches partial/fuzzy matches like "طقس22" when searching "طقس"
         qs = KPIWithTrends.objects.annotate(
             search_en=search_vector_en,
             search_ar=search_vector_ar,
             rank_en=SearchRank(search_vector_en, search_query_en),
             rank_ar=SearchRank(search_vector_ar, search_query_ar),
-            rank=F("rank_en") + F("rank_ar"),
-        ).filter(Q(search_en=search_query_en) | Q(search_ar=search_query_ar))
+            # Similarity score (0 to 1) for partial/fuzzy matching
+            similarity_ar=TrigramSimilarity("name_ar", query),
+            similarity_en=TrigramSimilarity("name_en", query),
+        ).annotate(
+            # Total rank: combine linguistic relevance and character similarity
+            # Weight FTS higher (x2) than similarity for better relevance
+            total_rank=(
+                F("rank_en") * 2
+                + F("rank_ar") * 2
+                + F("similarity_ar")
+                + F("similarity_en")
+            ),
+        )
+
+        # Build filter: FTS + Trigram only (no icontains for performance - large dataset)
+        qs = qs.filter(
+            Q(search_en=search_query_en)
+            | Q(search_ar=search_query_ar)
+            | Q(similarity_ar__gt=0.15)  # Lower threshold for better partial matching
+            | Q(similarity_en__gt=0.15),  # Lower threshold for better partial matching
+        )
 
         # Note: GenericForeignKey (placements) cannot use select_related/prefetch_related
         # Placements will be fetched when accessed in _serialize_kpi_with_trends
 
-        return qs.order_by("-rank")[:limit]
+        return qs.order_by("-total_rank")[:limit]
 
     # -------------------------------------------------------
     # SQLite Fallback Search

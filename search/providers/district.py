@@ -3,7 +3,7 @@
 import re
 from typing import Any, Dict, Optional
 
-from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
+from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramSimilarity
 from django.db import connection
 from django.db.models import F, Q
 from django.db.models.query import QuerySet
@@ -47,7 +47,9 @@ class DistrictSearchProvider(BaseSearchProvider):
             "description_en": district.description_en,
             "description_ar": district.description_ar,
             "parent": self._serialize_governorate(governorate),
-            "rank": getattr(district, "rank", None),  # only set for postgres results
+            "rank": getattr(
+                district, "total_rank", getattr(district, "rank", None)
+            ),  # postgres results
         }
 
     def _serialize_governorate(
@@ -120,16 +122,51 @@ class DistrictSearchProvider(BaseSearchProvider):
             config="arabic",
         ) + SearchVector("description_ar", weight="B", config="arabic")
 
+        # Build QuerySet with Combined Scoring
+        # TrigramSimilarity catches partial/fuzzy matches like "طقس22" when searching "طقس"
         qs = District.objects.annotate(
             search_en=search_vector_en,
             search_ar=search_vector_ar,
             rank_en=SearchRank(search_vector_en, search_query_en),
             rank_ar=SearchRank(search_vector_ar, search_query_ar),
-            rank=F("rank_en") + F("rank_ar"),
-        ).filter(Q(search_en=search_query_en) | Q(search_ar=search_query_ar))
+            # Similarity score (0 to 1) for partial/fuzzy matching
+            similarity_ar=TrigramSimilarity("name_ar", query),
+            similarity_en=TrigramSimilarity("name_en", query),
+        ).annotate(
+            # Total rank: combine linguistic relevance and character similarity
+            # Weight FTS higher (x2) than similarity for better relevance
+            total_rank=(
+                F("rank_en") * 2
+                + F("rank_ar") * 2
+                + F("similarity_ar")
+                + F("similarity_en")
+            ),
+        )
+
+        # Build filter: FTS + Trigram (always) + icontains (only for short queries)
+        filter_q = (
+            Q(search_en=search_query_en)
+            | Q(search_ar=search_query_ar)
+            | Q(similarity_ar__gt=0.15)  # Lower threshold for better partial matching
+            | Q(similarity_en__gt=0.15)  # Lower threshold for better partial matching
+        )
+
+        # Only add icontains for short queries (<= 4 chars) to avoid performance issues
+        # For longer queries, FTS prefix search and trigram should be sufficient
+        if len(query.strip()) <= 4:
+            filter_q |= (
+                Q(
+                    name_en__icontains=query
+                )  # Fallback for short partial matches like "nor" -> "North"
+                | Q(name_ar__icontains=query)  # Fallback for short partial matches
+                | Q(description_en__icontains=query)  # Also search in descriptions
+                | Q(description_ar__icontains=query)
+            )
+
+        qs = qs.filter(filter_q)
 
         qs = qs.select_related("governorate", "governorate__region")
-        return qs.order_by("-rank")[:limit]
+        return qs.order_by("-total_rank")[:limit]
 
     # -------------------------------------------------------
     # SQLite Fallback Search

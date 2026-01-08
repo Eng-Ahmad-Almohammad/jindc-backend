@@ -3,7 +3,7 @@
 import re
 from typing import Any, Dict, Optional
 
-from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
+from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramSimilarity
 from django.db import connection
 from django.db.models import F, Q
 from django.db.models.query import QuerySet
@@ -48,7 +48,9 @@ class DashboardSearchProvider(BaseSearchProvider):
             "embed_uuid": dashboard.embed_uuid,
             "is_published": dashboard.is_published,
             "parent": self._serialize_entity(entity),
-            "rank": getattr(dashboard, "rank", None),  # only set for postgres results
+            "rank": getattr(
+                dashboard, "total_rank", getattr(dashboard, "rank", None)
+            ),  # postgres results
         }
 
     def _serialize_entity(
@@ -141,13 +143,34 @@ class DashboardSearchProvider(BaseSearchProvider):
         # We'll search dashboard names primarily, and entity search would require
         # more complex queries or denormalization
 
+        # Build QuerySet with Combined Scoring
+        # TrigramSimilarity catches partial/fuzzy matches like "طقس22" when searching "طقس"
         qs = Dashboard.objects.annotate(
             search_en=search_vector_en,
             search_ar=search_vector_ar,
             rank_en=SearchRank(search_vector_en, search_query_en),
             rank_ar=SearchRank(search_vector_ar, search_query_ar),
-            rank=F("rank_en") + F("rank_ar"),
-        ).filter(Q(search_en=search_query_en) | Q(search_ar=search_query_ar))
+            # Similarity score (0 to 1) for partial/fuzzy matching
+            similarity_ar=TrigramSimilarity("name_ar", query),
+            similarity_en=TrigramSimilarity("name_en", query),
+        ).annotate(
+            # Total rank: combine linguistic relevance and character similarity
+            # Weight FTS higher (x2) than similarity for better relevance
+            total_rank=(
+                F("rank_en") * 2
+                + F("rank_ar") * 2
+                + F("similarity_ar")
+                + F("similarity_en")
+            ),
+        )
+
+        # Build filter: FTS + Trigram only (no icontains for performance - large dataset)
+        qs = qs.filter(
+            Q(search_en=search_query_en)
+            | Q(search_ar=search_query_ar)
+            | Q(similarity_ar__gt=0.15)  # Lower threshold for better partial matching
+            | Q(similarity_en__gt=0.15),  # Lower threshold for better partial matching
+        )
 
         if "is_published" in filters:
             is_published = filters["is_published"]
@@ -159,7 +182,7 @@ class DashboardSearchProvider(BaseSearchProvider):
         # Entity will be fetched when accessed in _serialize_dashboard
         qs = qs.select_related("content_type")
 
-        return qs.order_by("-rank")[:limit]
+        return qs.order_by("-total_rank")[:limit]
 
     # -------------------------------------------------------
     # SQLite Fallback Search

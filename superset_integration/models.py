@@ -2,6 +2,7 @@
 
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
+from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -71,6 +72,9 @@ class Dataset(BaseModel):
         ordering = ["-created_at"]
         verbose_name = _("Dataset")
         verbose_name_plural = _("Datasets")
+        indexes = [
+            GinIndex(fields=["selected_columns"], name="selected_cols_gin"),
+        ]
 
     def __str__(self: "Dataset") -> str:
         """Return string representation."""
