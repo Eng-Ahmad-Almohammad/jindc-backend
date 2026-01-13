@@ -416,13 +416,13 @@ class KPIWithTrendsPlacement(BaseModel):
 
     Placement logic:
     - KPIWithTrends are placed on MainPage or Governorate
-    - But they are associated with a specific Topic
-    - Example: "Economy topic on MainPage" or "Agriculture topic on Amman Governorate"
+    - But they are associated with a specific Topic or Section
+    - Example: "Economy topic on MainPage" or "Agriculture section on Amman Governorate"
 
     The unique constraint ensures:
-    - One KPIWithTrends per (MainPage/Gov + Topic) combination
-    - Same topic can have different KPIs on different places
-    - Same place can have different topics
+    - One KPIWithTrends per (MainPage/Gov + Topic/Section) combination
+    - Same topic/section can have different KPIs on different places
+    - Same place can have different topics/sections
     """
 
     kpi_with_trends = models.ForeignKey(
@@ -436,13 +436,13 @@ class KPIWithTrendsPlacement(BaseModel):
     object_id = models.CharField(max_length=26)
     place = GenericForeignKey("content_type", "object_id")
 
-    # Topic: The topic this KPI is associated with
+    # Topic or Section: The content node (topic or section) this KPI is associated with
     topic = models.ForeignKey(
         "content.ContentNode",
         on_delete=models.CASCADE,
         related_name="kpi_with_trends_placements",
-        limit_choices_to={"type": "topic"},
-        help_text=_("The topic this KPI is associated with"),
+        limit_choices_to={"type__in": ["topic", "section"]},
+        help_text=_("The topic or section this KPI is associated with"),
     )
 
     class Meta:
@@ -456,5 +456,6 @@ class KPIWithTrendsPlacement(BaseModel):
     def __str__(self: "KPIWithTrendsPlacement") -> str:
         """Return string representation."""
         place_name = str(self.place) if self.place else "Unknown"
-        topic_name = self.topic.name_en if self.topic else "Unknown"
-        return f"{self.kpi_with_trends.name_en} - {topic_name} on {place_name}"
+        content_node_name = self.topic.name_en if self.topic else "Unknown"
+        content_node_type = self.topic.type if self.topic else "unknown"
+        return f"{self.kpi_with_trends.name_en} - {content_node_name} ({content_node_type}) on {place_name}"

@@ -426,9 +426,15 @@ def validate_place_params(
 ) -> tuple[str, str | None, str | None]:
     """Validate place, place_id, and gov_code parameters for KPI With Trends public endpoints.
 
+    Business Rules:
+    - Main Page and Governorate: Only accept topics (type="topic")
+    - Topic detail pages: Only accept sections (type="section") where parent is the topic
+
     Args:
-        place: Place type ("main" or "gov")
-        place_id: Governorate ID (required if place="gov" and gov_code is not provided)
+        place: Place type ("main", "gov", or "topic")
+        place_id: Governorate ID or Topic ContentNode ID
+            - Required if place="gov" (and gov_code is not provided)
+            - Required if place="topic"
         gov_code: Governorate code (optional, alternative to place_id when place="gov")
 
     Returns:
@@ -447,11 +453,11 @@ def validate_place_params(
             code="required",
         )
 
-    if place not in ["main", "gov"]:
+    if place not in ["main", "gov", "topic"]:
         raise ValidationError(
             {
                 "place": [
-                    _("Must be one of: main, gov"),
+                    _("Must be one of: main, gov, topic"),
                 ],
             },
             code="invalid_choice",
@@ -479,31 +485,64 @@ def validate_place_params(
             code="invalid",
         )
 
+    if place == "topic" and not place_id:
+        raise ValidationError(
+            {
+                "place_id": [
+                    _("place_id is required when place='topic'"),
+                ],
+            },
+            code="required",
+        )
+
+    if place == "topic" and place_id:
+        # Validate that place_id is a topic ContentNode
+        try:
+            ContentNode.objects.get(id=place_id, type="topic")
+        except ContentNode.DoesNotExist:
+            error_msg = (
+                f"Topic with id '{place_id}' not found. "
+                f"place_id must be a topic ContentNode when place='topic'"
+            )
+            raise ValidationError(
+                {
+                    "place_id": [
+                        _(error_msg),
+                    ],
+                },
+                code="not_found",
+            )
+
     return place, place_id, gov_code
 
 
 def _get_topic_if_provided(topic_id: str | None) -> ContentNode | None:
-    """Get topic entity if topic_id is provided.
+    """Get topic or section entity if topic_id is provided.
 
     Args:
-        topic_id: Optional topic ID
+        topic_id: Optional topic or section ID
 
     Returns:
-        Topic ContentNode or None
+        Topic or Section ContentNode or None
 
     Raises:
-        ValidationError: If topic is not found
+        ValidationError: If topic/section is not found
     """
     if not topic_id:
         return None
 
     try:
-        return ContentNode.objects.get(id=topic_id, type="topic")
+        return ContentNode.objects.get(
+            id=topic_id,
+            type__in=["topic", "section"],
+        )
     except ContentNode.DoesNotExist:
         raise ValidationError(
             {
                 "topic_id": [
-                    _(f"Topic with id '{topic_id}' not found"),
+                    _(
+                        f"ContentNode (topic or section) with id '{topic_id}' not found",
+                    ),
                 ],
             },
             code="not_found",
@@ -515,8 +554,10 @@ def _get_main_page_placements(
 ) -> Any:
     """Get placements queryset for main page.
 
+    Business rule: Main Page only has topics (type="topic")
+
     Args:
-        topic: Optional topic to filter by
+        topic: Optional topic to filter by (must be type="topic")
 
     Returns:
         Queryset of KPIWithTrendsPlacement objects
@@ -529,6 +570,7 @@ def _get_main_page_placements(
     queryset = KPIWithTrendsPlacement.objects.filter(
         content_type=mainpage_ct,
         object_id=str(main_page.id),
+        topic__type="topic",  # Business rule: Main Page only has topics
     )
 
     if topic:
@@ -546,9 +588,11 @@ def _get_governorate_placements(
 ) -> Any:
     """Get placements queryset for governorate.
 
+    Business rule: Governorate only has topics (type="topic")
+
     Args:
         place_id: Governorate ID (optional if gov_code is provided)
-        topic: Optional topic to filter by
+        topic: Optional topic to filter by (must be type="topic")
         gov_code: Governorate code (optional, alternative to place_id)
 
     Returns:
@@ -597,6 +641,55 @@ def _get_governorate_placements(
     queryset = KPIWithTrendsPlacement.objects.filter(
         content_type=gov_ct,
         object_id=str(governorate.id),
+        topic__type="topic",  # Business rule: Governorate only has topics
+    )
+
+    if topic:
+        queryset = queryset.filter(topic=topic).select_related("kpi_with_trends")
+    else:
+        queryset = queryset.select_related("topic")
+
+    return queryset
+
+
+def _get_topic_placements(
+    place_id: str,
+    topic: ContentNode | None,
+) -> Any:
+    """Get placements queryset for topic detail page.
+
+    Business rule: Topic detail pages only have sections (type="section") where parent is the topic
+
+    Args:
+        place_id: Topic ContentNode ID (required)
+        topic: Optional section to filter by (must be type="section" and parent must be place_id)
+
+    Returns:
+        Queryset of KPIWithTrendsPlacement objects
+
+    Raises:
+        ValidationError: If topic is not found
+    """
+    # Validate that place_id is a topic
+    try:
+        topic_node = ContentNode.objects.get(id=place_id, type="topic")
+    except ContentNode.DoesNotExist:
+        raise ValidationError(
+            {
+                "place_id": [
+                    _(f"Topic with id '{place_id}' not found"),
+                ],
+            },
+            code="not_found",
+        )
+
+    contentnode_ct = ContentType.objects.get_for_model(ContentNode)
+
+    queryset = KPIWithTrendsPlacement.objects.filter(
+        content_type=contentnode_ct,
+        object_id=place_id,
+        topic__type="section",  # Business rule: Topic detail pages only have sections
+        topic__parent_id=topic_node.id,  # Business rule: Section's parent must be the topic
     )
 
     if topic:
@@ -615,17 +708,25 @@ def get_placements_queryset(
 ) -> Any:
     """Get KPI With Trends placements queryset based on place and optional topic.
 
+    Business Rules:
+    - Main Page and Governorate: Only returns placements with topics (type="topic")
+    - Topic detail pages: Only returns placements with sections (type="section") where parent is the topic
+
     Args:
-        place: Place type ("main" or "gov")
-        place_id: Governorate ID (required if place="gov" and gov_code is not provided)
-        topic_id: Optional topic ID to filter placements by topic
+        place: Place type ("main", "gov", or "topic")
+        place_id: Governorate ID or Topic ContentNode ID
+            - Required if place="gov" (and gov_code is not provided)
+            - Required if place="topic"
+        topic_id: Optional topic or section ID to filter placements
+            - For 'main' and 'gov': must be a topic (type="topic")
+            - For 'topic': must be a section (type="section") where parent is the topic
         gov_code: Governorate code (optional, alternative to place_id when place="gov")
 
     Returns:
         Queryset of KPIWithTrendsPlacement objects
 
     Raises:
-        ValidationError: If governorate or topic is not found
+        ValidationError: If governorate, topic, or section is not found
     """
     topic = _get_topic_if_provided(topic_id)
 
@@ -642,5 +743,16 @@ def get_placements_queryset(
                 code="required",
             )
         return _get_governorate_placements(place_id, topic, gov_code)
+    elif place == "topic":
+        if not place_id:
+            raise ValidationError(
+                {
+                    "place_id": [
+                        _("place_id is required when place='topic'"),
+                    ],
+                },
+                code="required",
+            )
+        return _get_topic_placements(place_id, topic)
 
     return KPIWithTrendsPlacement.objects.none()

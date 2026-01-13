@@ -47,7 +47,9 @@ class ContentNodeSearchProvider(BaseSearchProvider):
             "description_ar": node.description_ar,
             "parent": self._serialize_parent(node.parent),
             "rank": getattr(
-                node, "total_rank", getattr(node, "rank", None)
+                node,
+                "total_rank",
+                getattr(node, "rank", None),
             ),  # postgres results
         }
 
@@ -125,7 +127,7 @@ class ContentNodeSearchProvider(BaseSearchProvider):
             Q(search_en=search_query_en)
             | Q(search_ar=search_query_ar)
             | Q(similarity_ar__gt=0.15)  # Lower threshold for better partial matching
-            | Q(similarity_en__gt=0.15),  # Lower threshold for better partial matching
+            | Q(similarity_en__gt=0.15)  # noqa: C812
         )
 
         if "type" in filters:

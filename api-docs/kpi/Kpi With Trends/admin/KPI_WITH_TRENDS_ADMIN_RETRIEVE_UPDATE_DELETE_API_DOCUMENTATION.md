@@ -207,11 +207,11 @@ Retrieve a specific KPI With Trends by its ID. Uses cached DB values for fast re
 - `max_cached_trend_points`: Integer - Maximum number of trend points to cache. Default: 10
 - `placements`: Array - List of placement objects
   - `id`: String (ULID) - Placement identifier
-  - `place_type`: String - Type of place: `"main"` or `"gov"`
-  - `place_id`: String - ID of the place (MainPage or Governorate)
+  - `place_type`: String - Type of place: `"main"`, `"gov"`, or `"topic"`
+  - `place_id`: String - ID of the place (MainPage, Governorate, or Topic ContentNode)
   - `place_info`: Object - Additional information about the place
-  - `topic_id`: String - ID of the topic ContentNode
-  - `topic_info`: Object - Additional information about the topic
+  - `topic_id`: String - ID of the topic or section ContentNode
+  - `topic_info`: Object - Additional information about the topic or section
   - `created_at`: String - ISO 8601 datetime
   - `updated_at`: String - ISO 8601 datetime
 - `created_at`: String - ISO 8601 datetime (read-only)
@@ -323,11 +323,6 @@ Update a specific KPI With Trends. PUT requires all fields, PATCH allows partial
   "placements": [
     {
       "place": "main",
-      "topic_id": "01JDQKTOPIC00000000001"
-    },
-    {
-      "place": "gov",
-      "place_id": "01JDQKGOV000000000001",
       "topic_id": "01JDQKTOPIC00000000001"
     }
   ]
@@ -754,8 +749,11 @@ fetch(`/api/v1/kpis/with-trends/admin/${kpiId}/`, {
    - `placements` field behavior:
      - PUT: Required, must contain at least one placement
      - PATCH: Optional, if provided replaces all existing placements, if omitted keeps existing placements
-   - Maximum 8 KPI With Trends per place per topic combination
+   - Maximum 8 KPI With Trends per place per topic/section combination
    - When updating, the current KPI With Trends is excluded from the placement limit count
+   - Business rules apply:
+     - Main Page and Governorate: Only topics (type="topic") are allowed in placements
+     - Topic detail pages: Only sections (type="section") where parent is the topic are allowed in placements
 6. **Delete Endpoint**:
    - Deletes the KPI With Trends and all associated placements
    - Returns 204 No Content on success

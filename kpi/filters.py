@@ -177,17 +177,23 @@ class KPIFilter(django_filters.FilterSet):
 class KPIWithTrendsFilter(django_filters.FilterSet):
     """Filters for KPI With Trends list endpoint.
 
+    Business Rules:
+    - Main Page and Governorate: Can only have placements with topics (type="topic")
+    - Topic detail pages: Can only have placements with sections (type="section") where parent is the topic
+
     Supported query params:
-    - place: string (optional) - Filter by placement type: 'main' or 'gov'
-    - place_id: string (optional) - ID of MainPage or Governorate (required if place is provided)
-    - topic_id: string (optional) - ID of the topic ContentNode
+    - place: string (optional) - Filter by placement type: 'main', 'gov', or 'topic'
+    - place_id: string (optional) - ID of MainPage, Governorate, or Topic ContentNode (required for 'gov' and 'topic')
+    - topic_id: string (optional) - ID of the topic or section ContentNode
+      - For 'main' and 'gov': must be a topic (type="topic")
+      - For 'topic': must be a section (type="section") where parent is the topic
     - search: string (optional) - Search in name_en, name_ar, description_en, description_ar, superset_chart_id
 
     Examples:
     - Filter by place only: ?place=main
-    - Filter by topic only: ?topic_id=01JDQKTOPIC00000000001
-    - Filter by place + topic: ?place=main&place_id=01JDQKMAINPAGE0000000001&topic_id=01JDQKTOPIC00000000001
-    - Filter by governorate + topic: ?place=gov&place_id=01JDQKGOV000000000001&topic_id=01JDQKTOPIC00000000001
+    - Filter by topic/section only: ?topic_id=01JDQKTOPIC00000000001
+    - Filter by place + topic/section: ?place=main&place_id=01JDQKMAINPAGE0000000001&topic_id=01JDQKTOPIC00000000001
+    - Filter by topic detail page: ?place=topic&place_id=01JDQKTOPIC00000000001&topic_id=01JDQKSECTION0000000001
     """
 
     place = django_filters.CharFilter(method="filter_by_place")
@@ -214,50 +220,89 @@ class KPIWithTrendsFilter(django_filters.FilterSet):
         name: str,
         value: str,
     ) -> QuerySet[KPIWithTrends]:
-        """Filter KPI With Trends by placement type (main or gov)."""
+        """Filter KPI With Trends by placement type (main, gov, or topic)."""
         if not value:
             return queryset
 
         place = value.lower()
 
         if place == "main":
-            # Get MainPage content type
-            mainpage_ct = ContentType.objects.get_for_model(MainPage)
-            # Get all MainPage IDs (should be only one)
-            mainpage_ids = MainPage.objects.values_list("id", flat=True)
-            # Filter KPIWithTrends that have placements on MainPage
-            placement_ids = KPIWithTrendsPlacement.objects.filter(
-                content_type=mainpage_ct,
-                object_id__in=[str(mid) for mid in mainpage_ids],
-            ).values_list("kpi_with_trends_id", flat=True)
-            return queryset.filter(id__in=placement_ids)
-
+            return self._filter_by_main_place(queryset)
         elif place == "gov":
-            # Get place_id from request (optional for gov)
-            place_id = self.request.query_params.get("place_id")
-            gov_ct = ContentType.objects.get_for_model(Governorate)
-            if not place_id:
-                # If place=gov but no place_id, return all KPIs connected to any governorate
-                placement_ids = KPIWithTrendsPlacement.objects.filter(
-                    content_type=gov_ct,
-                ).values_list("kpi_with_trends_id", flat=True)
-                return queryset.filter(id__in=placement_ids)
-
-            # Get Governorate by id
-            try:
-                Governorate.objects.get(id=place_id)
-            except Governorate.DoesNotExist:
-                return KPIWithTrends.objects.none()
-
-            # Filter KPIWithTrends that have placements on this Governorate
-            placement_ids = KPIWithTrendsPlacement.objects.filter(
-                content_type=gov_ct,
-                object_id=place_id,
-            ).values_list("kpi_with_trends_id", flat=True)
-            return queryset.filter(id__in=placement_ids)
+            return self._filter_by_gov_place(queryset)
+        elif place == "topic":
+            return self._filter_by_topic_place(queryset)
 
         # Invalid place type
         return KPIWithTrends.objects.none()
+
+    def _filter_by_main_place(
+        self: "KPIWithTrendsFilter",
+        queryset: QuerySet[KPIWithTrends],
+    ) -> QuerySet[KPIWithTrends]:
+        """Filter by Main Page place."""
+        mainpage_ct = ContentType.objects.get_for_model(MainPage)
+        mainpage_ids = MainPage.objects.values_list("id", flat=True)
+        # Business rule: Main Page only has topics
+        placement_ids = KPIWithTrendsPlacement.objects.filter(
+            content_type=mainpage_ct,
+            object_id__in=[str(mid) for mid in mainpage_ids],
+            topic__type="topic",
+        ).values_list("kpi_with_trends_id", flat=True)
+        return queryset.filter(id__in=placement_ids)
+
+    def _filter_by_gov_place(
+        self: "KPIWithTrendsFilter",
+        queryset: QuerySet[KPIWithTrends],
+    ) -> QuerySet[KPIWithTrends]:
+        """Filter by Governorate place."""
+        place_id = self.request.query_params.get("place_id")
+        gov_ct = ContentType.objects.get_for_model(Governorate)
+
+        if not place_id:
+            # Business rule: Governorate only has topics
+            placement_ids = KPIWithTrendsPlacement.objects.filter(
+                content_type=gov_ct,
+                topic__type="topic",
+            ).values_list("kpi_with_trends_id", flat=True)
+            return queryset.filter(id__in=placement_ids)
+
+        try:
+            Governorate.objects.get(id=place_id)
+        except Governorate.DoesNotExist:
+            return KPIWithTrends.objects.none()
+
+        # Business rule: Governorate only has topics
+        placement_ids = KPIWithTrendsPlacement.objects.filter(
+            content_type=gov_ct,
+            object_id=place_id,
+            topic__type="topic",
+        ).values_list("kpi_with_trends_id", flat=True)
+        return queryset.filter(id__in=placement_ids)
+
+    def _filter_by_topic_place(
+        self: "KPIWithTrendsFilter",
+        queryset: QuerySet[KPIWithTrends],
+    ) -> QuerySet[KPIWithTrends]:
+        """Filter by Topic detail page place."""
+        place_id = self.request.query_params.get("place_id")
+        if not place_id:
+            return KPIWithTrends.objects.none()
+
+        try:
+            topic_node = ContentNode.objects.get(id=place_id, type="topic")
+        except ContentNode.DoesNotExist:
+            return KPIWithTrends.objects.none()
+
+        contentnode_ct = ContentType.objects.get_for_model(ContentNode)
+        # Business rule: Topic detail pages only have sections, and section's parent must be the topic
+        placement_ids = KPIWithTrendsPlacement.objects.filter(
+            content_type=contentnode_ct,
+            object_id=place_id,
+            topic__type="section",
+            topic__parent_id=topic_node.id,
+        ).values_list("kpi_with_trends_id", flat=True)
+        return queryset.filter(id__in=placement_ids)
 
     def filter_by_place_id(
         self: "KPIWithTrendsFilter",
@@ -265,53 +310,88 @@ class KPIWithTrendsFilter(django_filters.FilterSet):
         name: str,
         value: str,
     ) -> QuerySet[KPIWithTrends]:
-        """Filter by place_id (MainPage or Governorate ID).
+        """Filter by place_id (MainPage, Governorate, or Topic ContentNode ID).
 
         This works in conjunction with filter_by_place.
         If place=main, filters by MainPage ID.
         If place=gov, filters by Governorate ID.
+        If place=topic, filters by Topic ContentNode ID.
         """
         if not value:
             return queryset
 
-        # Get place type from request
         place = self.request.query_params.get("place", "").lower()
 
         if place == "main":
-            # Get MainPage content type
-            mainpage_ct = ContentType.objects.get_for_model(MainPage)
-            # Verify MainPage exists
-            try:
-                MainPage.objects.get(id=value)
-            except MainPage.DoesNotExist:
-                return KPIWithTrends.objects.none()
-
-            # Filter KPIWithTrends that have placements on this MainPage
-            placement_ids = KPIWithTrendsPlacement.objects.filter(
-                content_type=mainpage_ct,
-                object_id=value,
-            ).values_list("kpi_with_trends_id", flat=True)
-            return queryset.filter(id__in=placement_ids)
-
+            return self._filter_by_main_place_id(queryset, value)
         elif place == "gov":
-            # Get Governorate content type
-            gov_ct = ContentType.objects.get_for_model(Governorate)
-            # Verify Governorate exists
-            try:
-                Governorate.objects.get(id=value)
-            except Governorate.DoesNotExist:
-                return KPIWithTrends.objects.none()
-
-            # Filter KPIWithTrends that have placements on this Governorate
-            placement_ids = KPIWithTrendsPlacement.objects.filter(
-                content_type=gov_ct,
-                object_id=value,
-            ).values_list("kpi_with_trends_id", flat=True)
-            return queryset.filter(id__in=placement_ids)
+            return self._filter_by_gov_place_id(queryset, value)
+        elif place == "topic":
+            return self._filter_by_topic_place_id(queryset, value)
 
         # If place is not specified, we can't determine which model to use
-        # Return queryset as is (no filtering)
         return queryset
+
+    def _filter_by_main_place_id(
+        self: "KPIWithTrendsFilter",
+        queryset: QuerySet[KPIWithTrends],
+        place_id: str,
+    ) -> QuerySet[KPIWithTrends]:
+        """Filter by MainPage ID."""
+        mainpage_ct = ContentType.objects.get_for_model(MainPage)
+        try:
+            MainPage.objects.get(id=place_id)
+        except MainPage.DoesNotExist:
+            return KPIWithTrends.objects.none()
+
+        # Business rule: Main Page only has topics
+        placement_ids = KPIWithTrendsPlacement.objects.filter(
+            content_type=mainpage_ct,
+            object_id=place_id,
+            topic__type="topic",
+        ).values_list("kpi_with_trends_id", flat=True)
+        return queryset.filter(id__in=placement_ids)
+
+    def _filter_by_gov_place_id(
+        self: "KPIWithTrendsFilter",
+        queryset: QuerySet[KPIWithTrends],
+        place_id: str,
+    ) -> QuerySet[KPIWithTrends]:
+        """Filter by Governorate ID."""
+        gov_ct = ContentType.objects.get_for_model(Governorate)
+        try:
+            Governorate.objects.get(id=place_id)
+        except Governorate.DoesNotExist:
+            return KPIWithTrends.objects.none()
+
+        # Business rule: Governorate only has topics
+        placement_ids = KPIWithTrendsPlacement.objects.filter(
+            content_type=gov_ct,
+            object_id=place_id,
+            topic__type="topic",
+        ).values_list("kpi_with_trends_id", flat=True)
+        return queryset.filter(id__in=placement_ids)
+
+    def _filter_by_topic_place_id(
+        self: "KPIWithTrendsFilter",
+        queryset: QuerySet[KPIWithTrends],
+        place_id: str,
+    ) -> QuerySet[KPIWithTrends]:
+        """Filter by Topic ContentNode ID."""
+        contentnode_ct = ContentType.objects.get_for_model(ContentNode)
+        try:
+            topic_node = ContentNode.objects.get(id=place_id, type="topic")
+        except ContentNode.DoesNotExist:
+            return KPIWithTrends.objects.none()
+
+        # Business rule: Topic detail pages only have sections, and section's parent must be the topic
+        placement_ids = KPIWithTrendsPlacement.objects.filter(
+            content_type=contentnode_ct,
+            object_id=place_id,
+            topic__type="section",
+            topic__parent_id=topic_node.id,
+        ).values_list("kpi_with_trends_id", flat=True)
+        return queryset.filter(id__in=placement_ids)
 
     def filter_by_topic(
         self: "KPIWithTrendsFilter",
@@ -319,19 +399,46 @@ class KPIWithTrendsFilter(django_filters.FilterSet):
         name: str,
         value: str,
     ) -> QuerySet[KPIWithTrends]:
-        """Filter KPI With Trends by topic ID."""
+        """Filter KPI With Trends by topic or section ID.
+
+        Business rules enforced:
+        - If place="main" or "gov": only accepts topics (type="topic")
+        - If place="topic": only accepts sections (type="section") where parent is the topic
+        """
         if not value:
             return queryset
 
-        # Verify topic exists and is a topic
+        # Get place type from request to enforce business rules
+        place = self.request.query_params.get("place", "").lower()
+        place_id = self.request.query_params.get("place_id")
+
+        # Verify content node exists and is a topic or section
         try:
-            topic = ContentNode.objects.get(id=value, type="topic")
+            content_node = ContentNode.objects.get(
+                id=value,
+                type__in=["topic", "section"],
+            )
         except ContentNode.DoesNotExist:
             return KPIWithTrends.objects.none()
 
-        # Filter KPIWithTrends that have placements with this topic
+        # Enforce business rules based on place type
+        if place in ["main", "gov"]:
+            # Business rule: Main Page and Governorate can only have topics
+            if content_node.type != "topic":
+                return KPIWithTrends.objects.none()
+
+        elif place == "topic":
+            # Business rule: Topic detail pages can only have sections
+            if content_node.type != "section":
+                return KPIWithTrends.objects.none()
+
+            # Business rule: Section's parent must be the topic (place_id)
+            if place_id and content_node.parent_id != place_id:
+                return KPIWithTrends.objects.none()
+
+        # Filter KPIWithTrends that have placements with this topic/section
         placement_ids = KPIWithTrendsPlacement.objects.filter(
-            topic=topic,
+            topic=content_node,
         ).values_list("kpi_with_trends_id", flat=True)
         return queryset.filter(id__in=placement_ids)
 

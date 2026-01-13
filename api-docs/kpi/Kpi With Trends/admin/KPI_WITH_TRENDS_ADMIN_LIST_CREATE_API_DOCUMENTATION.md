@@ -107,23 +107,28 @@ List all KPI With Trends with pagination, filtering, and search capabilities. Us
 
   - Filter by placement type
   - Optional
-  - Valid values: `"main"`, `"gov"`
-  - If `place=main`, returns all KPI With Trends placed on main page
-  - If `place=gov`, returns all KPI With Trends placed on any governorate (or specific governorate if `place_id` is provided)
+  - Valid values: `"main"`, `"gov"`, `"topic"`
+  - If `place=main`, returns all KPI With Trends placed on main page (only topics)
+  - If `place=gov`, returns all KPI With Trends placed on any governorate (or specific governorate if `place_id` is provided) (only topics)
+  - If `place=topic`, returns all KPI With Trends placed on topic detail pages (only sections)
   - If not provided, returns all KPI With Trends
 
 - `place_id` (String)
 
-  - ID of MainPage or Governorate
+  - ID of MainPage, Governorate, or Topic ContentNode
   - Optional
   - Required when `place=gov` to filter by specific governorate
+  - Required when `place=topic` to filter by specific topic
   - Not needed when `place=main` (only one main page exists)
   - No error codes (conditional field)
 
 - `topic_id` (String)
-  - ID of the topic ContentNode
+  - ID of the topic or section ContentNode
   - Optional
-  - Filters KPI With Trends by the topic they are associated with
+  - Filters KPI With Trends by the topic or section they are associated with
+  - Business rules apply:
+    - For `place="main"` or `"gov"`: must be a topic (type="topic")
+    - For `place="topic"`: must be a section (type="section") where parent is the topic
   - No error codes (optional field)
 
 **Validation Rules:**
@@ -143,18 +148,20 @@ List all KPI With Trends with pagination, filtering, and search capabilities. Us
 
 3. **Filter Validation**
 
-   - `place`: Must be one of: `"main"`, `"gov"` (if provided)
-   - `place_id`: Required when `place=gov` for specific governorate filtering
-   - `topic_id`: Must be a valid topic ContentNode ID (if provided)
+   - `place`: Must be one of: `"main"`, `"gov"`, `"topic"` (if provided)
+   - `place_id`: Required when `place=gov` or `place=topic` for specific filtering
+   - `topic_id`: Must be a valid topic or section ContentNode ID (if provided)
 
 #### Business Rules
 
 1. **Placement Filtering**
 
-   - `place="main"`: Returns KPI With Trends placed on the main page
-   - `place="gov"`: Returns KPI With Trends placed on any governorate (or specific one if `place_id` provided)
-   - `place="gov"&place_id="..."`: Returns KPI With Trends placed on specific governorate
-   - `topic_id="..."`: Returns KPI With Trends associated with specific topic
+   - `place="main"`: Returns KPI With Trends placed on the main page (only topics, type="topic")
+   - `place="gov"`: Returns KPI With Trends placed on any governorate (or specific one if `place_id` provided) (only topics, type="topic")
+   - `place="topic"&place_id="..."`: Returns KPI With Trends placed on topic detail pages (only sections, type="section" where parent is the topic)
+   - `topic_id="..."`: Returns KPI With Trends associated with specific topic or section
+     - For `place="main"` or `"gov"`: `topic_id` must be a topic (type="topic")
+     - For `place="topic"`: `topic_id` must be a section (type="section") where parent is the topic
    - Filters can be combined: `place=main&topic_id=...` returns KPI With Trends for a topic on main page
 
 2. **Search**
@@ -305,11 +312,11 @@ List all KPI With Trends with pagination, filtering, and search capabilities. Us
   - `placements_count`: Integer - Number of placements for this KPI With Trends
   - `placements`: Array - List of placement objects
     - `id`: String (ULID) - Placement identifier
-    - `place_type`: String - Type of place: `"main"` or `"gov"`
-    - `place_id`: String - ID of the place (MainPage or Governorate)
+    - `place_type`: String - Type of place: `"main"`, `"gov"`, or `"topic"`
+    - `place_id`: String - ID of the place (MainPage, Governorate, or Topic ContentNode)
     - `place_info`: Object - Additional information about the place
-    - `topic_id`: String - ID of the topic ContentNode
-    - `topic_info`: Object - Additional information about the topic
+    - `topic_id`: String - ID of the topic or section ContentNode
+    - `topic_info`: Object - Additional information about the topic or section
     - `created_at`: String - ISO 8601 datetime
     - `updated_at`: String - ISO 8601 datetime
   - `created_at`: String - ISO 8601 datetime
@@ -537,27 +544,29 @@ Each placement object in the `placements` array must have:
 
 - `place` (String, required)
 
-  - Must be one of: `"main"`, `"gov"`
+  - Must be one of: `"main"`, `"gov"`, `"topic"`
   - Error codes:
     - `required`: "This field is required."
-    - `invalid_choice`: "Invalid choice. Must be one of: main, gov"
+    - `invalid_choice`: "Invalid choice. Must be one of: main, gov, topic"
 
 - `place_id` (String, conditional)
 
-  - Required when `place` is `"gov"`
+  - Required when `place` is `"gov"` or `"topic"`
   - Optional when `place` is `"main"` (only one main page exists, automatically used if not provided)
   - Must be a valid entity ID that exists in the system
   - Error codes:
-    - `required`: "place_id is required when place='gov'"
-    - `invalid`: "MainPage with id '{place_id}' not found" or "Governorate with id '{place_id}' not found"
+    - `required`: "place_id is required when place='gov'" or "place_id is required when place='topic'"
+    - `invalid`: "MainPage with id '{place_id}' not found", "Governorate with id '{place_id}' not found", or "Topic with id '{place_id}' not found"
 
 - `topic_id` (String, required)
   - Must be provided
-  - Must be a valid topic ContentNode ID that exists in the system
-  - Must be of type `"topic"`
+  - Must be a valid topic or section ContentNode ID that exists in the system
+  - Business rules:
+    - For `place="main"` or `"gov"`: must be of type `"topic"`
+    - For `place="topic"`: must be of type `"section"` where parent is the topic (place_id)
   - Error codes:
     - `required`: "This field is required."
-    - `invalid`: "Topic with id '{topic_id}' not found" or "ContentNode with id '{topic_id}' is not a topic"
+    - `invalid`: "Topic with id '{topic_id}' not found", "ContentNode with id '{topic_id}' is not a topic", "Section with id '{topic_id}' not found", or "Section with id '{topic_id}' is not a child of topic '{place_id}'"
 
 #### Create Business Rules
 
@@ -570,14 +579,19 @@ Each placement object in the `placements` array must have:
 2. **Placement Validation**
 
    - At least one placement is required
-   - Maximum 8 KPI With Trends per place per topic combination
+   - Maximum 8 KPI With Trends per place per topic/section combination
    - For `place="main"`, `place_id` is optional (only one main page exists)
    - For `place="gov"`, `place_id` is required
+   - For `place="topic"`, `place_id` is required (must be a topic ContentNode)
    - `topic_id` is always required
    - Entity must exist and be of the correct type:
      - `place="main"`: MainPage entity (automatically resolved if `place_id` not provided)
      - `place="gov"`: Governorate entity
-     - `topic_id`: ContentNode with type `"topic"`
+     - `place="topic"`: Topic ContentNode (type="topic")
+     - `topic_id`: ContentNode with type `"topic"` (for main/gov) or `"section"` (for topic, where parent is place_id)
+   - Business rules:
+     - Main Page and Governorate: Only topics (type="topic") are allowed
+     - Topic detail pages: Only sections (type="section") where parent is the topic are allowed
 
 3. **Caching**
 
@@ -835,7 +849,39 @@ fetch("/api/v1/kpis/with-trends/admin/?topic_id=01JDQKTOPIC00000000001", {
   });
 ```
 
-### 5. Combined Filters
+### 5. Filter by Topic Detail Page
+
+```javascript
+// Filter KPI With Trends on topic detail pages (sections only)
+fetch(
+  "/api/v1/kpis/with-trends/admin/?place=topic&place_id=01JDQKTOPIC00000000001",
+  {
+    headers: {
+      Authorization: "Bearer <access_token>",
+    },
+  }
+)
+  .then((response) => response.json())
+  .then((data) => {
+    console.log("Topic detail page KPI With Trends:", data.data.results);
+  });
+
+// Filter by specific section on topic detail page
+fetch(
+  "/api/v1/kpis/with-trends/admin/?place=topic&place_id=01JDQKTOPIC00000000001&topic_id=01JDQKSECTION0000000001",
+  {
+    headers: {
+      Authorization: "Bearer <access_token>",
+    },
+  }
+)
+  .then((response) => response.json())
+  .then((data) => {
+    console.log("Section KPI With Trends:", data.data.results);
+  });
+```
+
+### 6. Combined Filters
 
 ```javascript
 // Filter by place and topic
@@ -853,7 +899,7 @@ fetch(
   });
 ```
 
-### 6. Create a KPI With Trends
+### 7. Create a KPI With Trends
 
 ```javascript
 const kpiWithTrendsData = {
@@ -877,6 +923,11 @@ const kpiWithTrendsData = {
       place: "gov",
       place_id: "01JDQKGOV000000000001",
       topic_id: "01JDQKTOPIC00000000001",
+    },
+    {
+      place: "topic",
+      place_id: "01JDQKTOPIC00000000001",
+      topic_id: "01JDQKSECTION0000000001",
     },
   ],
 };
@@ -915,9 +966,13 @@ fetch("/api/v1/kpis/with-trends/admin/", {
 8. Maximum 8 KPI With Trends allowed per place per topic combination
 9. For `place="main"`, `place_id` is optional (only one main page exists)
 10. For `place="gov"`, `place_id` is required
-11. `topic_id` is always required in placements
-12. Cached values are used for fast page loading; full trend data is fetched on-demand when user expands the card
-13. All responses are wrapped by middleware:
+11. For `place="topic"`, `place_id` is required (must be a topic ContentNode)
+12. `topic_id` is always required in placements
+13. **Business Rules**:
+    - Main Page and Governorate: Only topics (type="topic") are allowed in placements
+    - Topic detail pages: Only sections (type="section") where parent is the topic are allowed in placements
+14. Cached values are used for fast page loading; full trend data is fetched on-demand when user expands the card
+15. All responses are wrapped by middleware:
     - Success responses: `{success: true, data: ...}`
     - Error responses: `{success: false, error: ...}`
-14. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
+16. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error

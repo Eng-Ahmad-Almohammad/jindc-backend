@@ -49,7 +49,9 @@ class DashboardSearchProvider(BaseSearchProvider):
             "is_published": dashboard.is_published,
             "parent": self._serialize_entity(entity),
             "rank": getattr(
-                dashboard, "total_rank", getattr(dashboard, "rank", None)
+                dashboard,
+                "total_rank",
+                getattr(dashboard, "rank", None),
             ),  # postgres results
         }
 
@@ -169,7 +171,7 @@ class DashboardSearchProvider(BaseSearchProvider):
             Q(search_en=search_query_en)
             | Q(search_ar=search_query_ar)
             | Q(similarity_ar__gt=0.15)  # Lower threshold for better partial matching
-            | Q(similarity_en__gt=0.15),  # Lower threshold for better partial matching
+            | Q(similarity_en__gt=0.15)  # noqa: C812
         )
 
         if "is_published" in filters:

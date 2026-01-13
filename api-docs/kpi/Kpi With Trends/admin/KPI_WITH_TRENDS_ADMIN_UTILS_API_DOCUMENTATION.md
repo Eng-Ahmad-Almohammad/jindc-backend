@@ -72,13 +72,29 @@ Authorization: Bearer <access_token>
 
 **Permission:** `kpi.kpiwithtrends.create_kpiwithtrends` with `EMPLOYEE` access context
 
-Returns places (main page and governorates) with their available topics for KPI With Trends placement. A topic is available for a place if the (place, topic) combination has less than 8 KPI With Trends.
+**Query Parameters:**
+
+- `place_type` (String, optional)
+  - Filter by placement type
+  - Valid values: `"main"`, `"gov"`, `"topic"`, or `"all"`
+  - Default: `"main"`
+  - If `place_type=main`, returns only main page with available topics
+  - If `place_type=gov`, returns only governorates with available topics
+  - If `place_type=topic`, returns only topics with available sections
+  - If `place_type=all`, returns all places (main, governorates, and topics)
+
+Returns places (main page, governorates, and topics) with their available topics or sections for KPI With Trends placement. A topic/section is available for a place if the (place, topic/section) combination has less than 8 KPI With Trends.
+
+**Business Rules:**
+
+- Main Page and Governorate: Only topics (type="topic") are available
+- Topic detail pages: Only sections (type="section") where parent is the topic are available
 
 This endpoint is useful for populating placement selection in the frontend. The response is grouped by place, making it easy for users to:
 
-1. Select a place (main page or governorate)
-2. See which topics are available for that place
-3. Select a topic
+1. Select a place (main page, governorate, or topic)
+2. See which topics or sections are available for that place
+3. Select a topic or section
 
 **Response (200 OK):**
 
@@ -140,6 +156,31 @@ This endpoint is useful for populating placement selection in the frontend. The 
           }
         ]
       }
+    ],
+    "topics": [
+      {
+        "id": "01JDQKTOPIC00000000001",
+        "name_en": "Economy",
+        "name_ar": "الاقتصاد",
+        "sections": [
+          {
+            "id": "01JDQKSECTION0000000001",
+            "name_en": "GDP",
+            "name_ar": "الناتج المحلي الإجمالي",
+            "current_count": 2,
+            "available": true,
+            "max_allowed": 8
+          },
+          {
+            "id": "01JDQKSECTION0000000002",
+            "name_en": "Inflation",
+            "name_ar": "التضخم",
+            "current_count": 0,
+            "available": true,
+            "max_allowed": 8
+          }
+        ]
+      }
     ]
   }
 }
@@ -161,19 +202,34 @@ This endpoint is useful for populating placement selection in the frontend. The 
     - `max_allowed`: Integer - Always `8` (maximum KPI With Trends per place per topic)
 
 - `governorates`: Array - List of governorates with available topics
+
   - `id`: String (ULID) - Governorate ID
   - `name_en`: String - Governorate name in English
   - `name_ar`: String - Governorate name in Arabic
   - `topics`: Array - List of available topics for this governorate
     - Same structure as topics in `main`
 
+- `topics`: Array - List of topics with available sections (for topic detail pages)
+  - `id`: String (ULID) - Topic ID
+  - `name_en`: String - Topic name in English
+  - `name_ar`: String - Topic name in Arabic
+  - `sections`: Array - List of available sections for this topic
+    - `id`: String (ULID) - Section ID
+    - `name_en`: String - Section name in English
+    - `name_ar`: String - Section name in Arabic
+    - `current_count`: Integer - Number of KPI With Trends currently placed for this (topic, section) combination
+    - `available`: Boolean - Always `true` (only available sections are returned)
+    - `max_allowed`: Integer - Always `8` (maximum KPI With Trends per place per section)
+
 **Business Rules:**
 
-1. Only places with at least one available topic are returned
-2. Only topics with less than 8 KPI With Trends for a specific (place, topic) combination are returned
-3. If a (place, topic) combination has exactly 8 KPI With Trends, it will not appear in the response
-4. The `main` object will be `null` if there are no available topics for the main page
-5. Empty arrays are returned for governorates with no available topics
+1. **Main Page and Governorate**: Only topics (type="topic") are returned
+2. **Topic detail pages**: Only sections (type="section") where parent is the topic are returned
+3. Only places with at least one available topic/section are returned
+4. Only topics/sections with less than 8 KPI With Trends for a specific (place, topic/section) combination are returned
+5. If a (place, topic/section) combination has exactly 8 KPI With Trends, it will not appear in the response
+6. The `main` object will be `null` if there are no available topics for the main page
+7. Empty arrays are returned for governorates/topics with no available topics/sections
 
 **Error Responses:**
 
@@ -223,7 +279,7 @@ This endpoint is useful for populating placement selection in the frontend. The 
 
 **Permission:** `kpi.kpiwithtrends.list_kpiwithtrends` with `EMPLOYEE` access context
 
-Returns a list of unique topics that have at least one KPI With Trends placement. This endpoint is useful for populating dropdowns in the frontend when filtering or searching for KPI With Trends by topic.
+Returns a list of unique topics and sections that have at least one KPI With Trends placement, separated into `topics` and `sections` arrays. This endpoint is useful for populating dropdowns in the frontend when filtering or searching for KPI With Trends by topic or section.
 
 **Response (200 OK):**
 
@@ -247,6 +303,18 @@ Returns a list of unique topics that have at least one KPI With Trends placement
         "name_en": "Education",
         "name_ar": "التعليم"
       }
+    ],
+    "sections": [
+      {
+        "id": "01JDQKSECTION0000000001",
+        "name_en": "GDP",
+        "name_ar": "الناتج المحلي الإجمالي"
+      },
+      {
+        "id": "01JDQKSECTION0000000002",
+        "name_en": "Inflation",
+        "name_ar": "التضخم"
+      }
     ]
   }
 }
@@ -254,16 +322,23 @@ Returns a list of unique topics that have at least one KPI With Trends placement
 
 **Field Descriptions:**
 
-- `topics`: Array - List of topics that have KPI With Trends placements
+- `topics`: Array - List of topics (type="topic") that have KPI With Trends placements
+
   - `id`: String (ULID) - Topic ID
   - `name_en`: String - Topic name in English
   - `name_ar`: String - Topic name in Arabic
 
+- `sections`: Array - List of sections (type="section") that have KPI With Trends placements
+  - `id`: String (ULID) - Section ID
+  - `name_en`: String - Section name in English
+  - `name_ar`: String - Section name in Arabic
+
 **Business Rules:**
 
-1. Only topics that have at least one KPI With Trends placement are returned
-2. Topics are sorted alphabetically by `name_en`
-3. Empty array is returned if no topics have KPI With Trends placements
+1. Only topics and sections that have at least one KPI With Trends placement are returned
+2. Topics and sections are sorted alphabetically by `name_en`
+3. Empty arrays are returned if no topics or sections have KPI With Trends placements
+4. Topics and sections are returned in separate arrays for clarity
 
 **Error Responses:**
 
@@ -549,6 +624,7 @@ Fetches real-time data from a Superset chart for preview purposes before creatin
 ### 1. Get Available Placements for KPI With Trends Creation
 
 ```javascript
+// Get all available placements (default: place_type=main)
 fetch("/api/v1/kpis/with-trends/admin/available-placements/", {
   headers: {
     Authorization: "Bearer <access_token>",
@@ -571,10 +647,60 @@ fetch("/api/v1/kpis/with-trends/admin/available-placements/", {
         console.log("Available topics:", gov.topics);
       });
 
+      // Show topics with available sections (for topic detail pages)
+      placements.topics.forEach((topic) => {
+        console.log(`Topic: ${topic.name_en}`);
+        console.log("Available sections:", topic.sections);
+      });
+
       // Use this data to populate dropdowns in the creation form
     } else {
       console.error("Error:", data.error);
     }
+  });
+
+// Get only main page placements
+fetch("/api/v1/kpis/with-trends/admin/available-placements/?place_type=main", {
+  headers: {
+    Authorization: "Bearer <access_token>",
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    // Only main page data will be returned
+  });
+
+// Get only governorate placements
+fetch("/api/v1/kpis/with-trends/admin/available-placements/?place_type=gov", {
+  headers: {
+    Authorization: "Bearer <access_token>",
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    // Only governorates data will be returned
+  });
+
+// Get only topic detail page placements (sections)
+fetch("/api/v1/kpis/with-trends/admin/available-placements/?place_type=topic", {
+  headers: {
+    Authorization: "Bearer <access_token>",
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    // Only topics with sections data will be returned
+  });
+
+// Get all placements (main, governorates, and topics)
+fetch("/api/v1/kpis/with-trends/admin/available-placements/?place_type=all", {
+  headers: {
+    Authorization: "Bearer <access_token>",
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    // All placement types will be returned
   });
 ```
 
@@ -707,14 +833,18 @@ fetch("/api/v1/kpis/with-trends/admin/available-placements/", {
 2. Topic IDs are ULIDs (Universally Unique Lexicographically Sortable Identifiers)
 3. All endpoints require `EMPLOYEE` access context
 4. **Available Placements Endpoint**:
-   - Only returns places with at least one available topic
-   - Only returns topics with less than 8 KPI With Trends for the (place, topic) combination
-   - Empty arrays/objects are returned for places with no available topics
+   - Only returns places with at least one available topic/section
+   - Only returns topics/sections with less than 8 KPI With Trends for the (place, topic/section) combination
+   - Empty arrays/objects are returned for places with no available topics/sections
    - The `main` object will be `null` if there are no available topics for the main page
+   - Business rules:
+     - Main Page and Governorate: Only topics (type="topic") are returned
+     - Topic detail pages: Only sections (type="section") where parent is the topic are returned
 5. **Available Topics Endpoint**:
-   - Only returns topics that have at least one KPI With Trends placement
-   - Topics are sorted alphabetically by `name_en`
-   - Empty array is returned if no topics have placements
+   - Returns both topics and sections that have at least one KPI With Trends placement
+   - Topics and sections are returned in separate arrays (`topics` and `sections`)
+   - Topics and sections are sorted alphabetically by `name_en`
+   - Empty arrays are returned if no topics or sections have placements
 6. **Preview Chart Endpoint**:
    - Does not create any records in the database
    - Fetches real-time data from Superset
