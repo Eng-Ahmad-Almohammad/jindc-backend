@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Any, Dict, Optional, Type
 
 from django.contrib.contenttypes.models import ContentType
+from django.db.models import Count, Q
 from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status
@@ -577,9 +578,15 @@ class KPIWithTrendsAdminListCreateView(ListCreateAPIView):
     Uses cached DB values for fast response. No Superset calls.
     Requires EMPLOYEE context with appropriate permissions.
 
+    Business Rules:
+    - Main Page and Governorate: Can only have placements with topics (type="topic")
+    - Topic detail pages: Can only have placements with sections (type="section")
+      where the section's parent is the topic
+
     Supports:
     - Pagination: limit/offset (default limit: 20)
     - Search: name_en, name_ar, description_en, description_ar, superset_chart_id
+    - Filtering by place, topic_id, and search
     """
 
     queryset = (
@@ -647,6 +654,13 @@ class KPIWithTrendsAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
 
     Uses cached DB values for fast response. No Superset calls.
     Requires EMPLOYEE context with appropriate permissions.
+
+    Business Rules (enforced during update):
+    - Main Page and Governorate: Can only have placements with topics (type="topic")
+    - Topic detail pages: Can only have placements with sections (type="section")
+      where the section's parent is the topic
+
+    When updating, the serializer validates placements according to these business rules.
     """
 
     queryset = KPIWithTrends.objects.all().prefetch_related(
@@ -739,31 +753,50 @@ class KPIWithTrendsAdminAvailableTopicsView(APIView):
         self: "KPIWithTrendsAdminAvailableTopicsView",
         request: Request,
     ) -> Response:
-        """Return list of topics that have KPI With Trends placements."""
-        # Get all unique topic IDs from placements
+        """Return list of topics and sections that have KPI With Trends placements."""
+        # Get all unique topic/section IDs from placements
         topic_ids = KPIWithTrendsPlacement.objects.values_list(
             "topic_id",
             flat=True,
         ).distinct()
 
-        # Get topics
+        # Get topics and sections separately
         topics = ContentNode.objects.filter(
             id__in=topic_ids,
             type="topic",
         ).order_by("name_en")
 
-        # Serialize topics
+        sections = ContentNode.objects.filter(
+            id__in=topic_ids,
+            type="section",
+        ).order_by("name_en")
+
+        # Serialize topics and sections separately
         topics_data = [
             {
                 "id": str(topic.id),
+                "type": "topic",
                 "name_en": topic.name_en,
                 "name_ar": topic.name_ar,
             }
             for topic in topics
         ]
 
+        sections_data = [
+            {
+                "id": str(section.id),
+                "type": "section",
+                "name_en": section.name_en,
+                "name_ar": section.name_ar,
+            }
+            for section in sections
+        ]
+
         return Response(
-            topics_data,
+            {
+                "topics": topics_data,
+                "sections": sections_data,
+            },
             status=status.HTTP_200_OK,
         )
 
@@ -773,6 +806,9 @@ class KPIWithTrendsAdminAvailablePlacementsView(APIView):
 
     Returns places (main page and governorates) with their available topics.
     A topic is available for a place if the (place, topic) combination has less than 8 KPIs.
+
+    Note: For Main Page and Governorate pages, we show topics.
+    For Topic detail pages, sections are shown (handled separately).
 
     This endpoint is useful for populating placement selection in the frontend.
     The response is grouped by place, making it easy for users to:
@@ -794,92 +830,368 @@ class KPIWithTrendsAdminAvailablePlacementsView(APIView):
             ),
         ]
 
-    def get(
+    def _build_topic_dict(
         self: "KPIWithTrendsAdminAvailablePlacementsView",
-        request: Request,
-    ) -> Response:
-        """Return available (place, topic) combinations grouped by place."""
-        result = {}
+        topic: ContentNode,
+        current_count: int,
+    ) -> dict:
+        """Build topic dictionary."""
+        return {
+            "id": str(topic.id),
+            "type": "topic",
+            "name_en": topic.name_en,
+            "name_ar": topic.name_ar,
+            "current_count": current_count,
+            "available": True,
+            "max_allowed": 8,
+        }
 
-        # Get all topics (we'll check availability for each place)
-        all_topics = ContentNode.objects.filter(type="topic").order_by("name_en")
+    def _build_section_dict(
+        self: "KPIWithTrendsAdminAvailablePlacementsView",
+        section: ContentNode,
+        current_count: int,
+    ) -> dict:
+        """Build section dictionary."""
+        return {
+            "id": str(section.id),
+            "type": "section",
+            "name_en": section.name_en,
+            "name_ar": section.name_ar,
+            "current_count": current_count,
+            "available": True,
+            "max_allowed": 8,
+        }
 
-        # Get content types
-        mainpage_ct = ContentType.objects.get_for_model(MainPage)
-        gov_ct = ContentType.objects.get_for_model(Governorate)
+    def _get_placements_for_main_and_govs(
+        self: "KPIWithTrendsAdminAvailablePlacementsView",
+        mainpage_ct: ContentType,
+        gov_ct: ContentType,
+        main_page: MainPage | None,
+        all_governorates: list[Governorate],
+        topic_ids: list[str],
+    ) -> tuple[dict, dict]:
+        """Get all placements for main page and governorates in bulk."""
+        main_page_placements = {}
+        gov_placements = {}
 
-        # Process Main Page
-        main_page = MainPage.objects.first()
-        if main_page:
-            available_topics = []
-            for topic in all_topics:
-                # Count existing KPI With Trends for this (main, topic) combination
-                current_count = KPIWithTrendsPlacement.objects.filter(
-                    content_type=mainpage_ct,
-                    object_id=str(main_page.id),
-                    topic=topic,
-                ).count()
+        if not main_page and not all_governorates:
+            return main_page_placements, gov_placements
 
-                # Topic is available if less than 8 KPIs
-                if current_count < 8:
-                    available_topics.append(
-                        {
-                            "id": str(topic.id),
-                            "name_en": topic.name_en,
-                            "name_ar": topic.name_ar,
-                            "current_count": current_count,
-                            "available": True,
-                            "max_allowed": 8,
-                        },
-                    )
+        # Get all placements in one query
+        all_placements = (
+            KPIWithTrendsPlacement.objects.filter(
+                Q(content_type=mainpage_ct) | Q(content_type=gov_ct),
+                topic_id__in=topic_ids,
+            )
+            .values("content_type_id", "object_id", "topic_id")
+            .annotate(count=Count("id"))
+        )
 
+        # Organize by place
+        for placement in all_placements:
+            ct_id = placement["content_type_id"]
+            obj_id = placement["object_id"]
+            topic_id = placement["topic_id"]
+            count = placement["count"]
+
+            if ct_id == mainpage_ct.id and main_page and obj_id == str(main_page.id):
+                main_page_placements[topic_id] = count
+            elif ct_id == gov_ct.id:
+                if obj_id not in gov_placements:
+                    gov_placements[obj_id] = {}
+                gov_placements[obj_id][topic_id] = count
+
+        return main_page_placements, gov_placements
+
+    def _get_placements_for_topics(
+        self: "KPIWithTrendsAdminAvailablePlacementsView",
+        contentnode_ct: ContentType,
+        topic_ids: list[str],
+        section_ids: list[str],
+    ) -> dict:
+        """Get all placements for topics (where place=Topic) in bulk."""
+        if not section_ids:
+            return {}
+
+        topic_placements = {}
+        topic_section_placements = (
+            KPIWithTrendsPlacement.objects.filter(
+                content_type=contentnode_ct,
+                object_id__in=topic_ids,
+                topic_id__in=section_ids,
+            )
+            .values("object_id", "topic_id")
+            .annotate(count=Count("id"))
+        )
+
+        for placement in topic_section_placements:
+            topic_id_str = placement["object_id"]
+            section_id = placement["topic_id"]
+            count = placement["count"]
+            if topic_id_str not in topic_placements:
+                topic_placements[topic_id_str] = {}
+            topic_placements[topic_id_str][section_id] = count
+
+        return topic_placements
+
+    def _process_main_page(
+        self: "KPIWithTrendsAdminAvailablePlacementsView",
+        result: dict,
+        main_page: MainPage,
+        all_topics: list[ContentNode],
+        main_page_placements: dict,
+    ) -> None:
+        """Process main page."""
+        available_topics = [
+            self._build_topic_dict(topic, main_page_placements.get(topic.id, 0))
+            for topic in all_topics
+            if main_page_placements.get(topic.id, 0) < 8
+        ]
+        if available_topics:
+            result["main"] = {
+                "id": str(main_page.id),
+                "name_en": "Main Page",
+                "name_ar": "الصفحة الرئيسية",
+                "topics": available_topics,
+            }
+
+    def _process_governorates(
+        self: "KPIWithTrendsAdminAvailablePlacementsView",
+        result: dict,
+        all_topics: list[ContentNode],
+        all_governorates: list[Governorate],
+        gov_placements: dict,
+    ) -> None:
+        """Process governorates."""
+        if "governorates" not in result:
+            result["governorates"] = []
+        for governorate in all_governorates:
+            gov_id_str = str(governorate.id)
+            gov_placements_for_gov = gov_placements.get(gov_id_str, {})
+            available_topics = [
+                self._build_topic_dict(topic, gov_placements_for_gov.get(topic.id, 0))
+                for topic in all_topics
+                if gov_placements_for_gov.get(topic.id, 0) < 8
+            ]
             if available_topics:
-                result["main"] = {
-                    "id": str(main_page.id),
-                    "name_en": "Main Page",
-                    "name_ar": "الصفحة الرئيسية",
-                    "topics": available_topics,
-                }
-
-        # Process Governorates
-        for governorate in Governorate.objects.all().order_by("name_en"):
-            available_topics = []
-            for topic in all_topics:
-                # Count existing KPI With Trends for this (governorate, topic) combination
-                current_count = KPIWithTrendsPlacement.objects.filter(
-                    content_type=gov_ct,
-                    object_id=str(governorate.id),
-                    topic=topic,
-                ).count()
-
-                # Topic is available if less than 8 KPIs
-                if current_count < 8:
-                    available_topics.append(
-                        {
-                            "id": str(topic.id),
-                            "name_en": topic.name_en,
-                            "name_ar": topic.name_ar,
-                            "current_count": current_count,
-                            "available": True,
-                            "max_allowed": 8,
-                        },
-                    )
-
-            # Only include governorate if it has at least one available topic
-            if available_topics:
-                result["governorates"] = result.get("governorates", [])
                 result["governorates"].append(
                     {
-                        "id": str(governorate.id),
+                        "id": gov_id_str,
                         "name_en": governorate.name_en,
                         "name_ar": governorate.name_ar,
                         "topics": available_topics,
                     },
                 )
 
+    def _process_topics_with_sections(
+        self: "KPIWithTrendsAdminAvailablePlacementsView",
+        result: dict,
+        all_topics: list[ContentNode],
+        topic_ids: list[str],
+        contentnode_ct: ContentType,
+    ) -> None:
+        """Process topics with their available sections."""
+        if "topics" not in result:
+            result["topics"] = []
+        # Bulk fetch all sections for all topics in one query
+        all_sections = list(
+            ContentNode.objects.filter(
+                type="section",
+                parent_id__in=topic_ids,
+            )
+            .order_by("parent_id", "name_en")
+            .only("id", "name_en", "name_ar", "parent_id"),
+        )
+
+        # Organize sections by topic
+        sections_by_topic = {}
+        for section in all_sections:
+            parent_id = section.parent_id
+            if parent_id not in sections_by_topic:
+                sections_by_topic[parent_id] = []
+            sections_by_topic[parent_id].append(section)
+
+        # Bulk fetch all placements for topics (where place=Topic) in one query
+        section_ids = [section.id for section in all_sections]
+        topic_placements = self._get_placements_for_topics(
+            contentnode_ct,
+            [str(topic.id) for topic in all_topics],
+            section_ids,
+        )
+
+        # Process Topics (showing their available sections)
+        for topic in all_topics:
+            sections = sections_by_topic.get(topic.id, [])
+            if not sections:
+                continue
+
+            topic_id_str = str(topic.id)
+            topic_placements_for_topic = topic_placements.get(topic_id_str, {})
+            available_sections = [
+                self._build_section_dict(
+                    section,
+                    topic_placements_for_topic.get(section.id, 0),
+                )
+                for section in sections
+                if topic_placements_for_topic.get(section.id, 0) < 8
+            ]
+
+            if available_sections:
+                result["topics"].append(
+                    {
+                        "id": topic_id_str,
+                        "name_en": topic.name_en,
+                        "name_ar": topic.name_ar,
+                        "sections": available_sections,
+                    },
+                )
+
+    def _process_main_page_filtered(
+        self: "KPIWithTrendsAdminAvailablePlacementsView",
+        result: dict,
+        all_topics: list[ContentNode],
+        topic_ids: list[str],
+        mainpage_ct: ContentType,
+        gov_ct: ContentType,
+    ) -> None:
+        """Process main page when filtered."""
+        main_page = MainPage.objects.first()
+        if main_page:
+            main_page_placements, _ = self._get_placements_for_main_and_govs(
+                mainpage_ct,
+                gov_ct,
+                main_page,
+                [],
+                topic_ids,
+            )
+            self._process_main_page(result, main_page, all_topics, main_page_placements)
+
+    def _process_governorates_filtered(
+        self: "KPIWithTrendsAdminAvailablePlacementsView",
+        result: dict,
+        all_topics: list[ContentNode],
+        topic_ids: list[str],
+        mainpage_ct: ContentType,
+        gov_ct: ContentType,
+    ) -> None:
+        """Process governorates when filtered."""
+        all_governorates = list(
+            Governorate.objects.all()
+            .order_by("name_en")
+            .only("id", "name_en", "name_ar"),
+        )
+
+        if all_governorates:
+            _, gov_placements = self._get_placements_for_main_and_govs(
+                mainpage_ct,
+                gov_ct,
+                None,
+                all_governorates,
+                topic_ids,
+            )
+            self._process_governorates(
+                result,
+                all_topics,
+                all_governorates,
+                gov_placements,
+            )
+
+    def _process_topics_filtered(
+        self: "KPIWithTrendsAdminAvailablePlacementsView",
+        result: dict,
+        all_topics: list[ContentNode],
+        topic_ids: list[str],
+        contentnode_ct: ContentType,
+    ) -> None:
+        """Process topics when filtered."""
+        self._process_topics_with_sections(
+            result,
+            all_topics,
+            topic_ids,
+            contentnode_ct,
+        )
+
+    def get(
+        self: "KPIWithTrendsAdminAvailablePlacementsView",
+        request: Request,
+    ) -> Response:
+        """Return available (place, topic/section) combinations grouped by place.
+
+        Query parameters:
+        - place_type: Filter by place type - "main" (default), "gov", "topic", or "all"
+
+        Response structure:
+        - main: Topics available for Main Page
+        - governorates: Topics available for each Governorate
+        - topics: Topics with their available sections (for Topic detail pages)
+        """
+        # Get filter parameter - default to "main" for better performance
+        place_type = request.query_params.get("place_type", "main").lower()
+
+        result = {}
+
+        # Get all topics once and evaluate
+        all_topics = list(
+            ContentNode.objects.filter(type="topic")
+            .order_by("name_en")
+            .only(
+                "id",
+                "name_en",
+                "name_ar",
+            ),
+        )
+        topic_ids = [topic.id for topic in all_topics]
+
+        if not topic_ids:
+            # Return empty structure - serializer accepts missing fields
+            return Response({}, status=status.HTTP_200_OK)
+
+        # Get content types
+        mainpage_ct = ContentType.objects.get_for_model(MainPage)
+        gov_ct = ContentType.objects.get_for_model(Governorate)
+        contentnode_ct = ContentType.objects.get_for_model(ContentNode)
+
+        # Process based on place_type filter
+        if place_type in ("all", "main"):
+            self._process_main_page_filtered(
+                result,
+                all_topics,
+                topic_ids,
+                mainpage_ct,
+                gov_ct,
+            )
+
+        if place_type in ("all", "gov"):
+            self._process_governorates_filtered(
+                result,
+                all_topics,
+                topic_ids,
+                mainpage_ct,
+                gov_ct,
+            )
+
+        if place_type in ("all", "topic"):
+            self._process_topics_filtered(
+                result,
+                all_topics,
+                topic_ids,
+                contentnode_ct,
+            )
+
+        # Ensure result has proper structure for serializer
+        # Only include fields that have data (serializer accepts missing fields)
+        # The serializer expects: main (dict or None), governorates (list), topics (list)
+        final_result = {}
+        if "main" in result and result["main"]:
+            final_result["main"] = result["main"]
+        if "governorates" in result and result["governorates"]:
+            final_result["governorates"] = result["governorates"]
+        if "topics" in result and result["topics"]:
+            final_result["topics"] = result["topics"]
+
         # Serialize and return
         response_serializer = KPIWithTrendsAvailablePlacementsResponseSerializer(
-            data=result,
+            data=final_result,
         )
         response_serializer.is_valid(raise_exception=True)
 
@@ -1155,12 +1467,16 @@ class KPIWithTrendsPublicDetailView(RetrieveAPIView):
 class KPIWithTrendsPublicTopicsView(APIView):
     """Public API for listing topics that have KPI With Trends, filtered by place.
 
-    Returns only basic topic information (id, names, description, icon).
+    Business Rules:
+    - Main Page and Governorate: Only returns topics (type="topic"), not sections
+    - Topic detail pages: Only returns sections (type="section") where parent is the topic
+
+    Returns only basic topic/section information (id, names, description, icon).
     Does NOT include KPI data to save bandwidth.
 
     Query parameters:
-    - place: "main" or "gov" (required)
-    - place_id: ID of governorate (required if place="gov" and gov_code is not provided)
+    - place: "main", "gov", or "topic" (required)
+    - place_id: ID of governorate or topic (required if place="gov" or place="topic")
     - gov_code: Code of governorate (optional, alternative to place_id when place="gov")
 
     Uses cached DB values for fast response. No authentication required.
@@ -1181,21 +1497,92 @@ class KPIWithTrendsPublicTopicsView(APIView):
         place, place_id, gov_code = validate_place_params(place, place_id, gov_code)
 
         # Get placements for this place
-        placements = get_placements_queryset(place, place_id, gov_code=gov_code)
-
-        # Get unique topics from placements
-        topic_ids = placements.values_list("topic_id", flat=True).distinct()
-
-        if not topic_ids:
+        placements = self._get_placements_for_place(place, place_id, gov_code)
+        if placements is None:
             return Response(
                 {"topics": []},
                 status=status.HTTP_200_OK,
             )
 
-        # Get topics with their metadata and sections
+        # Get unique topics/sections from placements
+        content_node_ids = placements.values_list("topic_id", flat=True).distinct()
+
+        if not content_node_ids:
+            return Response(
+                {"topics": []},
+                status=status.HTTP_200_OK,
+            )
+
+        # Build response based on place type
+        topics_data = self._build_topics_data(place, content_node_ids)
+
+        # Serialize and return
+        response_serializer = TopicsPublicResponseSerializer(
+            data={"topics": topics_data},
+        )
+        response_serializer.is_valid(raise_exception=True)
+
+        return Response(
+            response_serializer.validated_data,
+            status=status.HTTP_200_OK,
+        )
+
+    def _get_placements_for_place(
+        self: "KPIWithTrendsPublicTopicsView",
+        place: str,
+        place_id: str | None,
+        gov_code: str | None,
+    ) -> Any:
+        """Get placements queryset based on place type, enforcing business rules."""
+        if place == "main" or place == "gov":
+            placements = get_placements_queryset(place, place_id, gov_code=gov_code)
+            # Business rule: Main Page and Governorate only have topics
+            return placements.filter(topic__type="topic")
+        elif place == "topic":
+            return self._get_topic_placements(place_id)
+        return None
+
+    def _get_topic_placements(
+        self: "KPIWithTrendsPublicTopicsView",
+        place_id: str | None,
+    ) -> Any:
+        """Get placements for topic detail page."""
+        if not place_id:
+            return None
+        try:
+            topic_node = ContentNode.objects.get(id=place_id, type="topic")
+        except ContentNode.DoesNotExist:
+            return None
+
+        contentnode_ct = ContentType.objects.get_for_model(ContentNode)
+        # Business rule: Topic detail pages only have sections where parent is the topic
+        return KPIWithTrendsPlacement.objects.filter(
+            content_type=contentnode_ct,
+            object_id=place_id,
+            topic__type="section",
+            topic__parent_id=topic_node.id,
+        )
+
+    def _build_topics_data(
+        self: "KPIWithTrendsPublicTopicsView",
+        place: str,
+        content_node_ids: Any,
+    ) -> list[dict]:
+        """Build topics data based on place type."""
+        if place == "main" or place == "gov":
+            return self._build_topics_data_for_main_gov(content_node_ids)
+        elif place == "topic":
+            return self._build_sections_data_for_topic(content_node_ids)
+        return []
+
+    def _build_topics_data_for_main_gov(
+        self: "KPIWithTrendsPublicTopicsView",
+        content_node_ids: Any,
+    ) -> list[dict]:
+        """Build topics data for Main Page and Governorate."""
         topics = (
             ContentNode.objects.filter(
-                id__in=topic_ids,
+                id__in=content_node_ids,
                 type="topic",
             )
             .select_related("topic_meta")
@@ -1205,16 +1592,15 @@ class KPIWithTrendsPublicTopicsView(APIView):
             .order_by("created_at")
         )
 
-        # Build response with basic topic info and sections
         topics_data = []
         for topic in topics:
-            # Get metadata if exists
             metadata = getattr(topic, "topic_meta", None)
-
-            # Get sections for this topic
-            sections = topic.children.filter(type="section").order_by("created_at")
+            # Get sections for this topic (for display, not for KPI placement)
+            topic_sections = topic.children.filter(type="section").order_by(
+                "created_at",
+            )
             sections_data = []
-            for section in sections:
+            for section in topic_sections:
                 section_metadata = getattr(section, "section_meta", None)
                 sections_data.append(
                     {
@@ -1238,30 +1624,56 @@ class KPIWithTrendsPublicTopicsView(APIView):
                     "sections": sections_data,
                 },
             )
+        return topics_data
 
-        # Serialize and return
-        response_serializer = TopicsPublicResponseSerializer(
-            data={"topics": topics_data},
+    def _build_sections_data_for_topic(
+        self: "KPIWithTrendsPublicTopicsView",
+        content_node_ids: Any,
+    ) -> list[dict]:
+        """Build sections data for Topic detail page."""
+        sections = (
+            ContentNode.objects.filter(
+                id__in=content_node_ids,
+                type="section",
+            )
+            .select_related("section_meta")
+            .order_by("created_at")
         )
-        response_serializer.is_valid(raise_exception=True)
 
-        return Response(
-            response_serializer.validated_data,
-            status=status.HTTP_200_OK,
-        )
+        topics_data = []
+        for section in sections:
+            section_metadata = getattr(section, "section_meta", None)
+            topics_data.append(
+                {
+                    "id": str(section.id),
+                    "name_en": section.name_en,
+                    "name_ar": section.name_ar,
+                    "description_en": section.description_en or None,
+                    "description_ar": section.description_ar or None,
+                    "icon": section_metadata.icon if section_metadata else None,
+                    "sections": [],  # Sections don't have nested sections
+                },
+            )
+        return topics_data
 
 
 class KPIWithTrendsPublicTopicKPIsView(APIView):
-    """Public API for listing KPI With Trends for a specific topic, filtered by place.
+    """Public API for listing KPI With Trends for a specific topic or section, filtered by place.
 
-    Returns KPI With Trends data for a specific topic on a specific place.
-    This endpoint is called after the user selects a topic from the topics list.
+    Business Rules:
+    - Main Page and Governorate: topic_id must be a topic (type="topic")
+    - Topic detail pages: topic_id must be a section (type="section") where parent is the topic
+
+    Returns KPI With Trends data for a specific topic or section on a specific place.
+    This endpoint is called after the user selects a topic or section from the list.
 
     Query parameters:
-    - place: "main" or "gov" (required)
-    - place_id: ID of governorate (required if place="gov" and gov_code is not provided)
+    - place: "main", "gov", or "topic" (required)
+    - place_id: ID of governorate or topic (required if place="gov" or place="topic")
     - gov_code: Code of governorate (optional, alternative to place_id when place="gov")
-    - topic_id: ID of the topic (required)
+    - topic_id: ID of the topic or section (required)
+      - For 'main' and 'gov': must be a topic (type="topic")
+      - For 'topic': must be a section (type="section") where parent is the topic
 
     Uses cached DB values for fast response. No authentication required.
     """
@@ -1272,7 +1684,7 @@ class KPIWithTrendsPublicTopicKPIsView(APIView):
         self: "KPIWithTrendsPublicTopicKPIsView",
         request: Request,
     ) -> Response:
-        """Return KPI With Trends for a specific topic, filtered by place."""
+        """Return KPI With Trends for a specific topic or section, filtered by place."""
         place = request.query_params.get("place")
         place_id = request.query_params.get("place_id")
         gov_code = request.query_params.get("gov_code")
@@ -1292,12 +1704,22 @@ class KPIWithTrendsPublicTopicKPIsView(APIView):
         # Validate place parameters
         place, place_id, gov_code = validate_place_params(place, place_id, gov_code)
 
+        # Validate topic_id based on business rules
+        self._validate_topic_id_for_place(place, place_id, topic_id)
+
         # Get placements for this topic and place
         placements = get_placements_queryset(
             place,
             place_id,
             topic_id=topic_id,
             gov_code=gov_code,
+        )
+
+        # Enforce business rules in query
+        placements = self._apply_business_rules_to_placements(
+            place,
+            place_id,
+            placements,
         )
 
         # Extract KPIs from placements
@@ -1313,3 +1735,101 @@ class KPIWithTrendsPublicTopicKPIsView(APIView):
             {"kpis": kpis_data},
             status=status.HTTP_200_OK,
         )
+
+    def _validate_topic_id_for_place(
+        self: "KPIWithTrendsPublicTopicKPIsView",
+        place: str,
+        place_id: str | None,
+        topic_id: str,
+    ) -> None:
+        """Validate topic_id based on business rules."""
+        try:
+            content_node = ContentNode.objects.get(id=topic_id)
+        except ContentNode.DoesNotExist:
+            raise ValidationError(
+                {
+                    "topic_id": [
+                        _(
+                            f"ContentNode with id '{topic_id}' not found",
+                        ),
+                    ],
+                },
+                code="not_found",
+            )
+
+        if place == "main" or place == "gov":
+            # Business rule: Main Page and Governorate can only have topics
+            if content_node.type != "topic":
+                raise ValidationError(
+                    {
+                        "topic_id": [
+                            _(
+                                f"For Main Page and Governorate, topic_id must be a topic "
+                                f"(type='topic'), but found '{content_node.type}'",
+                            ),
+                        ],
+                    },
+                    code="invalid",
+                )
+        elif place == "topic":
+            # Business rule: Topic detail pages can only have sections
+            if content_node.type != "section":
+                raise ValidationError(
+                    {
+                        "topic_id": [
+                            _(
+                                f"For Topic detail pages, topic_id must be a section "
+                                f"(type='section'), but found '{content_node.type}'",
+                            ),
+                        ],
+                    },
+                    code="invalid",
+                )
+            # Business rule: Section's parent must be the topic (place_id)
+            if not place_id:
+                raise ValidationError(
+                    {
+                        "topic_id": [
+                            _(
+                                "place_id is required when place='topic' to validate section parent",
+                            ),
+                        ],
+                    },
+                    code="invalid",
+                )
+            if content_node.parent_id != place_id:
+                raise ValidationError(
+                    {
+                        "topic_id": [
+                            _(
+                                f"Section with id '{topic_id}' must be a child of topic "
+                                f"'{place_id}', but its parent is '{content_node.parent_id}'",
+                            ),
+                        ],
+                    },
+                    code="invalid",
+                )
+
+    def _apply_business_rules_to_placements(
+        self: "KPIWithTrendsPublicTopicKPIsView",
+        place: str,
+        place_id: str | None,
+        placements: Any,
+    ) -> Any:
+        """Apply business rules to placements queryset."""
+        if place == "main" or place == "gov":
+            # Business rule: Main Page and Governorate only have topics
+            return placements.filter(topic__type="topic")
+        elif place == "topic":
+            # Business rule: Topic detail pages only have sections where parent is the topic
+            if not place_id:
+                return placements.none()
+            try:
+                topic_node = ContentNode.objects.get(id=place_id, type="topic")
+            except ContentNode.DoesNotExist:
+                return placements.none()
+            return placements.filter(
+                topic__type="section",
+                topic__parent_id=topic_node.id,
+            )
+        return placements

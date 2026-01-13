@@ -57,27 +57,33 @@ These endpoints are designed for public users and do not require any authenticat
 
 **Authentication:** Not required (public endpoint)
 
-Returns a list of topics that have at least one KPI With Trends placement, filtered by place. Each topic includes basic information (id, names, descriptions, icon) and its associated sections. This endpoint is lightweight and does not include KPI data to save bandwidth.
+Returns a list of topics or sections that have at least one KPI With Trends placement, filtered by place. Each topic includes basic information (id, names, descriptions, icon) and its associated sections. This endpoint is lightweight and does not include KPI data to save bandwidth.
+
+**Business Rules:**
+
+- Main Page and Governorate: Only returns topics (type="topic"), not sections
+- Topic detail pages: Only returns sections (type="section") where parent is the topic
 
 **Query Parameters:**
 
 - `place` (String, required)
 
   - Filter by placement type
-  - Valid values: `"main"`, `"gov"`
+  - Valid values: `"main"`, `"gov"`, `"topic"`
   - Error codes:
     - `required`: "This field is required."
-    - `invalid_choice`: "Must be one of: main, gov"
+    - `invalid_choice`: "Must be one of: main, gov, topic"
 
 - `place_id` (String, conditional)
 
-  - ID of Governorate
+  - ID of Governorate or Topic ContentNode
   - Required when `place="gov"` and `gov_code` is not provided
+  - Required when `place="topic"` (must be a topic ContentNode)
   - Optional when `place="main"` (only one main page exists)
-  - Cannot be used together with `gov_code`
+  - Cannot be used together with `gov_code` when `place="gov"`
   - Error codes:
-    - `required`: "place_id or gov_code is required when place='gov'"
-    - `not_found`: "Governorate with id '{place_id}' not found"
+    - `required`: "place_id or gov_code is required when place='gov'" or "place_id is required when place='topic'"
+    - `not_found`: "Governorate with id '{place_id}' not found" or "Topic with id '{place_id}' not found"
     - `invalid`: "Cannot provide both place_id and gov_code. Use one or the other."
 
 - `gov_code` (String, conditional)
@@ -85,6 +91,7 @@ Returns a list of topics that have at least one KPI With Trends placement, filte
   - Alternative to `place_id` when `place="gov"`
   - Required when `place="gov"` and `place_id` is not provided
   - Cannot be used together with `place_id`
+  - Not applicable when `place="topic"`
   - Error codes:
     - `required`: "place_id or gov_code is required when place='gov'"
     - `not_found`: "Governorate with code '{gov_code}' not found"
@@ -95,15 +102,22 @@ Returns a list of topics that have at least one KPI With Trends placement, filte
 1. **Place Parameter Validation**
 
    - `place` is required
-   - Must be one of: `"main"`, `"gov"`
+   - Must be one of: `"main"`, `"gov"`, `"topic"`
    - If `place="gov"`, either `place_id` or `gov_code` is required (not both)
+   - If `place="topic"`, `place_id` is required (must be a topic ContentNode)
 
 2. **Place ID / Governorate Code Validation**
+
    - When `place="gov"`, either `place_id` or `gov_code` must be provided
-   - `place_id` and `gov_code` cannot be provided together
+   - When `place="topic"`, `place_id` is required (must be a topic ContentNode)
+   - `place_id` and `gov_code` cannot be provided together when `place="gov"`
    - When `place="main"`, `place_id` is optional (only one main page exists)
-   - `place_id` must be a valid Governorate ID (ULID format)
+   - `place_id` must be a valid Governorate ID (ULID format) or Topic ContentNode ID (ULID format)
    - `gov_code` must be a valid Governorate code (string)
+
+3. **Business Rules**
+   - Main Page and Governorate: Only returns topics (type="topic"), not sections
+   - Topic detail pages: Only returns sections (type="section") where parent is the topic
 
 **Response (200 OK):**
 
@@ -285,20 +299,21 @@ Returns KPI With Trends data for a specific topic, filtered by place. This endpo
 - `place` (String, required)
 
   - Filter by placement type
-  - Valid values: `"main"`, `"gov"`
+  - Valid values: `"main"`, `"gov"`, `"topic"`
   - Error codes:
     - `required`: "This field is required."
-    - `invalid_choice`: "Must be one of: main, gov"
+    - `invalid_choice`: "Must be one of: main, gov, topic"
 
 - `place_id` (String, conditional)
 
-  - ID of Governorate
+  - ID of Governorate or Topic ContentNode
   - Required when `place="gov"` and `gov_code` is not provided
+  - Required when `place="topic"` (must be a topic ContentNode)
   - Optional when `place="main"` (only one main page exists)
-  - Cannot be used together with `gov_code`
+  - Cannot be used together with `gov_code` when `place="gov"`
   - Error codes:
-    - `required`: "place_id or gov_code is required when place='gov'"
-    - `not_found`: "Governorate with id '{place_id}' not found"
+    - `required`: "place_id or gov_code is required when place='gov'" or "place_id is required when place='topic'"
+    - `not_found`: "Governorate with id '{place_id}' not found" or "Topic with id '{place_id}' not found"
     - `invalid`: "Cannot provide both place_id and gov_code. Use one or the other."
 
 - `gov_code` (String, conditional)
@@ -307,37 +322,52 @@ Returns KPI With Trends data for a specific topic, filtered by place. This endpo
   - Alternative to `place_id` when `place="gov"`
   - Required when `place="gov"` and `place_id` is not provided
   - Cannot be used together with `place_id`
+  - Not applicable when `place="topic"`
   - Error codes:
     - `required`: "place_id or gov_code is required when place='gov'"
     - `not_found`: "Governorate with code '{gov_code}' not found"
     - `invalid`: "Cannot provide both place_id and gov_code. Use one or the other."
 
 - `topic_id` (String, required)
-  - ID of the topic ContentNode
-  - Must be a valid topic that exists in the system
+  - ID of the topic or section ContentNode
+  - Must be a valid topic or section that exists in the system
+  - Business rules:
+    - For `place="main"` or `"gov"`: must be a topic (type="topic")
+    - For `place="topic"`: must be a section (type="section") where parent is the topic (place_id)
   - Error codes:
     - `required`: "This field is required."
-    - `not_found`: "Topic with id '{topic_id}' not found"
+    - `not_found`: "Topic with id '{topic_id}' not found" or "Section with id '{topic_id}' not found"
+    - `invalid`: "ContentNode with id '{topic_id}' is not a topic" or "Section with id '{topic_id}' is not a child of topic '{place_id}'"
 
 **Validation Rules:**
 
 1. **Place Parameter Validation**
 
    - `place` is required
-   - Must be one of: `"main"`, `"gov"`
+   - Must be one of: `"main"`, `"gov"`, `"topic"`
    - If `place="gov"`, either `place_id` or `gov_code` is required (not both)
+   - If `place="topic"`, `place_id` is required (must be a topic ContentNode)
 
 2. **Topic ID Validation**
 
    - `topic_id` is required
-   - Must be a valid ContentNode of type `"topic"`
+   - Must be a valid ContentNode
+   - Business rules:
+     - For `place="main"` or `"gov"`: must be a topic (type="topic")
+     - For `place="topic"`: must be a section (type="section") where parent is the topic (place_id)
 
 3. **Place ID / Governorate Code Validation**
+
    - When `place="gov"`, either `place_id` or `gov_code` must be provided
-   - `place_id` and `gov_code` cannot be provided together
+   - When `place="topic"`, `place_id` is required (must be a topic ContentNode)
+   - `place_id` and `gov_code` cannot be provided together when `place="gov"`
    - When `place="main"`, `place_id` is optional
-   - `place_id` must be a valid Governorate ID (ULID format)
+   - `place_id` must be a valid Governorate ID (ULID format) or Topic ContentNode ID (ULID format)
    - `gov_code` must be a valid Governorate code (string)
+
+4. **Business Rules**
+   - Main Page and Governorate: Only returns KPI With Trends with topics (type="topic")
+   - Topic detail pages: Only returns KPI With Trends with sections (type="section") where parent is the topic
 
 **Response (200 OK):**
 
@@ -675,6 +705,21 @@ fetch(
   });
 ```
 
+### 2c. Get Sections for a Topic Detail Page
+
+```javascript
+const topicId = "01JDQKTOPIC00000000001";
+fetch(`/api/v1/kpis/with-trends/public/topics/?place=topic&place_id=${topicId}`)
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Sections with KPIs for topic:", data.data.topics);
+      // Note: Returns sections (type="section"), not topics
+      // Display sections list to user
+    }
+  });
+```
+
 ### 3. Get KPIs for a Selected Topic (using place_id)
 
 ```javascript
@@ -711,6 +756,24 @@ fetch(url)
     if (data.success) {
       console.log("KPIs for topic:", data.data.kpis);
       // Display KPI cards to user (collapsed state with cached values)
+    }
+  });
+```
+
+### 3c. Get KPIs for a Selected Section on Topic Detail Page
+
+```javascript
+const topicId = "01JDQKTOPIC00000000001"; // The topic (place_id)
+const sectionId = "01JDQKSECTION0000000001"; // The section (topic_id)
+fetch(
+  `/api/v1/kpis/with-trends/public/topic-kpis/?place=topic&place_id=${topicId}&topic_id=${sectionId}`
+)
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("KPIs for section:", data.data.kpis);
+      // Display KPI cards to user (collapsed state with cached values)
+      // Note: topic_id is actually a section ID when place="topic"
     }
   });
 ```
@@ -778,17 +841,24 @@ fetch("/api/v1/kpis/with-trends/public/topics/?place=main")
 2. KPI With Trends IDs are ULIDs (Universally Unique Lexicographically Sortable Identifiers)
 3. **No authentication required** - All endpoints are public and accessible without tokens
 4. **Topics Endpoint** (`/with-trends/public/topics/`):
-   - Returns only basic topic information (no KPI data) to save bandwidth
+   - Returns only basic topic/section information (no KPI data) to save bandwidth
    - Includes sections for each topic
-   - Topics are ordered by `created_at`
-   - Sections are ordered by `created_at`
+   - Business rules:
+     - Main Page and Governorate: Only returns topics (type="topic")
+     - Topic detail pages: Only returns sections (type="section") where parent is the topic
+   - Topics/sections are ordered by `created_at`
    - When filtering by governorate (`place="gov"`), you can use either `place_id` (ULID) or `gov_code` (string code like "AM", "IR")
+   - When filtering by topic (`place="topic"`), you must provide `place_id` (topic ContentNode ID)
    - `place_id` and `gov_code` cannot be used together
 5. **Topic KPIs Endpoint** (`/with-trends/public/topic-kpis/`):
-   - Returns KPI data for a specific topic and place
+   - Returns KPI data for a specific topic or section and place
    - Uses cached values for fast response
-   - Called when user selects a topic from the topics list
+   - Called when user selects a topic or section from the list
+   - Business rules:
+     - Main Page and Governorate: `topic_id` must be a topic (type="topic")
+     - Topic detail pages: `topic_id` must be a section (type="section") where parent is the topic
    - When filtering by governorate (`place="gov"`), you can use either `place_id` (ULID) or `gov_code` (string code like "AM", "IR")
+   - When filtering by topic (`place="topic"`), you must provide `place_id` (topic ContentNode ID)
    - `place_id` and `gov_code` cannot be used together
 6. **Detail Endpoint** (`/with-trends/public/<id>/`):
    - Fetches real-time data from Superset when user clicks on a KPI card

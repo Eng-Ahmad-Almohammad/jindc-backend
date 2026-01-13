@@ -48,7 +48,9 @@ class GovernorateSearchProvider(BaseSearchProvider):
             "code": governorate.code,
             "parent": self._serialize_region(governorate.region),
             "rank": getattr(
-                governorate, "total_rank", getattr(governorate, "rank", None)
+                governorate,
+                "total_rank",
+                getattr(governorate, "rank", None),
             ),  # postgres results
         }
 
@@ -152,7 +154,7 @@ class GovernorateSearchProvider(BaseSearchProvider):
         if len(query.strip()) <= 4:
             filter_q |= (
                 Q(
-                    name_en__icontains=query
+                    name_en__icontains=query,
                 )  # Fallback for short partial matches like "nor" -> "North"
                 | Q(name_ar__icontains=query)  # Fallback for short partial matches
                 | Q(description_en__icontains=query)  # Also search in descriptions

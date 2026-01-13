@@ -291,9 +291,10 @@ class AvailablePlacementsResponseSerializer(serializers.Serializer):
 
 
 class AvailableTopicForPlaceSerializer(serializers.Serializer):
-    """Serializer for available topic within a place."""
+    """Serializer for available topic or section within a place."""
 
     id = serializers.CharField()
+    type = serializers.CharField()  # "topic" or "section"
     name_en = serializers.CharField()
     name_ar = serializers.CharField()
     current_count = serializers.IntegerField()
@@ -302,22 +303,35 @@ class AvailableTopicForPlaceSerializer(serializers.Serializer):
 
 
 class PlaceWithAvailableTopicsSerializer(serializers.Serializer):
-    """Serializer for a place with its available topics."""
+    """Serializer for a place with its available topics and sections."""
 
     id = serializers.CharField()
     name_en = serializers.CharField()
     name_ar = serializers.CharField()
-    topics = AvailableTopicForPlaceSerializer(many=True, required=False)
+    topics = AvailableTopicForPlaceSerializer(
+        many=True,
+        required=False,
+    )  # Contains both topics and sections
+
+
+class TopicWithAvailableSectionsSerializer(serializers.Serializer):
+    """Serializer for a topic with its available sections."""
+
+    id = serializers.CharField()
+    name_en = serializers.CharField()
+    name_ar = serializers.CharField()
+    sections = AvailableTopicForPlaceSerializer(many=True, required=False)
 
 
 class KPIWithTrendsAvailablePlacementsResponseSerializer(serializers.Serializer):
     """Serializer for available KPI With Trends placements response.
 
-    Groups placements by place (main/governorates), showing available topics for each place.
+    Groups placements by place (main/governorates/topics), showing available topics and sections.
     """
 
     main = PlaceWithAvailableTopicsSerializer(required=False)
     governorates = PlaceWithAvailableTopicsSerializer(many=True, required=False)
+    topics = TopicWithAvailableSectionsSerializer(many=True, required=False)
 
 
 class KPICreateUpdateSerializer(serializers.ModelSerializer):
@@ -828,6 +842,8 @@ class KPIWithTrendsPlacementSerializer(serializers.ModelSerializer):
             return "main"
         elif content_type.model == "governorate":
             return "gov"
+        elif content_type.model == "contentnode":
+            return "topic"
         return "unknown"
 
     def get_place_info(
@@ -858,7 +874,7 @@ class KPIWithTrendsPlacementSerializer(serializers.ModelSerializer):
         self: "KPIWithTrendsPlacementSerializer",
         obj: KPIWithTrendsPlacement,
     ) -> dict | None:
-        """Get basic information about the topic."""
+        """Get basic information about the topic or section."""
         topic = obj.topic
         if topic is None:
             return None
@@ -1046,27 +1062,33 @@ class KPIWithTrendsPlacementDataSerializer(serializers.Serializer):
     """Serializer for placement data within KPI With Trends creation.
 
     Placement structure:
-    - place: "main" or "gov" (required)
-    - place_id: ID of MainPage or Governorate (optional for 'main', required for 'gov')
-    - topic_id: ID of the topic (required)
+    - place: "main", "gov", or "topic" (required)
+    - place_id: ID of MainPage, Governorate, or Topic ContentNode
+      (optional for 'main', required for 'gov' and 'topic')
+    - topic_id: ID of the topic or section ContentNode (required)
+      - For 'main' and 'gov': must be a topic (type="topic")
+      - For 'topic': must be a section (type="section") where parent is the topic
 
     Note: For 'main', place_id is optional since there's only one MainPage instance.
     """
 
     place = serializers.ChoiceField(
-        choices=["main", "gov"],
-        help_text="Place type: 'main' or 'gov'",
+        choices=["main", "gov", "topic"],
+        help_text="Place type: 'main', 'gov', or 'topic'",
     )
     place_id = serializers.CharField(
         required=False,
         allow_blank=False,
         allow_null=True,
-        help_text="ID of MainPage or Governorate (optional for 'main', required for 'gov')",
+        help_text=(
+            "ID of MainPage, Governorate, or Topic ContentNode "
+            "(optional for 'main', required for 'gov' and 'topic')"
+        ),
     )
     topic_id = serializers.CharField(
         required=True,
         allow_blank=False,
-        help_text="ID of the topic ContentNode",
+        help_text="ID of the topic or section ContentNode",
     )
 
     def validate(self: "KPIWithTrendsPlacementDataSerializer", attrs: dict) -> dict:
@@ -1078,8 +1100,8 @@ class KPIWithTrendsPlacementDataSerializer(serializers.Serializer):
         # Validate place_id based on place type
         self._validate_place_id(place, place_id)
 
-        # Validate topic_id
-        self._validate_topic_id(topic_id)
+        # Validate topic_id based on business rules
+        self._validate_topic_id(topic_id, place, place_id)
 
         return attrs
 
@@ -1090,49 +1112,150 @@ class KPIWithTrendsPlacementDataSerializer(serializers.Serializer):
     ) -> None:
         """Validate place_id based on place type."""
         if place == "main":
-            # For main, place_id is optional - we'll use the single MainPage instance
-            if place_id:
-                try:
-                    MainPage.objects.get(id=place_id)
-                except MainPage.DoesNotExist:
-                    raise serializers.ValidationError(
-                        {"place_id": [_(f"MainPage with id '{place_id}' not found")]},
-                        code="invalid",
-                    )
+            self._validate_main_place_id(place_id)
         elif place == "gov":
-            # For gov, place_id is required
-            if not place_id:
-                raise serializers.ValidationError(
-                    {"place_id": [_("place_id is required when place='gov'")]},
-                    code="invalid",
-                )
+            self._validate_gov_place_id(place_id)
+        elif place == "topic":
+            self._validate_topic_place_id(place_id)
+
+    def _validate_main_place_id(
+        self: "KPIWithTrendsPlacementDataSerializer",
+        place_id: str | None,
+    ) -> None:
+        """Validate place_id for main place type."""
+        if place_id:
             try:
-                Governorate.objects.get(id=place_id)
-            except Governorate.DoesNotExist:
+                MainPage.objects.get(id=place_id)
+            except MainPage.DoesNotExist:
                 raise serializers.ValidationError(
-                    {"place_id": [_(f"Governorate with id '{place_id}' not found")]},
+                    {"place_id": [_(f"MainPage with id '{place_id}' not found")]},
                     code="invalid",
                 )
+
+    def _validate_gov_place_id(
+        self: "KPIWithTrendsPlacementDataSerializer",
+        place_id: str | None,
+    ) -> None:
+        """Validate place_id for gov place type."""
+        if not place_id:
+            raise serializers.ValidationError(
+                {"place_id": [_("place_id is required when place='gov'")]},
+                code="invalid",
+            )
+        try:
+            Governorate.objects.get(id=place_id)
+        except Governorate.DoesNotExist:
+            raise serializers.ValidationError(
+                {"place_id": [_(f"Governorate with id '{place_id}' not found")]},
+                code="invalid",
+            )
+
+    def _validate_topic_place_id(
+        self: "KPIWithTrendsPlacementDataSerializer",
+        place_id: str | None,
+    ) -> None:
+        """Validate place_id for topic place type."""
+        if not place_id:
+            raise serializers.ValidationError(
+                {"place_id": [_("place_id is required when place='topic'")]},
+                code="invalid",
+            )
+        try:
+            ContentNode.objects.get(id=place_id, type="topic")
+        except ContentNode.DoesNotExist:
+            raise serializers.ValidationError(
+                {"place_id": [_(f"Topic with id '{place_id}' not found")]},
+                code="invalid",
+            )
 
     def _validate_topic_id(
         self: "KPIWithTrendsPlacementDataSerializer",
         topic_id: str,
+        place: str,
+        place_id: str | None,
     ) -> None:
-        """Validate topic_id."""
+        """Validate topic_id based on business rules.
+
+        Business rules:
+        - Main Page and Governorate: topic_id must be a topic (type="topic")
+        - Topic detail pages: topic_id must be a section (type="section") and parent must be the topic
+        """
         try:
-            topic = ContentNode.objects.get(id=topic_id)
-            if topic.type != "topic":
+            content_node = ContentNode.objects.get(id=topic_id)
+            if content_node.type not in ["topic", "section"]:
                 raise serializers.ValidationError(
                     {
                         "topic_id": [
-                            _(f"ContentNode with id '{topic_id}' is not a topic"),
+                            _(
+                                f"ContentNode with id '{topic_id}' must be a topic or section",
+                            ),
                         ],
                     },
                     code="invalid",
                 )
+
+            # Business rule: Main Page and Governorate can only have topics
+            if place in ["main", "gov"] and content_node.type != "topic":
+                error_msg = (
+                    f"For Main Page and Governorate placements, topic_id must be a topic "
+                    f"(type='topic'), but found '{content_node.type}'"
+                )
+                raise serializers.ValidationError(
+                    {
+                        "topic_id": [
+                            _(error_msg),
+                        ],
+                    },
+                    code="invalid",
+                )
+
+            # Business rule: Topic detail pages can only have sections, and section's parent must be the topic
+            if place == "topic":
+                if content_node.type != "section":
+                    raise serializers.ValidationError(
+                        {
+                            "topic_id": [
+                                _(
+                                    f"For Topic detail page placements, topic_id must be a section "
+                                    f"(type='section'), but found '{content_node.type}'",
+                                ),
+                            ],
+                        },
+                        code="invalid",
+                    )
+                # Validate that the section's parent is the topic (place_id)
+                if not place_id:
+                    raise serializers.ValidationError(
+                        {
+                            "topic_id": [
+                                _(
+                                    "place_id is required when place='topic' to validate section parent",
+                                ),
+                            ],
+                        },
+                        code="invalid",
+                    )
+                if content_node.parent_id != place_id:
+                    raise serializers.ValidationError(
+                        {
+                            "topic_id": [
+                                _(
+                                    f"Section with id '{topic_id}' must be a child of topic "
+                                    f"'{place_id}', but its parent is '{content_node.parent_id}'",
+                                ),
+                            ],
+                        },
+                        code="invalid",
+                    )
         except ContentNode.DoesNotExist:
             raise serializers.ValidationError(
-                {"topic_id": [_(f"Topic with id '{topic_id}' not found")]},
+                {
+                    "topic_id": [
+                        _(
+                            f"ContentNode (topic or section) with id '{topic_id}' not found",
+                        ),
+                    ],
+                },
                 code="invalid",
             )
 
@@ -1140,16 +1263,16 @@ class KPIWithTrendsPlacementDataSerializer(serializers.Serializer):
 class KPIWithTrendsCreateUpdateSerializer(serializers.ModelSerializer):
     """Serializer for creating and updating KPI With Trends with placements.
 
-    A KPI With Trends can be placed on MainPage or Governorate, associated with a Topic.
+    A KPI With Trends can be placed on MainPage or Governorate, associated with a Topic or Section.
     The placements field accepts a list of placement objects, each specifying:
     - place: "main" or "gov"
     - place_id: ID of MainPage or Governorate
-    - topic_id: ID of the topic
+    - topic_id: ID of the topic or section ContentNode
 
     Example placements:
     [
         {"place": "main", "place_id": "01JDQKMAINPAGE0000000001", "topic_id": "01JDQKTOPIC00000000001"},
-        {"place": "gov", "place_id": "01JDQKGOV000000000001", "topic_id": "01JDQKTOPIC00000000002"}
+        {"place": "gov", "place_id": "01JDQKGOV000000000001", "topic_id": "01JDQKSECTION0000000001"}
     ]
     """
 
@@ -1402,63 +1525,107 @@ class KPIWithTrendsCreateUpdateSerializer(serializers.ModelSerializer):
         self: "KPIWithTrendsCreateUpdateSerializer",
         place: str,
         place_id: str | None,
-    ) -> tuple[ContentType, MainPage | Governorate]:
+    ) -> tuple[ContentType, MainPage | Governorate | ContentNode]:
         """Get place entity and content type based on place type."""
         if place == "main":
-            content_type = ContentType.objects.get_for_model(MainPage)
-            # For main, if place_id is not provided, get the single MainPage instance
-            if place_id:
-                try:
-                    place_entity = MainPage.objects.get(id=place_id)
-                except MainPage.DoesNotExist:
-                    raise serializers.ValidationError(
-                        {"placements": [_("MainPage not found")]},
-                        code="invalid_placement",
-                    )
-            else:
-                # Get the single MainPage instance
-                place_entity = MainPage.objects.first()
-                if not place_entity:
-                    raise serializers.ValidationError(
-                        {"placements": [_("MainPage does not exist")]},
-                        code="invalid_placement",
-                    )
-            return (content_type, place_entity)
-
+            return self._get_main_place_entity(place_id)
         elif place == "gov":
-            if not place_id:
-                raise serializers.ValidationError(
-                    {"placements": [_("place_id is required when place='gov'")]},
-                    code="invalid_placement",
-                )
-            content_type = ContentType.objects.get_for_model(Governorate)
-            try:
-                place_entity = Governorate.objects.get(id=place_id)
-            except Governorate.DoesNotExist:
-                raise serializers.ValidationError(
-                    {"placements": [_("Governorate not found")]},
-                    code="invalid_placement",
-                )
-            return (content_type, place_entity)
+            return self._get_gov_place_entity(place_id)
+        elif place == "topic":
+            return self._get_topic_place_entity(place_id)
 
         raise serializers.ValidationError(
-            {"placements": [_("Invalid place type. Must be 'main' or 'gov'")]},
+            {
+                "placements": [
+                    _("Invalid place type. Must be 'main', 'gov', or 'topic'"),
+                ],
+            },
             code="invalid_placement",
         )
+
+    def _get_main_place_entity(
+        self: "KPIWithTrendsCreateUpdateSerializer",
+        place_id: str | None,
+    ) -> tuple[ContentType, MainPage]:
+        """Get MainPage entity and content type."""
+        content_type = ContentType.objects.get_for_model(MainPage)
+        if place_id:
+            try:
+                place_entity = MainPage.objects.get(id=place_id)
+            except MainPage.DoesNotExist:
+                raise serializers.ValidationError(
+                    {"placements": [_("MainPage not found")]},
+                    code="invalid_placement",
+                )
+        else:
+            place_entity = MainPage.objects.first()
+            if not place_entity:
+                raise serializers.ValidationError(
+                    {"placements": [_("MainPage does not exist")]},
+                    code="invalid_placement",
+                )
+        return (content_type, place_entity)
+
+    def _get_gov_place_entity(
+        self: "KPIWithTrendsCreateUpdateSerializer",
+        place_id: str | None,
+    ) -> tuple[ContentType, Governorate]:
+        """Get Governorate entity and content type."""
+        if not place_id:
+            raise serializers.ValidationError(
+                {"placements": [_("place_id is required when place='gov'")]},
+                code="invalid_placement",
+            )
+        content_type = ContentType.objects.get_for_model(Governorate)
+        try:
+            place_entity = Governorate.objects.get(id=place_id)
+        except Governorate.DoesNotExist:
+            raise serializers.ValidationError(
+                {"placements": [_("Governorate not found")]},
+                code="invalid_placement",
+            )
+        return (content_type, place_entity)
+
+    def _get_topic_place_entity(
+        self: "KPIWithTrendsCreateUpdateSerializer",
+        place_id: str | None,
+    ) -> tuple[ContentType, ContentNode]:
+        """Get Topic ContentNode entity and content type."""
+        if not place_id:
+            raise serializers.ValidationError(
+                {"placements": [_("place_id is required when place='topic'")]},
+                code="invalid_placement",
+            )
+        content_type = ContentType.objects.get_for_model(ContentNode)
+        try:
+            place_entity = ContentNode.objects.get(id=place_id, type="topic")
+        except ContentNode.DoesNotExist:
+            raise serializers.ValidationError(
+                {"placements": [_("Topic not found")]},
+                code="invalid_placement",
+            )
+        return (content_type, place_entity)
 
     def _get_topic_entity(
         self: "KPIWithTrendsCreateUpdateSerializer",
         topic_id: str,
     ) -> ContentNode:
-        """Get topic entity."""
+        """Get topic or section entity."""
         try:
-            topic = ContentNode.objects.get(id=topic_id, type="topic")
+            content_node = ContentNode.objects.get(
+                id=topic_id,
+                type__in=["topic", "section"],
+            )
         except ContentNode.DoesNotExist:
             raise serializers.ValidationError(
-                {"placements": [_("Topic not found or is not a topic")]},
+                {
+                    "placements": [
+                        _("ContentNode (topic or section) not found or invalid type"),
+                    ],
+                },
                 code="invalid_placement",
             )
-        return topic
+        return content_node
 
     def _check_kpi_with_trends_limit_for_placement(
         self: "KPIWithTrendsCreateUpdateSerializer",
@@ -1477,7 +1644,6 @@ class KPIWithTrendsCreateUpdateSerializer(serializers.ModelSerializer):
         place = placement_data.get("place")
         place_id = placement_data.get("place_id")
         topic_id = placement_data.get("topic_id")
-
         # Get place entity and content type
         try:
             content_type, place_entity = self._get_place_entity(place, place_id)

@@ -48,7 +48,9 @@ class DatasetSearchProvider(BaseSearchProvider):
             "is_published": dataset.is_published,
             "parent": self._serialize_parent(node),
             "rank": getattr(
-                dataset, "total_rank", getattr(dataset, "rank", None)
+                dataset,
+                "total_rank",
+                getattr(dataset, "rank", None),
             ),  # postgres results
         }
 

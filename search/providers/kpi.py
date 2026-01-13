@@ -61,7 +61,9 @@ class KPISearchProvider(BaseSearchProvider):
             "unit_ar": kpi.unit_ar,
             "parent": parent,
             "rank": getattr(
-                kpi, "total_rank", getattr(kpi, "rank", None)
+                kpi,
+                "total_rank",
+                getattr(kpi, "rank", None),
             ),  # postgres results
         }
 
@@ -213,7 +215,7 @@ class KPISearchProvider(BaseSearchProvider):
             Q(search_en=search_query_en)
             | Q(search_ar=search_query_ar)
             | Q(similarity_ar__gt=0.15)  # Lower threshold for better partial matching
-            | Q(similarity_en__gt=0.15),  # Lower threshold for better partial matching
+            | Q(similarity_en__gt=0.15)  # noqa: C812
         )
 
         # Note: GenericForeignKey (placements) cannot use select_related/prefetch_related

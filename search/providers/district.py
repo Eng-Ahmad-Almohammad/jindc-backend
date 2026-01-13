@@ -48,7 +48,9 @@ class DistrictSearchProvider(BaseSearchProvider):
             "description_ar": district.description_ar,
             "parent": self._serialize_governorate(governorate),
             "rank": getattr(
-                district, "total_rank", getattr(district, "rank", None)
+                district,
+                "total_rank",
+                getattr(district, "rank", None),
             ),  # postgres results
         }
 
@@ -156,7 +158,7 @@ class DistrictSearchProvider(BaseSearchProvider):
         if len(query.strip()) <= 4:
             filter_q |= (
                 Q(
-                    name_en__icontains=query
+                    name_en__icontains=query,
                 )  # Fallback for short partial matches like "nor" -> "North"
                 | Q(name_ar__icontains=query)  # Fallback for short partial matches
                 | Q(description_en__icontains=query)  # Also search in descriptions

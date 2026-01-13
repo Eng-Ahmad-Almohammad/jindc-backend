@@ -75,7 +75,9 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
             "parent": parent,
             "topic": topic,
             "rank": getattr(
-                kpi, "total_rank", getattr(kpi, "rank", None)
+                kpi,
+                "total_rank",
+                getattr(kpi, "rank", None),
             ),  # postgres results
         }
 
@@ -124,15 +126,15 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
         self: "KPIWithTrendsSearchProvider",
         topic: Any,
     ) -> Dict[str, Any]:
-        """Serialize topic."""
+        """Serialize topic or section."""
         return {
             "id": str(topic.id),
-            "type": "topic",
+            "type": topic.type,  # "topic" or "section"
             "title_en": topic.name_en,
             "title_ar": topic.name_ar,
             "description_en": topic.description_en,
             "description_ar": topic.description_ar,
-            "parent": None,  # Topics don't have parents
+            "parent": None,  # Topics and sections don't have parents in this context
         }
 
     def _serialize_region(
@@ -219,7 +221,7 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
             Q(search_en=search_query_en)
             | Q(search_ar=search_query_ar)
             | Q(similarity_ar__gt=0.15)  # Lower threshold for better partial matching
-            | Q(similarity_en__gt=0.15),  # Lower threshold for better partial matching
+            | Q(similarity_en__gt=0.15)  # noqa: C812
         )
 
         # Note: GenericForeignKey (placements) cannot use select_related/prefetch_related
