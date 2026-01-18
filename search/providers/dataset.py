@@ -3,11 +3,13 @@
 import re
 from typing import Any, Dict, Optional
 
-from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramSimilarity
+from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramWordSimilarity
 from django.db import connection
-from django.db.models import F, Q
+from django.db.models import F, FloatField, Q
+from django.db.models.functions import Coalesce
 from django.db.models.query import QuerySet
 
+from search.utils import get_all_folder_ids_under_nodes
 from superset_integration.models import Dataset
 
 from .base import BaseSearchProvider
@@ -25,13 +27,48 @@ class DatasetSearchProvider(BaseSearchProvider):
         **filters: dict,
     ) -> list[dict]:
         """Automatically choose the right search backend based on DB engine."""
-        engine = connection.vendor  # 'postgresql' or 'sqlite'
+        engine = connection.vendor
         if engine == "postgresql":
             qs = self._search_postgres(query, limit, **filters)
         else:
             qs = self._search_sqlite(query, limit, **filters)
 
         return [self._serialize_dataset(dataset) for dataset in qs]
+
+    def _apply_category_filter(
+        self: "DatasetSearchProvider",
+        qs: QuerySet[Dataset],
+        filters: dict,
+    ) -> QuerySet[Dataset]:
+        """Filter Datasets by category (folders under topics/sections)."""
+        if "categories" not in filters:
+            return qs
+
+        category_ids = [
+            cat_id.strip()
+            for cat_id in filters["categories"].split(",")
+            if cat_id.strip()
+        ]
+        if not category_ids:
+            return qs
+
+        # Get all folder IDs under the categories (datasets are linked to folders)
+        folder_ids = get_all_folder_ids_under_nodes(category_ids)
+
+        # Also check if any category itself is a folder
+        from content.models import ContentNode
+
+        category_folder_ids = ContentNode.objects.filter(
+            id__in=category_ids,
+            type="folder",
+        ).values_list("id", flat=True)
+
+        all_folder_ids = folder_ids | set(category_folder_ids)
+
+        if not all_folder_ids:
+            return qs.none()
+
+        return qs.filter(node_id__in=all_folder_ids)
 
     def _serialize_dataset(
         self: "DatasetSearchProvider",
@@ -47,11 +84,7 @@ class DatasetSearchProvider(BaseSearchProvider):
             "superset_dataset_id": dataset.superset_dataset_id,
             "is_published": dataset.is_published,
             "parent": self._serialize_parent(node),
-            "rank": getattr(
-                dataset,
-                "total_rank",
-                getattr(dataset, "rank", None),
-            ),  # postgres results
+            "rank": getattr(dataset, "total_rank", 0.0),
         }
 
     def _serialize_parent(
@@ -80,17 +113,17 @@ class DatasetSearchProvider(BaseSearchProvider):
         limit: int = 10,
         **filters: dict,
     ) -> QuerySet[Dataset]:
-        sanitized = re.sub(r"[!&|:<']", "", query)
-        if not sanitized.strip():
+        sanitized = re.sub(r"[!&|:<']", "", query).strip()
+        if not sanitized:
             return Dataset.objects.none()
 
+        # 1. FTS Query - use prefix search for words > 3 chars
         terms = sanitized.split()
-        raw_query = " & ".join(f"{t}:*" for t in terms)
+        raw_query = " & ".join(f"{t}:*" if len(t) > 3 else t for t in terms)
 
         search_query_en = SearchQuery(raw_query, config="english", search_type="raw")
         search_query_ar = SearchQuery(raw_query, config="arabic", search_type="raw")
 
-        # Define Vectors (Simplified for clarity and language accuracy)
         vector_en = (
             SearchVector("name_en", weight="A", config="english")
             + SearchVector("node__name_en", weight="B", config="english")
@@ -102,29 +135,11 @@ class DatasetSearchProvider(BaseSearchProvider):
             + SearchVector("node__parent__name_ar", weight="C", config="arabic")
         )
 
-        # JSON Path for labels
+        # JSON Path for labels search
         escaped_query = re.escape(query)
         json_path = f'$[*].label ? (@ like_regex "{escaped_query}" flag "i")'
 
-        qs = Dataset.objects.annotate(
-            search_en=vector_en,
-            search_ar=vector_ar,
-            rank_en=SearchRank(vector_en, search_query_en),
-            rank_ar=SearchRank(vector_ar, search_query_ar),
-            similarity_ar=TrigramSimilarity("name_ar", query),
-            similarity_en=TrigramSimilarity("name_en", query),
-        ).annotate(
-            # Combine everything into one score
-            total_rank=(
-                F("rank_en") * 2.0
-                + F("rank_ar") * 2.0
-                + F("similarity_ar")
-                + F("similarity_en")
-            ),
-        )
-
         # Get datasets that match the JSONB path query (selected_columns labels)
-        # This uses the GIN index for efficient searching
         jsonb_matching_pks = list(
             Dataset.objects.extra(
                 where=["selected_columns @? %s::jsonpath"],
@@ -132,12 +147,45 @@ class DatasetSearchProvider(BaseSearchProvider):
             ).values_list("pk", flat=True),
         )
 
-        # Build Filter: FTS + Trigram + JSONB labels search
+        # 2. Annotation with Coalesce to prevent NULL issues
+        qs = Dataset.objects.annotate(
+            rank_en=Coalesce(
+                SearchRank(vector_en, search_query_en),
+                0.0,
+                output_field=FloatField(),
+            ),
+            rank_ar=Coalesce(
+                SearchRank(vector_ar, search_query_ar),
+                0.0,
+                output_field=FloatField(),
+            ),
+            word_sim_ar=Coalesce(
+                TrigramWordSimilarity(query, "name_ar"),
+                0.0,
+                output_field=FloatField(),
+            ),
+            word_sim_en=Coalesce(
+                TrigramWordSimilarity(query, "name_en"),
+                0.0,
+                output_field=FloatField(),
+            ),
+        ).annotate(
+            total_rank=(
+                (F("rank_en") + F("rank_ar"))
+                * 10.0  # Linguistic matches are top priority
+                + (F("word_sim_ar") + F("word_sim_en"))
+                * 3.0  # Word similarity is secondary
+            ),
+        )
+
+        # 3. Filtering - higher threshold to filter out prefix-only matches
+        similarity_threshold = 0.6
+
         filter_q = (
-            Q(search_en=search_query_en)  # Linguistic match (English)
-            | Q(search_ar=search_query_ar)  # Linguistic match (Arabic)
-            | Q(similarity_ar__gt=0.15)  # Trigram/Partial match (Arabic)
-            | Q(similarity_en__gt=0.15)  # Trigram/Partial match (English)
+            Q(rank_ar__gt=0.1)
+            | Q(rank_en__gt=0.1)
+            | Q(word_sim_ar__gt=similarity_threshold)
+            | Q(word_sim_en__gt=similarity_threshold)  # noqa: C812
         )
 
         # Add JSONB label match if there are any matches
@@ -151,6 +199,7 @@ class DatasetSearchProvider(BaseSearchProvider):
             is_published = val.lower() == "true" if isinstance(val, str) else val
             qs = qs.filter(is_published=is_published)
 
+        qs = self._apply_category_filter(qs, filters)
         return qs.select_related("node", "node__parent").order_by("-total_rank")[:limit]
 
     # -------------------------------------------------------
@@ -163,27 +212,24 @@ class DatasetSearchProvider(BaseSearchProvider):
         **filters: dict,
     ) -> QuerySet[Dataset]:
         """Fallback for SQLite: simple icontains search."""
-        filter_q = Q(name_en__icontains=query)
-        filter_q |= Q(name_ar__icontains=query)
-        filter_q |= Q(node__name_en__icontains=query)
-        filter_q |= Q(node__name_ar__icontains=query)
-        filter_q |= Q(node__parent__name_en__icontains=query)
-        filter_q |= Q(node__parent__name_ar__icontains=query)
-        filter_q |= Q(node__parent__parent__name_en__icontains=query)
-        filter_q |= Q(node__parent__parent__name_ar__icontains=query)
-        # Search in selected_columns labels (JSON string contains the label)
-        filter_q |= Q(selected_columns__icontains=query)
-        qs = Dataset.objects.filter(filter_q)
+        qs = Dataset.objects.filter(
+            Q(name_en__icontains=query)
+            | Q(name_ar__icontains=query)
+            | Q(node__name_en__icontains=query)
+            | Q(node__name_ar__icontains=query)
+            | Q(node__parent__name_en__icontains=query)
+            | Q(node__parent__name_ar__icontains=query)
+            | Q(selected_columns__icontains=query)  # noqa: C812
+        )
 
         if "is_published" in filters:
-            is_published = filters["is_published"]
-            if isinstance(is_published, str):
-                is_published = is_published.lower() == "true"
+            val = filters["is_published"]
+            is_published = val.lower() == "true" if isinstance(val, str) else val
             qs = qs.filter(is_published=is_published)
 
-        qs = qs.select_related(
+        qs = self._apply_category_filter(qs, filters)
+        return qs.select_related(
             "node",
             "node__parent",
             "node__parent__parent",
-        )
-        return qs.order_by("-updated_at")[:limit]
+        ).order_by("-updated_at")[:limit]

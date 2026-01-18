@@ -27,6 +27,7 @@ DEBUG_TOOLBAR_CONFIG = {
     "HIDE_DJANGO_SQL": False,
     "DISABLE_PANELS": {
         "debug_toolbar.panels.redirects.RedirectsPanel",
+        "debug_toolbar.panels.profiling.ProfilingPanel",  # Disable profiling to avoid cProfile conflicts
     },
     # Ensure panels can render even for JSON responses
     "RENDER_PANELS": True,

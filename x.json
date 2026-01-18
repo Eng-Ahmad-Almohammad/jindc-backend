@@ -1,0 +1,359 @@
+{
+  "success": true,
+  "data": {
+    "count": 26,
+    "next": "http://localhost:8000/api/v1/search/?limit=10&offset=10&q=%D8%A7%D9%84%D8%AA%D8%B6%D8%AE%D9%85",
+    "previous": null,
+    "results": [
+      {
+        "id": "01KEXWW974HSZA633BEMW6KKCK",
+        "type": "kpi_with_trends",
+        "name_en": "Test For rounding",
+        "name_ar": "تجريب التقريب",
+        "description_en": "Test",
+        "description_ar": "Test",
+        "source_en": "Test",
+        "source_ar": "Test",
+        "icon": "user",
+        "x_axis_label_en": "Test",
+        "x_axis_label_ar": "Test",
+        "y_axis_label_en": "Test",
+        "y_axis_label_ar": "Test",
+        "positive_change_color": "#123456",
+        "negative_change_color": "#123456",
+        "cached_value": 1129.89,
+        "cached_year": "2003",
+        "cached_trend_points": [
+          {
+            "date": "2003-08-13",
+            "value": "81.86"
+          },
+          {
+            "date": "2003-08-25",
+            "value": "1341.3999999999999"
+          },
+          {
+            "date": "2003-09-03",
+            "value": "167.14"
+          },
+          {
+            "date": "2003-09-05",
+            "value": "906.0799999999999"
+          },
+          {
+            "date": "2003-09-11",
+            "value": "1245.58"
+          },
+          {
+            "date": "2003-09-12",
+            "value": "826.8499999999999"
+          },
+          {
+            "date": "2003-09-19",
+            "value": "942.0899999999999"
+          },
+          {
+            "date": "2003-09-21",
+            "value": "873.4399999999999"
+          },
+          {
+            "date": "2003-09-25",
+            "value": "316.26"
+          },
+          {
+            "date": "2003-09-28",
+            "value": "1129.8899999999999"
+          }
+        ],
+        "cached_trend_color": "#123456",
+        "unit_en": "Test",
+        "unit_ar": "Test",
+        "parent": {
+          "id": "01JDQKMAINPAGE0000000001",
+          "type": "mainpage",
+          "title_en": "Main Page",
+          "title_ar": "الصفحة الرئيسية",
+          "parent": null
+        },
+        "topic": {
+          "id": "01KDMGZKQRCYGC27MCXPTEX8Q3",
+          "type": "topic",
+          "title_en": "health",
+          "title_ar": "صحة",
+          "description_en": "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed libero sapien, euismod quis velit vitae, euismod facilisis sem. Donec aacilisis sem. Donec ac tempor nisl, acilisis sem. Donec ac tempor nisl, rtor. Nulla ut Donec aacilisis sem. Doneconc ac  nisl, cilisis sem. Donec ac tempor nisl, cilisis empor nisl, acilisis sem. Donec ac tempor nisl, rtor. Nulla ut  neque.lisis sem. Donec  neque.lisis sem. Donec ac tetpor nisl, vhhehicula dgictum tortor. Nulla ut quamm neque. ut   in molli in   in mottllis justo",
+          "description_ar": "وريم ايبسوم دولار سيت أميت ,كونسيكتيتور أدايبا يسكينج أليايت,سيت دو أيوسمود تيمبورأنينج أليايت,سيت دو أيوسمود تيمبورأنينج أليايت,سيت دو لوريم ايبسوم دولار سيت أميت ,كونسيكتيتور أدايبا يسكينج أليايت,سيت دو أيوسمود تيمبورأنينج أليايت,سيت دو لوريم ايبسوم دولار سيت أميت ,كونسيكتيتور أدايبا يسكينج أليايت,سيت دو أيوسمود تيمبورأنينج أليايت,سيت دو أيوسمود تيمبوريم ايبسوم دولار سيت أميت ,كونسيكتيتور أدايبا يسكينج أليايت,سيت دو أيوسمود تيمبورأنينج أليايت,سيت دو أيوسمود تيمبورأنينج أليايت,سيت دو لوريم ايبسوم دولار سيت أميت ,كونسيكتيتور أدايبا يسكينج أليايت,سيت دو أيوسمود تيمبورأنينج أليايت,سيت دو لوريم ايبسوم دولار سيت أميت ,كونسيكتيتور أدايبا يسكينج أليايت,سيت دو أيوسمود تيمبورأنينج أليايت,سيت دو أيوسمود تيمبوريم ايبسوم دولار سيت أميت ,كونسيكتيتور أدايبا يسكينج أليايت,سيت دو أيوسمود تيمبورأنينج أليايت,سيت دو أيوسمود تيمبورأنينج أليايت,سيت دو لوريم ايبسوم دولار سيت أميت ,كونسيكتيتور أدايبا يسكينج أليايت,سيت دو أيوسمود تيمبورأنينج أليايت,سيت دو لوريم ايبسوم دولار سيت أميت ,كونسيكتيتور أدايبا يسكينج أليايت,سيت دو أيوسمود تيمبورأنينج أليايت,سيت دو أيوسمود تيمبوريم ايبسوم دولار سيت أميت ,كونسيكتيتور أدايبا يسكينج أليايت,سيت دو أيوسمود تيمبورأنينج أليايت,سيت دو أيوسمود تيمبورأنينج أليايت,سيت دو لوريم ايبسوم دولار سيت أميت ,كونسيكتيتور أدايبا يسكينج أليايت,سيت دو أيوسمود تيمبورأنينج أليايت,سيت دو لوريم ايبسوم دولار سيت أميت ,كونسيكتيتور أدايبا يسكينج أليايت,سيت دو أيوسمود تيمبورأنينج أليايت,سيت دو أيوسمود تيمب",
+          "parent": null
+        },
+        "rank": 0.1875,
+        "source": "kpi_with_trends"
+      },
+      {
+        "id": "01JDQKGOV000000000009",
+        "type": "governorate",
+        "title_en": "Karak",
+        "title_ar": "الكرك",
+        "description_en": null,
+        "description_ar": null,
+        "code": "JO-KA",
+        "parent": {
+          "id": "01JDQKREGION0000000003",
+          "type": "region",
+          "title_en": "South",
+          "title_ar": "الجنوب",
+          "description_en": "Southern region of the kingdom",
+          "description_ar": "المنطقة الجنوبية من المملكة",
+          "parent": null
+        },
+        "rank": 0.1818181872367859,
+        "source": "governorates"
+      },
+      {
+        "id": "01JDQKGOV000000000004",
+        "type": "governorate",
+        "title_en": "Mafraq",
+        "title_ar": "المفرق",
+        "description_en": null,
+        "description_ar": null,
+        "code": "JO-MA",
+        "parent": {
+          "id": "01JDQKREGION0000000001",
+          "type": "region",
+          "title_en": "North",
+          "title_ar": "الشمال",
+          "description_en": "Northern region of the kingdom",
+          "description_ar": "المنطقة الشمالية من المملكة",
+          "parent": null
+        },
+        "rank": 0.1666666716337204,
+        "source": "governorates"
+      },
+      {
+        "id": "01JDQKGOV000000000012",
+        "type": "governorate",
+        "title_en": "Aqaba",
+        "title_ar": "العقبة",
+        "description_en": null,
+        "description_ar": null,
+        "code": "JO-AQ",
+        "parent": {
+          "id": "01JDQKREGION0000000003",
+          "type": "region",
+          "title_en": "South",
+          "title_ar": "الجنوب",
+          "description_en": "Southern region of the kingdom",
+          "description_ar": "المنطقة الجنوبية من المملكة",
+          "parent": null
+        },
+        "rank": 0.1666666716337204,
+        "source": "governorates"
+      },
+      {
+        "id": "01JDQKGOV000000000003",
+        "type": "governorate",
+        "title_en": "Zarqa",
+        "title_ar": "الزرقاء",
+        "description_en": null,
+        "description_ar": null,
+        "code": "JO-AZ",
+        "parent": {
+          "id": "01JDQKREGION0000000002",
+          "type": "region",
+          "title_en": "Middle",
+          "title_ar": "الوسط",
+          "description_en": "Central region of the kingdom",
+          "description_ar": "المنطقة الوسطى من المملكة",
+          "parent": null
+        },
+        "rank": 0.1538461595773697,
+        "source": "governorates"
+      },
+      {
+        "id": "01JDQKGOV000000000008",
+        "type": "governorate",
+        "title_en": "Balqa",
+        "title_ar": "البلقاء",
+        "description_en": null,
+        "description_ar": null,
+        "code": "JO-BA",
+        "parent": {
+          "id": "01JDQKREGION0000000002",
+          "type": "region",
+          "title_en": "Middle",
+          "title_ar": "الوسط",
+          "description_en": "Central region of the kingdom",
+          "description_ar": "المنطقة الوسطى من المملكة",
+          "parent": null
+        },
+        "rank": 0.1538461595773697,
+        "source": "governorates"
+      },
+      {
+        "id": "01JDQKGOV000000000010",
+        "type": "governorate",
+        "title_en": "Tafilah",
+        "title_ar": "الطفيلة",
+        "description_en": null,
+        "description_ar": null,
+        "code": "JO-AT",
+        "parent": {
+          "id": "01JDQKREGION0000000003",
+          "type": "region",
+          "title_en": "South",
+          "title_ar": "الجنوب",
+          "description_en": "Southern region of the kingdom",
+          "description_ar": "المنطقة الجنوبية من المملكة",
+          "parent": null
+        },
+        "rank": 0.1538461595773697,
+        "source": "governorates"
+      },
+      {
+        "id": "01JDQKREGION0000000002",
+        "type": "region",
+        "title_en": "Middle",
+        "title_ar": "الوسط",
+        "description_en": "Central region of the kingdom",
+        "description_ar": "المنطقة الوسطى من المملكة",
+        "parent": null,
+        "governorates": [
+          {
+            "id": "01JDQKGOV000000000001",
+            "type": "governorate",
+            "title_en": "Amman",
+            "title_ar": "عمان",
+            "description_en": null,
+            "description_ar": null,
+            "code": "JO-AM"
+          },
+          {
+            "id": "01JDQKGOV000000000003",
+            "type": "governorate",
+            "title_en": "Zarqa",
+            "title_ar": "الزرقاء",
+            "description_en": null,
+            "description_ar": null,
+            "code": "JO-AZ"
+          },
+          {
+            "id": "01JDQKGOV000000000007",
+            "type": "governorate",
+            "title_en": "Madaba",
+            "title_ar": "مادبا",
+            "description_en": null,
+            "description_ar": null,
+            "code": "JO-MD"
+          },
+          {
+            "id": "01JDQKGOV000000000008",
+            "type": "governorate",
+            "title_en": "Balqa",
+            "title_ar": "البلقاء",
+            "description_en": null,
+            "description_ar": null,
+            "code": "JO-BA"
+          }
+        ],
+        "rank": 0.1818181872367859,
+        "source": "regions"
+      },
+      {
+        "id": "01JDQKREGION0000000001",
+        "type": "region",
+        "title_en": "North",
+        "title_ar": "الشمال",
+        "description_en": "Northern region of the kingdom",
+        "description_ar": "المنطقة الشمالية من المملكة",
+        "parent": null,
+        "governorates": [
+          {
+            "id": "01JDQKGOV000000000002",
+            "type": "governorate",
+            "title_en": "Irbid",
+            "title_ar": "إربد",
+            "description_en": null,
+            "description_ar": null,
+            "code": "JO-IR"
+          },
+          {
+            "id": "01JDQKGOV000000000004",
+            "type": "governorate",
+            "title_en": "Mafraq",
+            "title_ar": "المفرق",
+            "description_en": null,
+            "description_ar": null,
+            "code": "JO-MA"
+          },
+          {
+            "id": "01JDQKGOV000000000006",
+            "type": "governorate",
+            "title_en": "Jerash",
+            "title_ar": "جرش",
+            "description_en": null,
+            "description_ar": null,
+            "code": "JO-JA"
+          },
+          {
+            "id": "01JDQKGOV000000000005",
+            "type": "governorate",
+            "title_en": "Ajloun",
+            "title_ar": "عجلون",
+            "description_en": null,
+            "description_ar": null,
+            "code": "JO-AJ"
+          }
+        ],
+        "rank": 0.1666666716337204,
+        "source": "regions"
+      },
+      {
+        "id": "01JDQKREGION0000000003",
+        "type": "region",
+        "title_en": "South",
+        "title_ar": "الجنوب",
+        "description_en": "Southern region of the kingdom",
+        "description_ar": "المنطقة الجنوبية من المملكة",
+        "parent": null,
+        "governorates": [
+          {
+            "id": "01JDQKGOV000000000009",
+            "type": "governorate",
+            "title_en": "Karak",
+            "title_ar": "الكرك",
+            "description_en": null,
+            "description_ar": null,
+            "code": "JO-KA"
+          },
+          {
+            "id": "01JDQKGOV000000000010",
+            "type": "governorate",
+            "title_en": "Tafilah",
+            "title_ar": "الطفيلة",
+            "description_en": null,
+            "description_ar": null,
+            "code": "JO-AT"
+          },
+          {
+            "id": "01JDQKGOV000000000011",
+            "type": "governorate",
+            "title_en": "Ma'an",
+            "title_ar": "معان",
+            "description_en": null,
+            "description_ar": null,
+            "code": "JO-MN"
+          },
+          {
+            "id": "01JDQKGOV000000000012",
+            "type": "governorate",
+            "title_en": "Aqaba",
+            "title_ar": "العقبة",
+            "description_en": null,
+            "description_ar": null,
+            "code": "JO-AQ"
+          }
+        ],
+        "rank": 0.1666666716337204,
+        "source": "regions"
+      }
+    ]
+  }
+}

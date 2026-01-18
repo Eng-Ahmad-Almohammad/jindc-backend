@@ -31,6 +31,8 @@ class SearchView(APIView):
             filters["type"] = request.query_params["type"]
         if "is_published" in request.query_params:
             filters["is_published"] = request.query_params["is_published"]
+        if "categories" in request.query_params:
+            filters["categories"] = request.query_params["categories"]
 
         # Initialize paginator with default limit
         paginator = self.pagination_class()

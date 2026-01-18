@@ -3,13 +3,15 @@
 import re
 from typing import Any, Dict, Optional
 
-from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramSimilarity
+from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramWordSimilarity
 from django.db import connection
-from django.db.models import F, Q
+from django.db.models import F, FloatField, Q
+from django.db.models.functions import Coalesce
 from django.db.models.query import QuerySet
 
-from kpi.models import KPIWithTrends
+from kpi.models import KPIWithTrends, KPIWithTrendsPlacement
 
+from ..utils import get_descendant_node_ids
 from .base import BaseSearchProvider
 
 
@@ -25,7 +27,7 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
         **filters: dict,
     ) -> list[dict]:
         """Automatically choose the right search backend based on DB engine."""
-        engine = connection.vendor  # 'postgresql' or 'sqlite'
+        engine = connection.vendor
         if engine == "postgresql":
             qs = self._search_postgres(query, limit, **filters)
         else:
@@ -33,20 +35,47 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
 
         return [self._serialize_kpi_with_trends(kpi) for kpi in qs]
 
+    def _apply_category_filter(
+        self: "KPIWithTrendsSearchProvider",
+        qs: QuerySet[KPIWithTrends],
+        filters: dict,
+    ) -> QuerySet[KPIWithTrends]:
+        """Filter KPIWithTrends by category (topic/section) placement."""
+        if "categories" not in filters:
+            return qs
+
+        category_ids = [
+            cat_id.strip()
+            for cat_id in filters["categories"].split(",")
+            if cat_id.strip()
+        ]
+        if not category_ids:
+            return qs
+
+        # Include both the category nodes AND their descendants
+        descendant_ids = get_descendant_node_ids(category_ids)
+        all_node_ids = set(category_ids) | descendant_ids
+
+        kpi_ids = KPIWithTrendsPlacement.objects.filter(
+            topic_id__in=all_node_ids,
+        ).values_list("kpi_with_trends_id", flat=True)
+
+        if not kpi_ids:
+            return qs.none()
+
+        return qs.filter(id__in=kpi_ids)
+
     def _serialize_kpi_with_trends(
         self: "KPIWithTrendsSearchProvider",
         kpi: KPIWithTrends,
     ) -> Dict[str, Any]:
         """Serialize a KPI With Trends with placement and topic information."""
-        # Get first placement for context (if any)
         placement = kpi.placements.first()
         parent = None
         topic = None
 
         if placement:
-            # Serialize place (MainPage or Governorate)
             parent = self._serialize_entity(placement.place)
-            # Serialize topic
             if placement.topic:
                 topic = self._serialize_topic(placement.topic)
 
@@ -74,11 +103,7 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
             "unit_ar": kpi.unit_ar,
             "parent": parent,
             "topic": topic,
-            "rank": getattr(
-                kpi,
-                "total_rank",
-                getattr(kpi, "rank", None),
-            ),  # postgres results
+            "rank": getattr(kpi, "total_rank", 0.0),
         }
 
     def _serialize_entity(
@@ -89,7 +114,6 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
         if entity is None:
             return None
 
-        # For Governorate
         if entity.__class__.__name__ == "Governorate":
             return {
                 "id": str(entity.id),
@@ -99,12 +123,9 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
                 "description_en": getattr(entity, "description_en", None),
                 "description_ar": getattr(entity, "description_ar", None),
                 "code": getattr(entity, "code", None),
-                "parent": self._serialize_region(
-                    getattr(entity, "region", None),
-                ),
+                "parent": self._serialize_region(getattr(entity, "region", None)),
             }
 
-        # For MainPage
         if entity.__class__.__name__ == "MainPage":
             return {
                 "id": str(entity.id),
@@ -114,7 +135,6 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
                 "parent": None,
             }
 
-        # Fallback for other entity types
         return {
             "id": str(entity.id),
             "type": entity.__class__.__name__.lower(),
@@ -129,12 +149,12 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
         """Serialize topic or section."""
         return {
             "id": str(topic.id),
-            "type": topic.type,  # "topic" or "section"
+            "type": topic.type,
             "title_en": topic.name_en,
             "title_ar": topic.name_ar,
             "description_en": topic.description_en,
             "description_ar": topic.description_ar,
-            "parent": None,  # Topics and sections don't have parents in this context
+            "parent": None,
         }
 
     def _serialize_region(
@@ -164,69 +184,70 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
         **filters: dict,
     ) -> QuerySet[KPIWithTrends]:
         """Search KPI With Trends using PostgreSQL full-text search."""
-        sanitized = re.sub(r"[!&|:<']", "", query)
-        if not sanitized.strip():
+        sanitized = re.sub(r"[!&|:<']", "", query).strip()
+        if not sanitized:
             return KPIWithTrends.objects.none()
 
-        # Build raw tsquery with prefix search
+        # 1. FTS Query - use prefix search for words > 3 chars
         terms = sanitized.split()
-        raw_query = " & ".join(f"{t}:*" for t in terms)
+        raw_query = " & ".join(f"{t}:*" if len(t) > 3 else t for t in terms)
 
         search_query_en = SearchQuery(raw_query, config="english", search_type="raw")
         search_query_ar = SearchQuery(raw_query, config="arabic", search_type="raw")
 
-        # Search in KPI names, descriptions, and sources (NOT unit fields)
         search_vector_en = (
-            SearchVector(
-                "name_en",
-                weight="A",
-                config="english",
-            )
+            SearchVector("name_en", weight="A", config="english")
             + SearchVector("description_en", weight="B", config="english")
             + SearchVector("source_en", weight="B", config="english")
         )
         search_vector_ar = (
-            SearchVector(
-                "name_ar",
-                weight="A",
-                config="arabic",
-            )
+            SearchVector("name_ar", weight="A", config="arabic")
             + SearchVector("description_ar", weight="B", config="arabic")
             + SearchVector("source_ar", weight="B", config="arabic")
         )
 
-        # Build QuerySet with Combined Scoring
-        # TrigramSimilarity catches partial/fuzzy matches like "طقس22" when searching "طقس"
+        # 2. Annotation with Coalesce to prevent NULL issues
         qs = KPIWithTrends.objects.annotate(
-            search_en=search_vector_en,
-            search_ar=search_vector_ar,
-            rank_en=SearchRank(search_vector_en, search_query_en),
-            rank_ar=SearchRank(search_vector_ar, search_query_ar),
-            # Similarity score (0 to 1) for partial/fuzzy matching
-            similarity_ar=TrigramSimilarity("name_ar", query),
-            similarity_en=TrigramSimilarity("name_en", query),
+            rank_en=Coalesce(
+                SearchRank(search_vector_en, search_query_en),
+                0.0,
+                output_field=FloatField(),
+            ),
+            rank_ar=Coalesce(
+                SearchRank(search_vector_ar, search_query_ar),
+                0.0,
+                output_field=FloatField(),
+            ),
+            word_sim_ar=Coalesce(
+                TrigramWordSimilarity(query, "name_ar"),
+                0.0,
+                output_field=FloatField(),
+            ),
+            word_sim_en=Coalesce(
+                TrigramWordSimilarity(query, "name_en"),
+                0.0,
+                output_field=FloatField(),
+            ),
         ).annotate(
-            # Total rank: combine linguistic relevance and character similarity
-            # Weight FTS higher (x2) than similarity for better relevance
             total_rank=(
-                F("rank_en") * 2
-                + F("rank_ar") * 2
-                + F("similarity_ar")
-                + F("similarity_en")
+                (F("rank_en") + F("rank_ar"))
+                * 10.0  # Linguistic matches are top priority
+                + (F("word_sim_ar") + F("word_sim_en"))
+                * 3.0  # Word similarity is secondary
             ),
         )
 
-        # Build filter: FTS + Trigram only (no icontains for performance - large dataset)
+        # 3. Filtering - higher threshold to filter out prefix-only matches
+        similarity_threshold = 0.6
+
         qs = qs.filter(
-            Q(search_en=search_query_en)
-            | Q(search_ar=search_query_ar)
-            | Q(similarity_ar__gt=0.15)  # Lower threshold for better partial matching
-            | Q(similarity_en__gt=0.15)  # noqa: C812
+            Q(rank_ar__gt=0.1)
+            | Q(rank_en__gt=0.1)
+            | Q(word_sim_ar__gt=similarity_threshold)
+            | Q(word_sim_en__gt=similarity_threshold)  # noqa: C812
         )
 
-        # Note: GenericForeignKey (placements) cannot use select_related/prefetch_related
-        # Placements will be fetched when accessed in _serialize_kpi_with_trends
-
+        qs = self._apply_category_filter(qs, filters)
         return qs.order_by("-total_rank")[:limit]
 
     # -------------------------------------------------------
@@ -239,12 +260,14 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
         **filters: dict,
     ) -> QuerySet[KPIWithTrends]:
         """Fallback for SQLite: simple icontains search."""
-        filter_q = Q(name_en__icontains=query)
-        filter_q |= Q(name_ar__icontains=query)
-        filter_q |= Q(description_en__icontains=query)
-        filter_q |= Q(description_ar__icontains=query)
-        filter_q |= Q(source_en__icontains=query)
-        filter_q |= Q(source_ar__icontains=query)
-        qs = KPIWithTrends.objects.filter(filter_q)
+        qs = KPIWithTrends.objects.filter(
+            Q(name_en__icontains=query)
+            | Q(name_ar__icontains=query)
+            | Q(description_en__icontains=query)
+            | Q(description_ar__icontains=query)
+            | Q(source_en__icontains=query)
+            | Q(source_ar__icontains=query)  # noqa: C812
+        )
 
+        qs = self._apply_category_filter(qs, filters)
         return qs.order_by("-updated_at")[:limit]

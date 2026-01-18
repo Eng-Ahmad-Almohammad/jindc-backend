@@ -1,5 +1,6 @@
 """Content app models for hierarchical content structure, metadata."""
 
+from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -35,6 +36,18 @@ class ContentNode(MultiLangMixin, BaseModel):
 
         verbose_name = _("Content Node")
         verbose_name_plural = _("Content Nodes")
+        indexes = [
+            GinIndex(
+                fields=["name_ar"],
+                name="content_node_name_ar_trgm",
+                opclasses=["gin_trgm_ops"],
+            ),
+            GinIndex(
+                fields=["name_en"],
+                name="content_node_name_en_trgm",
+                opclasses=["gin_trgm_ops"],
+            ),
+        ]
 
     def __str__(self: "ContentNode") -> str:
         """Return string representation."""
@@ -110,6 +123,18 @@ class Region(MultiLangMixin, BaseModel):
 
         verbose_name = _("Region")
         verbose_name_plural = _("Regions")
+        indexes = [
+            GinIndex(
+                fields=["name_ar"],
+                name="region_name_ar_trgm_gin",
+                opclasses=["gin_trgm_ops"],
+            ),
+            GinIndex(
+                fields=["name_en"],
+                name="region_name_en_trgm_gin",
+                opclasses=["gin_trgm_ops"],
+            ),
+        ]
 
     def __str__(self: "Region") -> str:
         """Return string representation."""
@@ -150,6 +175,18 @@ class Governorate(MultiLangMixin, BaseModel):
 
         verbose_name = _("Governorate")
         verbose_name_plural = _("Governorates")
+        indexes = [
+            GinIndex(
+                fields=["name_ar"],
+                name="gov_name_ar_trgm_gin",
+                opclasses=["gin_trgm_ops"],
+            ),
+            GinIndex(
+                fields=["name_en"],
+                name="gov_name_en_trgm_gin",
+                opclasses=["gin_trgm_ops"],
+            ),
+        ]
 
 
 class District(MultiLangMixin, BaseModel):
@@ -162,6 +199,22 @@ class District(MultiLangMixin, BaseModel):
         blank=False,
         null=False,
     )
+
+    class Meta:
+        """Meta options."""
+
+        indexes = [
+            GinIndex(
+                fields=["name_ar"],
+                name="district_name_ar_trgm_gin",
+                opclasses=["gin_trgm_ops"],
+            ),
+            GinIndex(
+                fields=["name_en"],
+                name="district_name_en_trgm_gin",
+                opclasses=["gin_trgm_ops"],
+            ),
+        ]
 
 
 class MainPage(BaseModel):

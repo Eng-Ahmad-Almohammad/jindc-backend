@@ -3,13 +3,17 @@
 import re
 from typing import Any, Dict, Optional
 
-from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramSimilarity
+from django.contrib.contenttypes.models import ContentType
+from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramWordSimilarity
 from django.db import connection
-from django.db.models import F, Q
+from django.db.models import F, FloatField, Q
+from django.db.models.functions import Coalesce
 from django.db.models.query import QuerySet
 
-from kpi.models import KPI
+from content.models import ContentNode
+from kpi.models import KPI, KPIPlacement
 
+from ..utils import get_descendant_node_ids
 from .base import BaseSearchProvider
 
 
@@ -25,13 +29,45 @@ class KPISearchProvider(BaseSearchProvider):
         **filters: dict,
     ) -> list[dict]:
         """Automatically choose the right search backend based on DB engine."""
-        engine = connection.vendor  # 'postgresql' or 'sqlite'
+        engine = connection.vendor
         if engine == "postgresql":
             qs = self._search_postgres(query, limit, **filters)
         else:
             qs = self._search_sqlite(query, limit, **filters)
 
         return [self._serialize_kpi(kpi) for kpi in qs]
+
+    def _apply_category_filter(
+        self: "KPISearchProvider",
+        qs: QuerySet[KPI],
+        filters: dict,
+    ) -> QuerySet[KPI]:
+        """Filter KPIs by category (topic/section) placement."""
+        if "categories" not in filters:
+            return qs
+
+        category_ids = [
+            cat_id.strip()
+            for cat_id in filters["categories"].split(",")
+            if cat_id.strip()
+        ]
+        if not category_ids:
+            return qs
+
+        # Include both the category nodes AND their descendants
+        descendant_ids = get_descendant_node_ids(category_ids)
+        all_node_ids = set(category_ids) | descendant_ids
+
+        contentnode_ct = ContentType.objects.get_for_model(ContentNode)
+        kpi_ids = KPIPlacement.objects.filter(
+            content_type=contentnode_ct,
+            object_id__in=all_node_ids,
+        ).values_list("kpi_id", flat=True)
+
+        if not kpi_ids:
+            return qs.none()
+
+        return qs.filter(id__in=kpi_ids)
 
     def _serialize_kpi(
         self: "KPISearchProvider",
@@ -165,63 +201,72 @@ class KPISearchProvider(BaseSearchProvider):
         limit: int = 10,
         **filters: dict,
     ) -> QuerySet[KPI]:
-        """Search KPIs using PostgreSQL full-text search."""
-        sanitized = re.sub(r"[!&|:<']", "", query)
-        if not sanitized.strip():
+        sanitized = re.sub(r"[!&|:<']", "", query).strip()
+        if not sanitized:
             return KPI.objects.none()
 
-        # Build raw tsquery with prefix search
+        # 1. FTS Query - use prefix search for words > 3 chars to reduce noise from "ال"
         terms = sanitized.split()
-        raw_query = " & ".join(f"{t}:*" for t in terms)
+        raw_query = " & ".join(f"{t}:*" if len(t) > 3 else t for t in terms)
 
         search_query_en = SearchQuery(raw_query, config="english", search_type="raw")
         search_query_ar = SearchQuery(raw_query, config="arabic", search_type="raw")
 
-        # Search in KPI names and descriptions (NOT unit fields)
-        search_vector_en = SearchVector(
-            "name_en",
-            weight="A",
-            config="english",
-        ) + SearchVector("description_en", weight="B", config="english")
-        search_vector_ar = SearchVector(
-            "name_ar",
-            weight="A",
-            config="arabic",
-        ) + SearchVector("description_ar", weight="B", config="arabic")
+        search_vector_en = SearchVector("name_en", weight="A") + SearchVector(
+            "description_en",
+            weight="B",
+        )
+        search_vector_ar = SearchVector("name_ar", weight="A") + SearchVector(
+            "description_ar",
+            weight="B",
+        )
 
-        # Build QuerySet with Combined Scoring
-        # TrigramSimilarity catches partial/fuzzy matches like "طقس22" when searching "طقس"
+        # 2. Annotation with Coalesce to prevent NULL issues in total_rank
         qs = KPI.objects.annotate(
-            search_en=search_vector_en,
-            search_ar=search_vector_ar,
-            rank_en=SearchRank(search_vector_en, search_query_en),
-            rank_ar=SearchRank(search_vector_ar, search_query_ar),
-            # Similarity score (0 to 1) for partial/fuzzy matching
-            similarity_ar=TrigramSimilarity("name_ar", query),
-            similarity_en=TrigramSimilarity("name_en", query),
+            rank_en=Coalesce(
+                SearchRank(search_vector_en, search_query_en),
+                0.0,
+                output_field=FloatField(),
+            ),
+            rank_ar=Coalesce(
+                SearchRank(search_vector_ar, search_query_ar),
+                0.0,
+                output_field=FloatField(),
+            ),
+            word_sim_ar=Coalesce(
+                TrigramWordSimilarity(query, "name_ar"),
+                0.0,
+                output_field=FloatField(),
+            ),
+            word_sim_en=Coalesce(
+                TrigramWordSimilarity(query, "name_en"),
+                0.0,
+                output_field=FloatField(),
+            ),
         ).annotate(
-            # Total rank: combine linguistic relevance and character similarity
-            # Weight FTS higher (x2) than similarity for better relevance
             total_rank=(
-                F("rank_en") * 2
-                + F("rank_ar") * 2
-                + F("similarity_ar")
-                + F("similarity_en")
+                (F("rank_en") + F("rank_ar"))
+                * 10.0  # Linguistic matches are top priority
+                + (F("word_sim_ar") + F("word_sim_en"))
+                * 3.0  # Word similarity is secondary
             ),
         )
 
-        # Build filter: FTS + Trigram only (no icontains for performance - large dataset)
+        # 3. Filtering Strategy:
+        # - TrigramWordSimilarity of 0.2857 = only prefix match (e.g., "ال" matching "الكرك")
+        # - TrigramWordSimilarity of 0.5+ = actual word match
+        # - Use 0.4 threshold to filter out prefix-only matches but catch real word matches
+        similarity_threshold = 0.6
+
         qs = qs.filter(
-            Q(search_en=search_query_en)
-            | Q(search_ar=search_query_ar)
-            | Q(similarity_ar__gt=0.15)  # Lower threshold for better partial matching
-            | Q(similarity_en__gt=0.15)  # noqa: C812
+            Q(rank_ar__gt=0.1)
+            | Q(rank_en__gt=0.1)
+            | Q(word_sim_ar__gt=similarity_threshold)
+            | Q(word_sim_en__gt=similarity_threshold)  # noqa: C812
         )
 
-        # Note: GenericForeignKey (placements) cannot use select_related/prefetch_related
-        # Placements will be fetched when accessed in _serialize_kpi
-
-        return qs.order_by("-total_rank")[:limit]
+        qs = self._apply_category_filter(qs, filters)
+        return qs.order_by("-total_rank", "name_ar").distinct()[:limit]
 
     # -------------------------------------------------------
     # SQLite Fallback Search
@@ -233,10 +278,12 @@ class KPISearchProvider(BaseSearchProvider):
         **filters: dict,
     ) -> QuerySet[KPI]:
         """Fallback for SQLite: simple icontains search."""
-        filter_q = Q(name_en__icontains=query)
-        filter_q |= Q(name_ar__icontains=query)
-        filter_q |= Q(description_en__icontains=query)
-        filter_q |= Q(description_ar__icontains=query)
-        qs = KPI.objects.filter(filter_q)
+        qs = KPI.objects.filter(
+            Q(name_en__icontains=query)
+            | Q(name_ar__icontains=query)
+            | Q(description_en__icontains=query)
+            | Q(description_ar__icontains=query)  # noqa: C812
+        )
 
+        qs = self._apply_category_filter(qs, filters)
         return qs.order_by("-updated_at")[:limit]

@@ -3,13 +3,17 @@
 import re
 from typing import Any, Dict, Optional
 
-from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramSimilarity
+from django.contrib.contenttypes.models import ContentType
+from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramWordSimilarity
 from django.db import connection
-from django.db.models import F, Q
+from django.db.models import F, FloatField, Q
+from django.db.models.functions import Coalesce
 from django.db.models.query import QuerySet
 
+from content.models import ContentNode
 from superset_integration.models import Dashboard
 
+from ..utils import get_descendant_node_ids
 from .base import BaseSearchProvider
 
 
@@ -25,13 +29,40 @@ class DashboardSearchProvider(BaseSearchProvider):
         **filters: dict,
     ) -> list[dict]:
         """Automatically choose the right search backend based on DB engine."""
-        engine = connection.vendor  # 'postgresql' or 'sqlite'
+        engine = connection.vendor
         if engine == "postgresql":
             qs = self._search_postgres(query, limit, **filters)
         else:
             qs = self._search_sqlite(query, limit, **filters)
 
         return [self._serialize_dashboard(dashboard) for dashboard in qs]
+
+    def _apply_category_filter(
+        self: "DashboardSearchProvider",
+        qs: QuerySet[Dashboard],
+        filters: dict,
+    ) -> QuerySet[Dashboard]:
+        """Filter Dashboards by category (ContentNode and descendants)."""
+        if "categories" not in filters:
+            return qs
+
+        category_ids = [
+            cat_id.strip()
+            for cat_id in filters["categories"].split(",")
+            if cat_id.strip()
+        ]
+        if not category_ids:
+            return qs
+
+        # Include both the category nodes AND their descendants
+        descendant_ids = get_descendant_node_ids(category_ids)
+        all_node_ids = set(category_ids) | descendant_ids
+
+        if not all_node_ids:
+            return qs.none()
+
+        contentnode_ct = ContentType.objects.get_for_model(ContentNode)
+        return qs.filter(content_type=contentnode_ct, object_id__in=all_node_ids)
 
     def _serialize_dashboard(
         self: "DashboardSearchProvider",
@@ -48,11 +79,7 @@ class DashboardSearchProvider(BaseSearchProvider):
             "embed_uuid": dashboard.embed_uuid,
             "is_published": dashboard.is_published,
             "parent": self._serialize_entity(entity),
-            "rank": getattr(
-                dashboard,
-                "total_rank",
-                getattr(dashboard, "rank", None),
-            ),  # postgres results
+            "rank": getattr(dashboard, "total_rank", 0.0),
         }
 
     def _serialize_entity(
@@ -118,72 +145,68 @@ class DashboardSearchProvider(BaseSearchProvider):
         **filters: dict,
     ) -> QuerySet[Dashboard]:
         """Search dashboards using PostgreSQL full-text search."""
-        sanitized = re.sub(r"[!&|:<']", "", query)
-        if not sanitized.strip():
+        sanitized = re.sub(r"[!&|:<']", "", query).strip()
+        if not sanitized:
             return Dashboard.objects.none()
 
-        # Build raw tsquery with prefix search
+        # 1. FTS Query - use prefix search for words > 3 chars
         terms = sanitized.split()
-        raw_query = " & ".join(f"{t}:*" for t in terms)
+        raw_query = " & ".join(f"{t}:*" if len(t) > 3 else t for t in terms)
 
         search_query_en = SearchQuery(raw_query, config="english", search_type="raw")
         search_query_ar = SearchQuery(raw_query, config="arabic", search_type="raw")
 
-        # Search in dashboard names
-        search_vector_en = SearchVector(
-            "name_en",
-            weight="A",
-            config="english",
-        ) + SearchVector("name_ar", weight="A", config="english")
-        search_vector_ar = SearchVector(
-            "name_ar",
-            weight="A",
-            config="arabic",
-        ) + SearchVector("name_en", weight="A", config="arabic")
+        search_vector_en = SearchVector("name_en", weight="A", config="english")
+        search_vector_ar = SearchVector("name_ar", weight="A", config="arabic")
 
-        # Note: For GenericForeignKey (entity), we can't directly search in related fields
-        # We'll search dashboard names primarily, and entity search would require
-        # more complex queries or denormalization
-
-        # Build QuerySet with Combined Scoring
-        # TrigramSimilarity catches partial/fuzzy matches like "طقس22" when searching "طقس"
+        # 2. Annotation with Coalesce to prevent NULL issues
         qs = Dashboard.objects.annotate(
-            search_en=search_vector_en,
-            search_ar=search_vector_ar,
-            rank_en=SearchRank(search_vector_en, search_query_en),
-            rank_ar=SearchRank(search_vector_ar, search_query_ar),
-            # Similarity score (0 to 1) for partial/fuzzy matching
-            similarity_ar=TrigramSimilarity("name_ar", query),
-            similarity_en=TrigramSimilarity("name_en", query),
+            rank_en=Coalesce(
+                SearchRank(search_vector_en, search_query_en),
+                0.0,
+                output_field=FloatField(),
+            ),
+            rank_ar=Coalesce(
+                SearchRank(search_vector_ar, search_query_ar),
+                0.0,
+                output_field=FloatField(),
+            ),
+            word_sim_ar=Coalesce(
+                TrigramWordSimilarity(query, "name_ar"),
+                0.0,
+                output_field=FloatField(),
+            ),
+            word_sim_en=Coalesce(
+                TrigramWordSimilarity(query, "name_en"),
+                0.0,
+                output_field=FloatField(),
+            ),
         ).annotate(
-            # Total rank: combine linguistic relevance and character similarity
-            # Weight FTS higher (x2) than similarity for better relevance
             total_rank=(
-                F("rank_en") * 2
-                + F("rank_ar") * 2
-                + F("similarity_ar")
-                + F("similarity_en")
+                (F("rank_en") + F("rank_ar"))
+                * 10.0  # Linguistic matches are top priority
+                + (F("word_sim_ar") + F("word_sim_en"))
+                * 3.0  # Word similarity is secondary
             ),
         )
 
-        # Build filter: FTS + Trigram only (no icontains for performance - large dataset)
+        # 3. Filtering - higher threshold to filter out prefix-only matches
+        similarity_threshold = 0.6
+
         qs = qs.filter(
-            Q(search_en=search_query_en)
-            | Q(search_ar=search_query_ar)
-            | Q(similarity_ar__gt=0.15)  # Lower threshold for better partial matching
-            | Q(similarity_en__gt=0.15)  # noqa: C812
+            Q(rank_ar__gt=0.1)
+            | Q(rank_en__gt=0.1)
+            | Q(word_sim_ar__gt=similarity_threshold)
+            | Q(word_sim_en__gt=similarity_threshold)  # noqa: C812
         )
 
         if "is_published" in filters:
-            is_published = filters["is_published"]
-            if isinstance(is_published, str):
-                is_published = is_published.lower() == "true"
+            val = filters["is_published"]
+            is_published = val.lower() == "true" if isinstance(val, str) else val
             qs = qs.filter(is_published=is_published)
 
-        # Note: GenericForeignKey (entity) cannot use select_related/prefetch_related
-        # Entity will be fetched when accessed in _serialize_dashboard
+        qs = self._apply_category_filter(qs, filters)
         qs = qs.select_related("content_type")
-
         return qs.order_by("-total_rank")[:limit]
 
     # -------------------------------------------------------
@@ -196,18 +219,15 @@ class DashboardSearchProvider(BaseSearchProvider):
         **filters: dict,
     ) -> QuerySet[Dashboard]:
         """Fallback for SQLite: simple icontains search."""
-        filter_q = Q(name_en__icontains=query)
-        filter_q |= Q(name_ar__icontains=query)
-        qs = Dashboard.objects.filter(filter_q)
+        qs = Dashboard.objects.filter(
+            Q(name_en__icontains=query) | Q(name_ar__icontains=query)  # noqa: C812
+        )
 
         if "is_published" in filters:
-            is_published = filters["is_published"]
-            if isinstance(is_published, str):
-                is_published = is_published.lower() == "true"
+            val = filters["is_published"]
+            is_published = val.lower() == "true" if isinstance(val, str) else val
             qs = qs.filter(is_published=is_published)
 
-        # Note: GenericForeignKey (entity) cannot use select_related/prefetch_related
-        # Entity will be fetched when accessed in _serialize_dashboard
+        qs = self._apply_category_filter(qs, filters)
         qs = qs.select_related("content_type")
-
         return qs.order_by("-updated_at")[:limit]

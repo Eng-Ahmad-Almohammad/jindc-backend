@@ -74,6 +74,16 @@ class Dataset(BaseModel):
         verbose_name_plural = _("Datasets")
         indexes = [
             GinIndex(fields=["selected_columns"], name="selected_cols_gin"),
+            GinIndex(
+                fields=["name_ar"],
+                name="dataset_name_ar_trgm_gin",
+                opclasses=["gin_trgm_ops"],
+            ),
+            GinIndex(
+                fields=["name_en"],
+                name="dataset_name_en_trgm_gin",
+                opclasses=["gin_trgm_ops"],
+            ),
         ]
 
     def __str__(self: "Dataset") -> str:
@@ -200,6 +210,16 @@ class Dashboard(MultiLangMixin, BaseModel):
         # For folder: multiple dashboards allowed per folder
         indexes = [
             models.Index(fields=["content_type", "object_id"]),
+            GinIndex(
+                fields=["name_ar"],
+                name="dashboard_name_ar_trgm_gin",
+                opclasses=["gin_trgm_ops"],
+            ),
+            GinIndex(
+                fields=["name_en"],
+                name="dashboard_name_en_trgm_gin",
+                opclasses=["gin_trgm_ops"],
+            ),
         ]
 
     def __str__(self: "Dashboard") -> str:
