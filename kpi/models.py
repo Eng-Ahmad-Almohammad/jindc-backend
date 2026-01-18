@@ -2,6 +2,7 @@
 
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
+from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from simple_history.models import HistoricalRecords
@@ -114,6 +115,18 @@ class KPI(MultiLangMixin, BaseModel):
         verbose_name = _("KPI")
         verbose_name_plural = _("KPIs")
         db_table = "kpi"
+        indexes = [
+            GinIndex(
+                fields=["name_ar"],
+                name="kpi_name_ar_trgm_gin",
+                opclasses=["gin_trgm_ops"],
+            ),
+            GinIndex(
+                fields=["name_en"],
+                name="kpi_name_en_trgm_gin",
+                opclasses=["gin_trgm_ops"],
+            ),
+        ]
 
     def __str__(self: "KPI") -> str:
         """Return string representation."""
@@ -405,6 +418,18 @@ class KPIWithTrends(MultiLangMixin, BaseModel):
         verbose_name = _("KPI With Trends")
         verbose_name_plural = _("KPIs With Trends")
         db_table = "kpi_with_trends"
+        indexes = [
+            GinIndex(
+                fields=["name_ar"],
+                name="kpi_trends_name_ar_trgm",
+                opclasses=["gin_trgm_ops"],
+            ),
+            GinIndex(
+                fields=["name_en"],
+                name="kpi_trends_name_en_trgm",
+                opclasses=["gin_trgm_ops"],
+            ),
+        ]
 
     def __str__(self: "KPIWithTrends") -> str:
         """Return string representation."""

@@ -3,9 +3,10 @@
 import re
 from typing import Any, Dict, Optional
 
-from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramSimilarity
+from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramWordSimilarity
 from django.db import connection
-from django.db.models import F, Q
+from django.db.models import F, FloatField, Q
+from django.db.models.functions import Coalesce
 from django.db.models.query import QuerySet
 
 from content.models import Governorate
@@ -25,7 +26,7 @@ class GovernorateSearchProvider(BaseSearchProvider):
         **filters: dict,
     ) -> list[dict]:
         """Automatically choose the right search backend based on DB engine."""
-        engine = connection.vendor  # 'postgresql' or 'sqlite'
+        engine = connection.vendor
         if engine == "postgresql":
             qs = self._search_postgres(query, limit, **filters)
         else:
@@ -47,11 +48,7 @@ class GovernorateSearchProvider(BaseSearchProvider):
             "description_ar": governorate.description_ar,
             "code": governorate.code,
             "parent": self._serialize_region(governorate.region),
-            "rank": getattr(
-                governorate,
-                "total_rank",
-                getattr(governorate, "rank", None),
-            ),  # postgres results
+            "rank": getattr(governorate, "total_rank", 0.0),
         }
 
     def _serialize_region(
@@ -81,88 +78,68 @@ class GovernorateSearchProvider(BaseSearchProvider):
         **filters: dict,
     ) -> QuerySet[Governorate]:
         """Search governorates using PostgreSQL full-text search."""
-        sanitized = re.sub(r"[!&|:<']", "", query)
-        if not sanitized.strip():
+        sanitized = re.sub(r"[!&|:<']", "", query).strip()
+        if not sanitized:
             return Governorate.objects.none()
 
-        # Build raw tsquery with prefix search
+        # 1. FTS Query - use prefix search for words > 3 chars
         terms = sanitized.split()
-        raw_query = " & ".join(f"{t}:*" for t in terms)
+        raw_query = " & ".join(f"{t}:*" if len(t) > 3 else t for t in terms)
 
         search_query_en = SearchQuery(raw_query, config="english", search_type="raw")
         search_query_ar = SearchQuery(raw_query, config="arabic", search_type="raw")
 
-        # Search in governorate names, descriptions, and code
         search_vector_en = (
-            SearchVector(
-                "name_en",
-                weight="A",
-                config="english",
-            )
+            SearchVector("name_en", weight="A", config="english")
             + SearchVector("description_en", weight="B", config="english")
-            + SearchVector(
-                "code",
-                weight="A",
-                config="english",
-            )
+            + SearchVector("code", weight="A", config="english")
         )
         search_vector_ar = (
-            SearchVector(
-                "name_ar",
-                weight="A",
-                config="arabic",
-            )
+            SearchVector("name_ar", weight="A", config="arabic")
             + SearchVector("description_ar", weight="B", config="arabic")
-            + SearchVector(
-                "code",
-                weight="A",
-                config="arabic",
-            )
+            + SearchVector("code", weight="A", config="arabic")
         )
 
-        # Build QuerySet with Combined Scoring
-        # TrigramSimilarity catches partial/fuzzy matches like "طقس22" when searching "طقس"
+        # 2. Annotation with Coalesce to prevent NULL issues
         qs = Governorate.objects.annotate(
-            search_en=search_vector_en,
-            search_ar=search_vector_ar,
-            rank_en=SearchRank(search_vector_en, search_query_en),
-            rank_ar=SearchRank(search_vector_ar, search_query_ar),
-            # Similarity score (0 to 1) for partial/fuzzy matching
-            similarity_ar=TrigramSimilarity("name_ar", query),
-            similarity_en=TrigramSimilarity("name_en", query),
+            rank_en=Coalesce(
+                SearchRank(search_vector_en, search_query_en),
+                0.0,
+                output_field=FloatField(),
+            ),
+            rank_ar=Coalesce(
+                SearchRank(search_vector_ar, search_query_ar),
+                0.0,
+                output_field=FloatField(),
+            ),
+            word_sim_ar=Coalesce(
+                TrigramWordSimilarity(query, "name_ar"),
+                0.0,
+                output_field=FloatField(),
+            ),
+            word_sim_en=Coalesce(
+                TrigramWordSimilarity(query, "name_en"),
+                0.0,
+                output_field=FloatField(),
+            ),
         ).annotate(
-            # Total rank: combine linguistic relevance and character similarity
-            # Weight FTS higher (x2) than similarity for better relevance
             total_rank=(
-                F("rank_en") * 2
-                + F("rank_ar") * 2
-                + F("similarity_ar")
-                + F("similarity_en")
+                (F("rank_en") + F("rank_ar"))
+                * 10.0  # Linguistic matches are top priority
+                + (F("word_sim_ar") + F("word_sim_en"))
+                * 3.0  # Word similarity is secondary
             ),
         )
 
-        # Build filter: FTS + Trigram (always) + icontains (only for short queries)
-        filter_q = (
-            Q(search_en=search_query_en)
-            | Q(search_ar=search_query_ar)
-            | Q(similarity_ar__gt=0.15)  # Lower threshold for better partial matching
-            | Q(similarity_en__gt=0.15)  # Lower threshold for better partial matching
+        # 3. Filtering - higher threshold to filter out prefix-only matches
+        similarity_threshold = 0.6
+
+        qs = qs.filter(
+            Q(rank_ar__gt=0.1)
+            | Q(rank_en__gt=0.1)
+            | Q(word_sim_ar__gt=similarity_threshold)
+            | Q(word_sim_en__gt=similarity_threshold)  # noqa: C812
         )
-
-        # Only add icontains for short queries (<= 4 chars) to avoid performance issues
-        # For longer queries, FTS prefix search and trigram should be sufficient
-        if len(query.strip()) <= 4:
-            filter_q |= (
-                Q(
-                    name_en__icontains=query,
-                )  # Fallback for short partial matches like "nor" -> "North"
-                | Q(name_ar__icontains=query)  # Fallback for short partial matches
-                | Q(description_en__icontains=query)  # Also search in descriptions
-                | Q(description_ar__icontains=query)
-                | Q(code__icontains=query)  # Also search in code field
-            )
-
-        qs = qs.filter(filter_q)
 
         qs = qs.select_related("region")
         return qs.order_by("-total_rank")[:limit]
@@ -177,12 +154,13 @@ class GovernorateSearchProvider(BaseSearchProvider):
         **filters: dict,
     ) -> QuerySet[Governorate]:
         """Fallback for SQLite: simple icontains search."""
-        filter_q = Q(name_en__icontains=query)
-        filter_q |= Q(name_ar__icontains=query)
-        filter_q |= Q(description_en__icontains=query)
-        filter_q |= Q(description_ar__icontains=query)
-        filter_q |= Q(code__icontains=query)
-        qs = Governorate.objects.filter(filter_q)
+        qs = Governorate.objects.filter(
+            Q(name_en__icontains=query)
+            | Q(name_ar__icontains=query)
+            | Q(description_en__icontains=query)
+            | Q(description_ar__icontains=query)
+            | Q(code__icontains=query)  # noqa: C812
+        )
 
         qs = qs.select_related("region")
         return qs.order_by("-updated_at")[:limit]
