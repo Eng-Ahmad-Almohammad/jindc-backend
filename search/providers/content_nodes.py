@@ -196,3 +196,30 @@ class ContentNodeSearchProvider(BaseSearchProvider):
         qs = self._apply_category_filter(qs, filters)
         qs = qs.select_related("parent", "parent__parent")
         return qs.order_by("-updated_at")[:limit]
+
+    # -------------------------------------------------------
+    # Suggestions (Lightweight Autocomplete)
+    # -------------------------------------------------------
+    def suggest(
+        self: "ContentNodeSearchProvider",
+        query: str,
+        limit: int = 5,
+    ) -> list[dict]:
+        """Return lightweight suggestions for autocomplete."""
+        if not query or len(query) < 2:
+            return []
+
+        # Simple prefix/contains match for speed
+        qs = ContentNode.objects.filter(
+            Q(name_en__icontains=query) | Q(name_ar__icontains=query)  # noqa: C812
+        ).only("id", "type", "name_en", "name_ar")[:limit]
+
+        return [
+            {
+                "id": str(node.id),
+                "type": node.type,
+                "title_en": node.name_en,
+                "title_ar": node.name_ar,
+            }
+            for node in qs
+        ]

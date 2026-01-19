@@ -181,3 +181,29 @@ class DistrictSearchProvider(BaseSearchProvider):
 
         qs = qs.select_related("governorate", "governorate__region")
         return qs.order_by("-updated_at")[:limit]
+
+    # -------------------------------------------------------
+    # Suggestions (Lightweight Autocomplete)
+    # -------------------------------------------------------
+    def suggest(
+        self: "DistrictSearchProvider",
+        query: str,
+        limit: int = 5,
+    ) -> list[dict]:
+        """Return lightweight suggestions for autocomplete."""
+        if not query or len(query) < 2:
+            return []
+
+        qs = District.objects.filter(
+            Q(name_en__icontains=query) | Q(name_ar__icontains=query)  # noqa: C812
+        ).only("id", "name_en", "name_ar")[:limit]
+
+        return [
+            {
+                "id": str(district.id),
+                "type": "district",
+                "title_en": district.name_en,
+                "title_ar": district.name_ar,
+            }
+            for district in qs
+        ]

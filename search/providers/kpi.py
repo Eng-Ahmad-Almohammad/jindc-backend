@@ -287,3 +287,30 @@ class KPISearchProvider(BaseSearchProvider):
 
         qs = self._apply_category_filter(qs, filters)
         return qs.order_by("-updated_at")[:limit]
+
+    # -------------------------------------------------------
+    # Suggestions (Lightweight Autocomplete)
+    # -------------------------------------------------------
+    def suggest(
+        self: "KPISearchProvider",
+        query: str,
+        limit: int = 5,
+    ) -> list[dict]:
+        """Return lightweight suggestions for autocomplete."""
+        if not query or len(query) < 2:
+            return []
+
+        # Simple prefix/contains match for speed
+        qs = KPI.objects.filter(
+            Q(name_en__icontains=query) | Q(name_ar__icontains=query)  # noqa: C812
+        ).only("id", "name_en", "name_ar")[:limit]
+
+        return [
+            {
+                "id": str(kpi.id),
+                "type": "kpi",
+                "title_en": kpi.name_en,
+                "title_ar": kpi.name_ar,
+            }
+            for kpi in qs
+        ]
