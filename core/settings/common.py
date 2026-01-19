@@ -70,6 +70,7 @@ INSTALLED_APPS = [
     "config",
     "identity",
     "kpi",
+    "cms",
 ]
 
 # Add storages only when MinIO is enabled (production/dev)
