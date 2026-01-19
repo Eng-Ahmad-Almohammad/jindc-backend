@@ -7,6 +7,14 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "100/hour",  # Default for anonymous users
+        "feedback_submit": "10/hour",  # Feedback submission limit
+        "feedback_categories": "60/minute",  # Category listing limit
+    },
 }
 
 # JWT Settings
