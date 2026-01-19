@@ -32,12 +32,15 @@ Executes a search across the configured providers (all providers by default) and
 | `providers`    | string | No       | —       | Comma-separated list of provider names (e.g., `content_nodes,datasets,dashboards,kpis,governorates`). Available providers: `content_nodes`, `datasets`, `dashboards`, `kpis`, `kpi_with_trends`, `governorates`, `regions`, `districts`. |
 | `type`         | string | No       | —       | Provider-specific filter. For `content_nodes`, accepts comma-separated types (`topic`, `section`, `folder`). |
 | `is_published` | string | No       | —       | Provider-specific filter. For `datasets` and `dashboards`, accepts `true` or `false` to filter by publish status. |
+| `categories`   | string | No       | —       | Comma-separated list of topic/section IDs to filter search results. Restricts results to the specified categories and their descendants. Applies to: `content_nodes`, `datasets`, `dashboards`, `kpis`, `kpi_with_trends`. |
 
 Examples:
 
 - `GET /?q=economy&limit=10&offset=0`
 - `GET /?q=economy&limit=20&offset=10`
 - `GET /?q=economy&is_published=true&limit=5`
+- `GET /?q=معدل&categories=01KDMGZKQRCYGC27MCXPTEX8Q3` (search within a specific topic)
+- `GET /?q=data&categories=01TOPIC1,01TOPIC2&providers=datasets,kpis` (search datasets and KPIs within multiple topics)
 
 #### Behavior
 
@@ -45,7 +48,8 @@ Examples:
 2. `providers` parameter selects which providers to query; if omitted, all registered providers are used (currently: `content_nodes`, `datasets`, `dashboards`, `kpis`, `kpi_with_trends`, `governorates`, `regions`, `districts`).
 3. `limit` and `offset` control pagination of the combined results from all providers (default: `limit=10`, `offset=0`).
 4. Results are fetched from each provider (up to 100 per provider), then combined and paginated.
-5. Additional query parameters (such as `type` or `is_published`) are passed to providers as keyword filters.
+5. Additional query parameters (such as `type`, `is_published`, or `categories`) are passed to providers as keyword filters.
+6. `categories` parameter filters results to items within the specified topic/section IDs and their descendants. This is useful for scoped searches within a specific content hierarchy.
 
 ---
 
@@ -361,9 +365,10 @@ Returned when `q` is missing or empty.
 
 Searches the `ContentNode` model (topics, sections, folders):
 
-- **PostgreSQL**: Uses full-text search with ranking (`rank` reflects relevance).
+- **PostgreSQL**: Uses full-text search (FTS) combined with trigram word similarity for fuzzy matching. Ranking combines linguistic relevance (FTS) and word-level similarity scores.
 - **SQLite**: Uses `icontains` fallback; `rank` is always `null`.
 - `type` filter: comma-separated list of node types (`topic`, `section`, `folder`).
+- `categories` filter: restricts results to the specified topic/section IDs and their descendants.
 - Results include parent recursion: folder → section → topic.
 - Searches in: node names (English/Arabic) and descriptions (English/Arabic).
 
@@ -371,19 +376,21 @@ Searches the `ContentNode` model (topics, sections, folders):
 
 Searches the `Dataset` model (Superset datasets):
 
-- **PostgreSQL**: Uses full-text search with ranking (`rank` reflects relevance).
+- **PostgreSQL**: Uses full-text search (FTS) combined with trigram word similarity for fuzzy matching. Also searches in JSONB `selected_columns` labels.
 - **SQLite**: Uses `icontains` fallback; `rank` is always `null`.
 - `is_published` filter: `true` or `false` to filter by publish status.
+- `categories` filter: restricts results to datasets in folders under the specified topic/section IDs.
 - Results include parent recursion: dataset → folder → section → topic.
-- Searches in: dataset names (English/Arabic), folder names, section names, and topic names.
+- Searches in: dataset names (English/Arabic), folder names, section names, topic names, and column labels.
 
 ### `dashboards` Provider
 
 Searches the `Dashboard` model (Superset dashboards):
 
-- **PostgreSQL**: Uses full-text search with ranking (`rank` reflects relevance).
+- **PostgreSQL**: Uses full-text search (FTS) combined with trigram word similarity for fuzzy matching.
 - **SQLite**: Uses `icontains` fallback; `rank` is always `null`.
 - `is_published` filter: `true` or `false` to filter by publish status.
+- `categories` filter: restricts results to dashboards placed on ContentNodes within the specified topic/section IDs and their descendants.
 - Results include entity information: dashboard → entity (ContentNode, MainPage, Governorate, etc.).
 - For ContentNode entities, results include parent recursion: dashboard → folder → section → topic (if applicable).
 - Searches in: dashboard names (English/Arabic).
@@ -393,8 +400,9 @@ Searches the `Dashboard` model (Superset dashboards):
 
 Searches the `KPI` model (Key Performance Indicators):
 
-- **PostgreSQL**: Uses full-text search with ranking (`rank` reflects relevance).
+- **PostgreSQL**: Uses full-text search (FTS) combined with trigram word similarity for fuzzy matching.
 - **SQLite**: Uses `icontains` fallback; `rank` is always `null`.
+- `categories` filter: restricts results to KPIs placed on ContentNodes within the specified topic/section IDs and their descendants.
 - Results include placement context: KPI → placement entity (MainPage, Governorate, Topic, Section).
 - For ContentNode placements, results include parent recursion: KPI → section → topic (if applicable).
 - For Governorate placements, results include region: KPI → governorate → region.
@@ -406,8 +414,9 @@ Searches the `KPI` model (Key Performance Indicators):
 
 Searches the `KPIWithTrends` model (KPIs with trend charts):
 
-- **PostgreSQL**: Uses full-text search with ranking (`rank` reflects relevance).
+- **PostgreSQL**: Uses full-text search (FTS) combined with trigram word similarity for fuzzy matching.
 - **SQLite**: Uses `icontains` fallback; `rank` is always `null`.
+- `categories` filter: restricts results to KPIs With Trends placed on topics/sections within the specified IDs and their descendants.
 - Results include placement context: KPI With Trends → place (MainPage or Governorate) + topic.
 - For Governorate placements, results include region: KPI With Trends → governorate → region.
 - Searches in: KPI names (English/Arabic), descriptions (English/Arabic), and sources (English/Arabic). **Does NOT search in unit fields** (`unit_en`, `unit_ar`).
@@ -418,32 +427,35 @@ Searches the `KPIWithTrends` model (KPIs with trend charts):
 
 Searches the `Governorate` model:
 
-- **PostgreSQL**: Uses full-text search with ranking (`rank` reflects relevance).
+- **PostgreSQL**: Uses full-text search (FTS) combined with trigram word similarity for fuzzy matching.
 - **SQLite**: Uses `icontains` fallback; `rank` is always `null`.
 - Results include region relationship: governorate → region.
 - Searches in: governorate names (English/Arabic), descriptions (English/Arabic), and code.
 - Returns: `code` and region parent.
+- Note: `categories` filter is not applicable to governorates (geographic entities are not part of the content hierarchy).
 
 ### `regions` Provider
 
 Searches the `Region` model:
 
-- **PostgreSQL**: Uses full-text search with ranking (`rank` reflects relevance).
+- **PostgreSQL**: Uses full-text search (FTS) combined with trigram word similarity for fuzzy matching.
 - **SQLite**: Uses `icontains` fallback; `rank` is always `null`.
 - Results include connected governorates: region → governorates array.
 - Searches in: region names (English/Arabic) and descriptions (English/Arabic).
 - Returns: `governorates` array containing all governorates in the region (with `id`, `type`, `title_en`, `title_ar`, `description_en`, `description_ar`, `code`).
 - No parent (regions are top-level entities).
+- Note: `categories` filter is not applicable to regions (geographic entities are not part of the content hierarchy).
 
 ### `districts` Provider
 
 Searches the `District` model:
 
-- **PostgreSQL**: Uses full-text search with ranking (`rank` reflects relevance).
+- **PostgreSQL**: Uses full-text search (FTS) combined with trigram word similarity for fuzzy matching.
 - **SQLite**: Uses `icontains` fallback; `rank` is always `null`.
 - Results include full geographic hierarchy: district → governorate → region.
 - Searches in: district names (English/Arabic) and descriptions (English/Arabic).
 - Returns: Full parent chain with governorate and region information.
+- Note: `categories` filter is not applicable to districts (geographic entities are not part of the content hierarchy).
 
 Additional providers can be registered in `search/providers/`.
 
@@ -456,6 +468,7 @@ Additional providers can be registered in `search/providers/`.
 - [ ] Use `providers=content_nodes,datasets,dashboards,kpis,governorates` to search specific providers, or omit to search all.
 - [ ] Pass `type=topic,section` to restrict content node results to specific node types.
 - [ ] Pass `is_published=true` to filter datasets and dashboards by publish status.
+- [ ] Pass `categories=<topic_id>,<section_id>` to scope search results to specific content hierarchies.
 - [ ] Handle empty `results` gracefully (e.g., "No matches" messaging).
 - [ ] Display parent breadcrumbs using the recursive `parent` object.
 - [ ] For PostgreSQL deployments, show relevance `rank` (optional); hide when `null`.
@@ -505,5 +518,16 @@ Additional providers can be registered in `search/providers/`.
 - Verify dashboard results include `superset_dashboard_id` and `embed_uuid` fields.
 - Verify KPI results include `icon`, `icon_color`, `unit_en`, `unit_ar`, `current_value`, `previous_value`.
 - Verify KPI With Trends results include `name_en`, `name_ar`, `source_en`, `source_ar`, `topic`, and cached trend data.
+
+### Category Filter Testing
+
+- Search with `categories=<topic_id>` and verify results are scoped to that topic and its descendants.
+- Search with `categories=<topic_id>,<section_id>` (multiple categories) and verify results are scoped to both hierarchies.
+- Search with `categories=<topic_id>&providers=kpis` and verify only KPIs placed on that topic or its descendants are returned.
+- Search with `categories=<section_id>&providers=datasets` and verify only datasets in folders under that section are returned.
+- Search with `categories=<topic_id>&providers=dashboards` and verify only dashboards placed on content nodes under that topic are returned.
+- Verify that `categories` filter has no effect on `governorates`, `regions`, and `districts` providers (geographic entities).
+- Search with `categories=<nonexistent_id>` and verify empty results are returned.
+- Search with `categories=<topic_id>` that has KPIs placed directly on it and verify those KPIs are included in results.
 
 ---
