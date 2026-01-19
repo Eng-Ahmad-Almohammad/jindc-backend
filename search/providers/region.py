@@ -167,3 +167,29 @@ class RegionSearchProvider(BaseSearchProvider):
 
         qs = qs.prefetch_related("governorates")
         return qs.order_by("-updated_at")[:limit]
+
+    # -------------------------------------------------------
+    # Suggestions (Lightweight Autocomplete)
+    # -------------------------------------------------------
+    def suggest(
+        self: "RegionSearchProvider",
+        query: str,
+        limit: int = 5,
+    ) -> list[dict]:
+        """Return lightweight suggestions for autocomplete."""
+        if not query or len(query) < 2:
+            return []
+
+        qs = Region.objects.filter(
+            Q(name_en__icontains=query) | Q(name_ar__icontains=query)  # noqa: C812
+        ).only("id", "name_en", "name_ar")[:limit]
+
+        return [
+            {
+                "id": str(region.id),
+                "type": "region",
+                "title_en": region.name_en,
+                "title_ar": region.name_ar,
+            }
+            for region in qs
+        ]

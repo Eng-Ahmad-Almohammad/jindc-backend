@@ -233,3 +233,30 @@ class DatasetSearchProvider(BaseSearchProvider):
             "node__parent",
             "node__parent__parent",
         ).order_by("-updated_at")[:limit]
+
+    # -------------------------------------------------------
+    # Suggestions (Lightweight Autocomplete)
+    # -------------------------------------------------------
+    def suggest(
+        self: "DatasetSearchProvider",
+        query: str,
+        limit: int = 5,
+    ) -> list[dict]:
+        """Return lightweight suggestions for autocomplete."""
+        if not query or len(query) < 2:
+            return []
+
+        # Simple prefix/contains match for speed
+        qs = Dataset.objects.filter(
+            Q(name_en__icontains=query) | Q(name_ar__icontains=query)  # noqa: C812
+        ).only("id", "name_en", "name_ar")[:limit]
+
+        return [
+            {
+                "id": str(dataset.id),
+                "type": "dataset",
+                "title_en": dataset.name_en,
+                "title_ar": dataset.name_ar,
+            }
+            for dataset in qs
+        ]

@@ -1,6 +1,6 @@
 # Search API Documentation
 
-This document describes the unified search endpoint exposed by `SearchView`. Use it as a reference when integrating search functionality into the frontend or when designing QA test cases.
+This document describes the search endpoints exposed by the search app. Use it as a reference when integrating search functionality into the frontend or when designing QA test cases.
 
 ---
 
@@ -16,7 +16,14 @@ All routes are relative to the search API namespace, typically:
 
 ## Endpoint Overview
 
-### Search Content
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/` | GET | Full search with pagination and filters |
+| `/autocomplete/` | GET | Text completions for search input (like Google) |
+
+---
+
+## Search Content
 
 **GET** `/`
 
@@ -350,6 +357,56 @@ Returned when `q` is missing or empty.
 
 ---
 
+## Autocomplete (Text Completion)
+
+**GET** `/autocomplete/`
+
+Returns text completions for the search input, similar to Google search autocomplete. As the user types, this endpoint returns matching titles/names from existing content to help complete their query.
+
+### Query Parameters
+
+| Parameter   | Type   | Required | Default | Description |
+|-------------|--------|----------|---------|-------------|
+| `q`         | string | Yes      | —       | Search query. Must be at least 2 characters. |
+| `limit`     | int    | No       | 5       | Maximum number of completions (max 10). |
+
+### Examples
+
+- `GET /autocomplete/?q=eco` — Get completions for "eco" → ["Economy", "Economic Growth", ...]
+- `GET /autocomplete/?q=معدل` — Get Arabic completions → ["معدل البطالة", "معدل التضخم", ...]
+- `GET /autocomplete/?q=pop&limit=3` — Get max 3 completions
+
+### Success Response (200 OK)
+
+```json
+{
+  "completions": [
+    "Economy",
+    "Economic Growth Rate",
+    "Economic Indicators",
+    "الاقتصاد",
+    "المؤشرات الاقتصادية"
+  ]
+}
+```
+
+### Response Fields
+
+- `completions` — Array of text strings (max 10)
+  - Sorted by relevance: prefix matches first, then by length
+  - Includes both English and Arabic titles that match the query
+  - Deduplicated (no duplicate strings)
+
+### Notes
+
+- Returns empty `completions` array if query is less than 2 characters
+- Searches across: topics, sections, folders, datasets, dashboards, KPIs
+- Prefix matches are prioritized (e.g., "eco" matches "Economy" before "Macroeconomics")
+- Use with debouncing on the frontend (recommended: 200-300ms delay)
+- When user selects a completion, use it as the `q` parameter for the full search
+
+---
+
 ## Error Responses
 
 - **400 Bad Request** – Missing `q` or invalid query parameters.
@@ -463,6 +520,8 @@ Additional providers can be registered in `search/providers/`.
 
 ## Integration Checklist
 
+### Full Search (`/`)
+
 - [ ] Always send `q` (trim whitespace before submitting).
 - [ ] Use `limit` and `offset` for pagination (default: `limit=10`, `offset=0`).
 - [ ] Use `providers=content_nodes,datasets,dashboards,kpis,governorates` to search specific providers, or omit to search all.
@@ -472,6 +531,15 @@ Additional providers can be registered in `search/providers/`.
 - [ ] Handle empty `results` gracefully (e.g., "No matches" messaging).
 - [ ] Display parent breadcrumbs using the recursive `parent` object.
 - [ ] For PostgreSQL deployments, show relevance `rank` (optional); hide when `null`.
+
+### Autocomplete (`/autocomplete/`)
+
+- [ ] Use `/autocomplete/` endpoint for search-as-you-type text completion.
+- [ ] Debounce input events (recommended: 200-300ms).
+- [ ] Wait until user types at least 2 characters before making requests.
+- [ ] Display completions in a dropdown below the search input.
+- [ ] On completion click, fill the search input with the selected text.
+- [ ] Then trigger the full search with the completed query.
 - [ ] Use the `source` field to distinguish between different result types in the UI.
 - [ ] For dashboards, use `embed_uuid` (if available) for embedding Superset dashboards.
 - [ ] For KPIs, display `icon`, `icon_color`, and `unit_en`/`unit_ar` for proper visualization.
@@ -529,5 +597,18 @@ Additional providers can be registered in `search/providers/`.
 - Verify that `categories` filter has no effect on `governorates`, `regions`, and `districts` providers (geographic entities).
 - Search with `categories=<nonexistent_id>` and verify empty results are returned.
 - Search with `categories=<topic_id>` that has KPIs placed directly on it and verify those KPIs are included in results.
+
+### Autocomplete Endpoint Testing
+
+- Request `/autocomplete/?q=eco` and verify text completions are returned.
+- Request `/autocomplete/?q=a` (1 character) and verify empty completions array.
+- Request `/autocomplete/?q=economy&limit=3` and verify max 3 completions.
+- Request `/autocomplete/?q=test&limit=20` and verify max 10 completions (limit capped).
+- Request `/autocomplete/?q=معدل` (Arabic) and verify Arabic completions are returned.
+- Verify response contains `completions` array of strings.
+- Verify prefix matches appear before substring matches.
+- Verify no duplicate strings in completions.
+- Verify autocomplete endpoint is faster than full search.
+- Test with debounced input to simulate real autocomplete UX.
 
 ---

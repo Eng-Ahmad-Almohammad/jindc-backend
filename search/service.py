@@ -13,6 +13,15 @@ from .providers.region import RegionSearchProvider
 class SearchService:
     """Search service."""
 
+    # Default providers for suggestions (most commonly searched)
+    DEFAULT_SUGGESTION_PROVIDERS = [
+        "content_nodes",
+        "datasets",
+        "dashboards",
+        "kpis",
+        "kpi_with_trends",
+    ]
+
     def __init__(self: "SearchService") -> None:
         """Initialize search service."""
         # Register all providers here
@@ -51,3 +60,71 @@ class SearchService:
             results.extend(provider_results)
 
         return results
+
+    def autocomplete(
+        self: "SearchService",
+        query: str,
+        limit: int = 5,
+    ) -> list[str]:
+        """Return distinct title strings that match the query for autocomplete.
+
+        Args:
+            query: Search query (minimum 2 characters)
+            limit: Maximum number of completions to return (default 5)
+
+        Returns:
+            List of distinct title strings (English and Arabic mixed, deduplicated)
+        """
+        if not query or len(query) < 2:
+            return []
+
+        completions: set[str] = set()
+        query_lower = query.lower()
+
+        # Calculate per-provider limit (fetch just enough to fill the total limit)
+        # We need a small buffer since some results may be duplicates
+        per_provider_limit = max(
+            2,
+            (limit // len(self.DEFAULT_SUGGESTION_PROVIDERS)) + 1,
+        )
+
+        # Search across main content providers
+        for name in self.DEFAULT_SUGGESTION_PROVIDERS:
+            provider = self.available_providers.get(name)
+            if not provider:
+                continue
+
+            # Stop if we already have enough completions
+            if len(completions) >= limit:
+                break
+
+            # Get suggestions from provider
+            suggestions = provider.suggest(query, limit=per_provider_limit)
+
+            for item in suggestions:
+                # Add matching titles to completions
+                title_en = item.get("title_en") or ""
+                title_ar = item.get("title_ar") or ""
+
+                # Add English title if it matches
+                if title_en and query_lower in title_en.lower():
+                    completions.add(title_en)
+
+                # Add Arabic title if it matches
+                if title_ar and query in title_ar:
+                    completions.add(title_ar)
+
+                # Stop early if we have enough
+                if len(completions) >= limit:
+                    break
+
+        # Sort completions: exact prefix matches first, then by length
+        sorted_completions = sorted(
+            completions,
+            key=lambda x: (
+                not x.lower().startswith(query_lower) and not x.startswith(query),
+                len(x),
+            ),
+        )
+
+        return sorted_completions[:limit]

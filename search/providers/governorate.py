@@ -164,3 +164,29 @@ class GovernorateSearchProvider(BaseSearchProvider):
 
         qs = qs.select_related("region")
         return qs.order_by("-updated_at")[:limit]
+
+    # -------------------------------------------------------
+    # Suggestions (Lightweight Autocomplete)
+    # -------------------------------------------------------
+    def suggest(
+        self: "GovernorateSearchProvider",
+        query: str,
+        limit: int = 5,
+    ) -> list[dict]:
+        """Return lightweight suggestions for autocomplete."""
+        if not query or len(query) < 2:
+            return []
+
+        qs = Governorate.objects.filter(
+            Q(name_en__icontains=query) | Q(name_ar__icontains=query)  # noqa: C812
+        ).only("id", "name_en", "name_ar")[:limit]
+
+        return [
+            {
+                "id": str(gov.id),
+                "type": "governorate",
+                "title_en": gov.name_en,
+                "title_ar": gov.name_ar,
+            }
+            for gov in qs
+        ]

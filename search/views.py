@@ -1,4 +1,4 @@
-"""Search view."""
+"""Search views."""
 
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.permissions import AllowAny
@@ -60,3 +60,40 @@ class SearchView(APIView):
         paginator.count = len(results)
         paginated_results = paginator.paginate_queryset(results, request)
         return paginator.get_paginated_response(paginated_results)
+
+
+class AutocompleteView(APIView):
+    """Autocomplete endpoint - returns text completions like Google search.
+
+    Returns distinct titles/names that match the query prefix.
+    Use this for search-as-you-type query completion.
+    """
+
+    permission_classes = [AllowAny]
+
+    def get(self: "AutocompleteView", request: Request) -> Response:
+        """Get autocomplete suggestions.
+
+        Query Parameters:
+            q: Search query (required, minimum 2 characters)
+            limit: Maximum number of completions (default 5, max 10)
+
+        Returns:
+            List of text completions (strings)
+        """
+        query = request.query_params.get("q", "").strip()
+
+        # Require minimum 2 characters
+        if not query or len(query) < 2:
+            return Response({"completions": []})
+
+        # Parse limit (default 5, max 10)
+        try:
+            limit = min(int(request.query_params.get("limit", 5)), 10)
+        except ValueError:
+            limit = 5
+
+        service = SearchService()
+        completions = service.autocomplete(query=query, limit=limit)
+
+        return Response({"completions": completions})

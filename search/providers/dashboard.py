@@ -231,3 +231,29 @@ class DashboardSearchProvider(BaseSearchProvider):
         qs = self._apply_category_filter(qs, filters)
         qs = qs.select_related("content_type")
         return qs.order_by("-updated_at")[:limit]
+
+    # -------------------------------------------------------
+    # Suggestions (Lightweight Autocomplete)
+    # -------------------------------------------------------
+    def suggest(
+        self: "DashboardSearchProvider",
+        query: str,
+        limit: int = 5,
+    ) -> list[dict]:
+        """Return lightweight suggestions for autocomplete."""
+        if not query or len(query) < 2:
+            return []
+
+        qs = Dashboard.objects.filter(
+            Q(name_en__icontains=query) | Q(name_ar__icontains=query)  # noqa: C812
+        ).only("id", "name_en", "name_ar")[:limit]
+
+        return [
+            {
+                "id": str(dashboard.id),
+                "type": "dashboard",
+                "title_en": dashboard.name_en,
+                "title_ar": dashboard.name_ar,
+            }
+            for dashboard in qs
+        ]
