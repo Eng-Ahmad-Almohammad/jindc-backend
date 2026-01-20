@@ -31,7 +31,6 @@ class FeedbackAdminListSerializer(serializers.ModelSerializer):
 
     category = FeedbackCategorySerializer(read_only=True)
     employee = UserSerializer(read_only=True)
-    has_reply = serializers.SerializerMethodField()
 
     class Meta:
         """Meta options."""
@@ -48,16 +47,11 @@ class FeedbackAdminListSerializer(serializers.ModelSerializer):
             "status",
             "employee",
             "reply",
-            "has_reply",
             "created_at",
             "updated_at",
             "replied_at",
         ]
         read_only_fields = ["__all__"]
-
-    def get_has_reply(self: "FeedbackAdminListSerializer", obj: Feedback) -> bool:
-        """Check if feedback has a reply."""
-        return bool(obj.reply and obj.reply.strip())
 
 
 class FeedbackPublicCreateSerializer(serializers.ModelSerializer):

@@ -93,7 +93,7 @@ class FeedbackAdminListView(ListAPIView):
 
     Supports:
     - Pagination: limit/offset (default limit: 20)
-    - Filtering: status, category, employee, has_reply, created_after, created_before
+    - Filtering: status, category, employee, created_after, created_before
     - Search: name, email, subject, feedback, reference_number
     """
 

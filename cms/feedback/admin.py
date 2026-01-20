@@ -29,7 +29,6 @@ class FeedbackAdmin(admin.ModelAdmin):
         "category",
         "status",
         "employee",
-        "has_reply",
         "created_at",
     ]
     list_filter = ["status", "category", "created_at", "replied_at"]
@@ -73,13 +72,6 @@ class FeedbackAdmin(admin.ModelAdmin):
             },
         ),
     )
-
-    def has_reply(self: "FeedbackAdmin", obj: Feedback) -> bool:
-        """Check if feedback has a reply."""
-        return bool(obj.reply)
-
-    has_reply.boolean = True
-    has_reply.short_description = _("Has Reply")
 
     def get_queryset(self: "FeedbackAdmin", request: Request) -> QuerySet:
         """Optimize queryset with select_related."""
