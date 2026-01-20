@@ -107,7 +107,7 @@ class KPIAdminListCreateView(ListCreateAPIView):
             # List action
             return [
                 HasPermissionWithContext(
-                    "kpi.kpi.list_kpis",
+                    "kpi.kpi.read_kpi",
                     access_context="EMPLOYEE",
                 ),
             ]
@@ -115,7 +115,7 @@ class KPIAdminListCreateView(ListCreateAPIView):
             # Create action
             return [
                 HasPermissionWithContext(
-                    "kpi.kpi.create_kpi",
+                    "kpi.kpi.write_kpi",
                     access_context="EMPLOYEE",
                 ),
             ]
@@ -163,24 +163,17 @@ class KPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
     ) -> list[BasePermission]:
         """Return permission classes based on action."""
         if self.request.method == "GET":
-            # Public access - no authentication required
+            # Retrieve action
             return [
                 HasPermissionWithContext(
-                    "kpi.kpi.view_kpi",
+                    "kpi.kpi.read_kpi",
                     access_context="EMPLOYEE",
                 ),
             ]
-        elif self.request.method in ["PUT", "PATCH"]:
+        elif self.request.method in ["PUT", "PATCH", "DELETE"]:
             return [
                 HasPermissionWithContext(
-                    "kpi.kpi.update_kpi",
-                    access_context="EMPLOYEE",
-                ),
-            ]
-        elif self.request.method == "DELETE":
-            return [
-                HasPermissionWithContext(
-                    "kpi.kpi.delete_kpi",
+                    "kpi.kpi.write_kpi",
                     access_context="EMPLOYEE",
                 ),
             ]
@@ -235,7 +228,7 @@ class KPIAdminPreviewView(RetrieveAPIView):
         """Return permission classes for this view."""
         return [
             HasPermissionWithContext(
-                "kpi.kpi.view_kpi",
+                "kpi.kpi.read_kpi",
                 access_context="EMPLOYEE",
             ),
         ]
@@ -322,7 +315,7 @@ class KPIAdminRefreshView(UpdateAPIView):
         """Return permission classes for this view."""
         return [
             HasPermissionWithContext(
-                "kpi.kpi.update_kpi",
+                "kpi.kpi.write_kpi",
                 access_context="EMPLOYEE",
             ),
         ]
@@ -413,7 +406,7 @@ class KPIAdminAvailablePlacementsView(APIView):
         """Return permission classes for this view."""
         return [
             HasPermissionWithContext(
-                "kpi.kpi.create_kpi",
+                "kpi.kpi.write_kpi",
                 access_context="EMPLOYEE",
             ),
         ]
@@ -607,7 +600,7 @@ class KPIWithTrendsAdminListCreateView(ListCreateAPIView):
             # List action
             return [
                 HasPermissionWithContext(
-                    "kpi.kpiwithtrends.list_kpiwithtrends",
+                    "kpi.kpiwithtrends.read_kpiwithtrends",
                     access_context="EMPLOYEE",
                 ),
             ]
@@ -615,7 +608,7 @@ class KPIWithTrendsAdminListCreateView(ListCreateAPIView):
             # Create action
             return [
                 HasPermissionWithContext(
-                    "kpi.kpiwithtrends.create_kpiwithtrends",
+                    "kpi.kpiwithtrends.write_kpiwithtrends",
                     access_context="EMPLOYEE",
                 ),
             ]
@@ -677,21 +670,14 @@ class KPIWithTrendsAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
         if self.request.method == "GET":
             return [
                 HasPermissionWithContext(
-                    "kpi.kpiwithtrends.view_kpiwithtrends",
+                    "kpi.kpiwithtrends.read_kpiwithtrends",
                     access_context="EMPLOYEE",
                 ),
             ]
-        elif self.request.method in ["PUT", "PATCH"]:
+        elif self.request.method in ["PUT", "PATCH", "DELETE"]:
             return [
                 HasPermissionWithContext(
-                    "kpi.kpiwithtrends.update_kpiwithtrends",
-                    access_context="EMPLOYEE",
-                ),
-            ]
-        elif self.request.method == "DELETE":
-            return [
-                HasPermissionWithContext(
-                    "kpi.kpiwithtrends.delete_kpiwithtrends",
+                    "kpi.kpiwithtrends.write_kpiwithtrends",
                     access_context="EMPLOYEE",
                 ),
             ]

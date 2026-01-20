@@ -11,5 +11,6 @@ python manage.py loaddata_safe backfill/main-page.json
 python manage.py loaddata_safe backfill/districts.json
 python manage.py loaddata_safe backfill/roles.json
 python manage.py loaddata_safe backfill/permissions.json
+python manage.py loaddata_safe backfill/feedback-categories.json
 
 python -m gunicorn core.wsgi:application --timeout 172800 --bind 0.0.0.0:8000 --workers 4 --access-logfile - --error-logfile - --log-level debug

@@ -61,7 +61,7 @@ class AvailableChartsView(APIView):
         """Return permission classes for this view."""
         return [
             HasPermissionWithContext(
-                "superset_integration.chart.list_superset_charts",
+                "superset_integration.chart.read_superset_chart",
                 access_context="EMPLOYEE",
             ),
         ]
@@ -734,7 +734,7 @@ class AvailableSectionsView(APIView):
         """Return permission classes for this view."""
         return [
             HasPermissionWithContext(
-                "superset_integration.dashboard.create_dashboard",
+                "superset_integration.dashboard.write_dashboard",
                 access_context="EMPLOYEE",
             ),
         ]

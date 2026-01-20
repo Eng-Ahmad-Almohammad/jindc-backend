@@ -38,9 +38,7 @@ class PopulationGlobalVariablesViewSet(viewsets.ModelViewSet):
         elif self.action in ["create", "update", "partial_update"]:
             # Require permission with EMPLOYEE context
             permission_code = (
-                "config.populationglobalvariables.create_populationglobalvariables"
-                if self.action == "create"
-                else "config.populationglobalvariables.update_populationglobalvariables"
+                "config.populationglobalvariables.write_populationglobalvariables"
             )
             return [
                 HasPermissionWithContext(

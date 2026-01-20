@@ -818,7 +818,7 @@ class GovernorateViewSet(viewsets.ModelViewSet):
             # Require permission with EMPLOYEE context
             return [
                 HasPermissionWithContext(
-                    "content.governorate.update_governorate",
+                    "content.governorate.write_governorate",
                     access_context="EMPLOYEE",
                 ),
             ]

@@ -321,11 +321,8 @@ def user_with_kpi_permissions():
 
     # Get or create KPI permissions
     permission_codes = [
-        "kpi.kpi.list_kpis",
-        "kpi.kpi.create_kpi",
-        "kpi.kpi.view_kpi",
-        "kpi.kpi.update_kpi",
-        "kpi.kpi.delete_kpi",
+        "kpi.kpi.read_kpi",
+        "kpi.kpi.write_kpi",
     ]
 
     for code in permission_codes:

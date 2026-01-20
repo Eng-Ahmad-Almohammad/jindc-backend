@@ -1,0 +1,38 @@
+[
+  {
+    "model": "cms.feedbackcategory",
+    "pk": "01KFAVHTED6C4SZNRMVZMXHJH9",
+    "fields": {
+      "name_en": "Suggestion",
+      "name_ar": "اقتراح",
+      "description_en": "General suggestions and recommendations",
+      "description_ar": "اقتراحات وتوصيات عامة",
+      "created_at": "2025-01-20T12:00:00Z",
+      "updated_at": "2025-01-20T12:00:00Z"
+    }
+  },
+  {
+    "model": "cms.feedbackcategory",
+    "pk": "01KFAVHTED5HTW7QVS5NS1FS0Q",
+    "fields": {
+      "name_en": "Technical Error",
+      "name_ar": "خطأ فني",
+      "description_en": "Technical issues, bugs, or system errors",
+      "description_ar": "مشاكل تقنية أو أخطاء في النظام",
+      "created_at": "2025-01-20T12:00:00Z",
+      "updated_at": "2025-01-20T12:00:00Z"
+    }
+  },
+  {
+    "model": "cms.feedbackcategory",
+    "pk": "01KFAVHTEDPE497GN6Y67CKFDD",
+    "fields": {
+      "name_en": "Inaccurate Data",
+      "name_ar": "بيانات غير دقيقة",
+      "description_en": "Reports of inaccurate or incorrect data",
+      "description_ar": "تقارير عن بيانات غير دقيقة أو خاطئة",
+      "created_at": "2025-01-20T12:00:00Z",
+      "updated_at": "2025-01-20T12:00:00Z"
+    }
+  }
+]
