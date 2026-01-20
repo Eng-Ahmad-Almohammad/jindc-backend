@@ -5,4 +5,6 @@ from django.urls import include, path
 urlpatterns = [
     # Public feedback endpoints
     path("feedback/", include("cms.feedback.urls")),
+    # Contact Us endpoints
+    path("contact-us/", include("cms.contact_us.urls")),
 ]
