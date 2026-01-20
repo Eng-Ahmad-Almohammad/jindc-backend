@@ -50,12 +50,13 @@ Permissions follow a hierarchical naming convention:
 
 **Examples:**
 
-- `content.topic.create_topic` - Create topics
-- `content.topic.view_topic` - View topics
-- `kpi.kpi.read_kpi` - Read KPIs
-- `kpi.kpi.create_kpi` - Create KPIs
-- `kpi.kpiwithtrends.create_kpiwithtrends` - Create KPI With Trends
-- `feedback.feedback.reply_feedback` - Reply to feedback (custom action)
+- `content.topic.read_topic` - Read/list topics
+- `content.topic.write_topic` - Create, update, delete topics (includes read)
+- `kpi.kpi.read_kpi` - Read/list KPIs
+- `kpi.kpi.write_kpi` - Create, update, delete KPIs (includes read)
+- `kpi.kpiwithtrends.read_kpiwithtrends` - Read/list KPI With Trends
+- `kpi.kpiwithtrends.write_kpiwithtrends` - Create, update, delete KPI With Trends (includes read)
+- `cms.feedback.reply_feedback` - Reply to feedback (custom action)
 
 ### Permission Checking Logic
 
@@ -84,31 +85,41 @@ Permissions are cached per user (5 minutes) to avoid repeated database queries. 
 
 ## Permission Types
 
-### 1. Basic CRUD Permissions (Infrastructure)
+### 1. Basic Read/Write Permissions (GitHub-style)
 
-Standard permissions for all resources following the pattern:
+Standard permissions for all resources following a simplified read/write model:
 
-- `{app}.{model}.read_{model}` - Read/list resources
-- `{app}.{model}.create_{model}` - Create resources
-- `{app}.{model}.update_{model}` - Update resources
-- `{app}.{model}.delete_{model}` - Delete resources
+- `{app}.{model}.read_{model}` - Read/list resources (GET operations)
+- `{app}.{model}.write_{model}` - Create, update, and delete resources (POST, PUT, PATCH, DELETE operations)
+
+**Hierarchical Permissions:**
+- **Write permission implies read permission**: If a user has `write` permission, they automatically have `read` permission
+- This simplifies permission management and follows GitHub's permission model
 
 **Examples:**
 
-- `kpi.kpi.read_kpi` - Read KPIs
-- `kpi.kpi.create_kpi` - Create KPIs
-- `kpi.kpi.update_kpi` - Update KPIs
-- `kpi.kpi.delete_kpi` - Delete KPIs
-- `kpi.kpiwithtrends.create_kpiwithtrends` - Create KPI With Trends
-- `content.topic.create_topic` - Create topics
-- `content.topic.view_topic` - View topics
+- `kpi.kpi.read_kpi` - Read/list KPIs
+- `kpi.kpi.write_kpi` - Create, update, and delete KPIs (includes read permission)
+- `kpi.kpiwithtrends.read_kpiwithtrends` - Read/list KPI With Trends
+- `kpi.kpiwithtrends.write_kpiwithtrends` - Create, update, and delete KPI With Trends (includes read permission)
+- `cms.feedback.read_feedback` - Read/list feedback
+- `cms.feedback.write_feedback` - Reply to and manage feedback (includes read permission)
+- `content.topic.read_topic` - Read/list topics
+- `content.topic.write_topic` - Create, update, and delete topics (includes read permission)
 
 **Usage:**
 
 ```python
 class KPIViewSet(ModelViewSet):
-    permission_classes = [ModelPermission]  # Auto-checks CRUD permissions
+    permission_classes = [ModelPermission]  # Auto-checks read/write permissions
     queryset = KPI.objects.all()
+    
+    # Automatically checks:
+    # - GET /kpis/ → "kpi.kpi.read_kpi"
+    # - GET /kpis/{id}/ → "kpi.kpi.read_kpi"
+    # - POST /kpis/ → "kpi.kpi.write_kpi"
+    # - PUT /kpis/{id}/ → "kpi.kpi.write_kpi"
+    # - DELETE /kpis/{id}/ → "kpi.kpi.write_kpi"
 ```
 
 ### 2. Custom Permissions (Non-CRUD Actions)
@@ -318,7 +329,7 @@ Checks if user has a specific permission code.
 from identity.permissions import HasPermission
 
 class MyView(APIView):
-    permission_classes = [HasPermission("content.topic.create_topic")]
+    permission_classes = [HasPermission("content.topic.write_topic")]
 ```
 
 #### `HasAnyPermission`
@@ -330,7 +341,7 @@ from identity.permissions import HasAnyPermission
 
 class MyView(APIView):
     permission_classes = [
-        HasAnyPermission("content.topic.view_topic", "content.topic.edit_topic")
+        HasAnyPermission("content.topic.read_topic", "content.topic.write_topic")
     ]
 ```
 
@@ -343,7 +354,7 @@ from identity.permissions import HasAllPermissions
 
 class MyView(APIView):
     permission_classes = [
-        HasAllPermissions("content.topic.view_topic", "content.topic.publish_topic")
+        HasAllPermissions("content.topic.read_topic", "content.topic.publish_topic")
     ]
 ```
 
@@ -351,7 +362,7 @@ class MyView(APIView):
 
 #### `ModelPermission`
 
-Automatically determines permission code based on view action and model.
+Automatically determines permission code based on view action and model using read/write model.
 
 ```python
 from identity.permissions import ModelPermission
@@ -361,11 +372,11 @@ class TopicViewSet(ModelViewSet):
     queryset = Topic.objects.all()
 
     # Automatically checks:
-    # - GET /topics/ → "content.topic.list_topic"
-    # - POST /topics/ → "content.topic.create_topic"
-    # - GET /topics/{id}/ → "content.topic.view_topic"
-    # - PUT /topics/{id}/ → "content.topic.update_topic"
-    # - DELETE /topics/{id}/ → "content.topic.delete_topic"
+    # - GET /topics/ → "content.topic.read_topic"
+    # - GET /topics/{id}/ → "content.topic.read_topic"
+    # - POST /topics/ → "content.topic.write_topic"
+    # - PUT /topics/{id}/ → "content.topic.write_topic"
+    # - DELETE /topics/{id}/ → "content.topic.write_topic"
 ```
 
 **Custom Permission Mapping:**
@@ -374,12 +385,12 @@ class TopicViewSet(ModelViewSet):
 class TopicViewSet(ModelViewSet):
     permission_classes = [ModelPermission]
     permission_map = {
-        "list": "content.topic.view_topic",
-        "create": "content.topic.create_topic",
-        "retrieve": "content.topic.view_topic",
-        "update": "content.topic.update_topic",
-        "partial_update": "content.topic.update_topic",
-        "destroy": "content.topic.delete_topic",
+        "list": "content.topic.read_topic",
+        "retrieve": "content.topic.read_topic",
+        "create": "content.topic.write_topic",
+        "update": "content.topic.write_topic",
+        "partial_update": "content.topic.write_topic",
+        "destroy": "content.topic.write_topic",
         "publish": "content.topic.publish_topic",  # Custom action
     }
 ```
@@ -394,7 +405,7 @@ from identity.permissions import ReadOnlyModelPermission
 class TopicViewSet(ModelViewSet):
     permission_classes = [ReadOnlyModelPermission]
     # GET requests allowed for all authenticated users
-    # POST/PUT/DELETE require "content.topic.create_topic", etc.
+    # POST/PUT/DELETE require "content.topic.write_topic"
 ```
 
 ### 3. Context-Based Permission Classes
@@ -423,7 +434,7 @@ from identity.permissions import HasPermissionWithContext
 class EmployeeContentEditor(APIView):
     permission_classes = [
         HasPermissionWithContext(
-            "content.topic.create_topic",
+            "content.topic.write_topic",
             access_context="EMPLOYEE"
         )
     ]
@@ -605,18 +616,23 @@ from identity.permissions import (
 permissions = get_user_permissions(user)
 
 # Check single permission
-if user_has_permission(user, "content.topic.create_topic"):
-    # User can create topics
+if user_has_permission(user, "content.topic.write_topic"):
+    # User can create, update, delete topics (and read them)
+    pass
+
+# Check read permission (write permission also grants read)
+if user_has_permission(user, "content.topic.read_topic"):
+    # User can read topics (either has read or write permission)
     pass
 
 # Check multiple permissions (any)
-if user_has_any_permission(user, "content.topic.create_topic", "content.topic.edit_topic"):
-    # User can create or edit topics
+if user_has_any_permission(user, "content.topic.read_topic", "content.topic.write_topic"):
+    # User can read or write topics
     pass
 
 # Check multiple permissions (all)
-if user_has_all_permissions(user, "content.topic.create_topic", "content.topic.publish_topic"):
-    # User can create and publish topics
+if user_has_all_permissions(user, "content.topic.write_topic", "content.topic.publish_topic"):
+    # User can write and publish topics
     pass
 ```
 
@@ -645,16 +661,17 @@ When permission is denied:
 
 ## Best Practices
 
-1. **Use ModelPermission for ViewSets**: Automatically handles standard CRUD operations
+1. **Use ModelPermission for ViewSets**: Automatically handles standard read/write operations
 2. **Use HasPermission for Custom Actions**: Explicit permission checks for custom endpoints
-3. **Use Basic CRUD First**: Start with standard CRUD permissions, add custom only when needed
-4. **Auto-Generate Workflow Permissions**: Let the system create workflow permissions automatically
-5. **Role Check First**: Always check role first (fast), then permission for granular control
-6. **Combine Permissions**: Use `HasAnyPermission` or `HasAllPermissions` for complex requirements
-7. **Check Context When Needed**: Use `HasAccessContext` for employee-only or citizen-only endpoints
-8. **Cache Permissions**: Always use helper functions that cache permissions
-9. **Document Permissions**: Document required permissions in API documentation
-10. **Clean Up Permissions**: Remove permissions when workflow steps are deleted
+3. **Use Read/Write First**: Start with standard read/write permissions, add custom only when needed
+4. **Write Implies Read**: Remember that write permission automatically grants read permission
+5. **Auto-Generate Workflow Permissions**: Let the system create workflow permissions automatically
+6. **Role Check First**: Always check role first (fast), then permission for granular control
+7. **Combine Permissions**: Use `HasAnyPermission` or `HasAllPermissions` for complex requirements
+8. **Check Context When Needed**: Use `HasAccessContext` for employee-only or citizen-only endpoints
+9. **Cache Permissions**: Always use helper functions that cache permissions
+10. **Document Permissions**: Document required permissions in API documentation
+11. **Clean Up Permissions**: Remove permissions when workflow steps are deleted
 
 ---
 
@@ -686,11 +703,15 @@ When permission is denied:
 The permission system provides:
 
 1. **Basic RBAC**: Standard role-based access control for all resources
-2. **CRUD Permissions**: Automatic permission checking for standard operations
-3. **Custom Permissions**: Support for non-CRUD actions
-4. **Workflow Permissions**: Auto-generated permissions for workflow steps with role-based access
-5. **Flexible**: Easy to extend and modify without code changes
-6. **Performant**: Cached permissions and fast role checks
-7. **Consistent**: Single permission system across all features
+2. **Read/Write Permissions**: Simplified permission model (GitHub-style) with hierarchical permissions
+3. **Hierarchical Model**: Write permission automatically implies read permission
+4. **Custom Permissions**: Support for non-standard actions (e.g., publish, approve, reply)
+5. **Workflow Permissions**: Auto-generated permissions for workflow steps with role-based access
+6. **Flexible**: Easy to extend and modify without code changes
+7. **Performant**: Cached permissions and fast role checks
+8. **Consistent**: Single permission system across all features
 
-**Key Principle**: Simple by default (role check), flexible when needed (permission check).
+**Key Principles**: 
+- Simple by default (role check), flexible when needed (permission check)
+- Write permission implies read permission (hierarchical model)
+- Two permissions per resource: `read` and `write` (plus custom actions when needed)

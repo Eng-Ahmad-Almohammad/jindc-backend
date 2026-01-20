@@ -101,9 +101,12 @@ def invalidate_user_permissions_cache(user: User) -> None:
 def user_has_permission(user: User, permission_code: str) -> bool:
     """Check if a user has a specific permission.
 
+    Supports hierarchical permissions: write permission implies read permission.
+    For example, if user has "kpi.kpi.write_kpi", they also have "kpi.kpi.read_kpi".
+
     Args:
         user: The user to check
-        permission_code: The permission code to check (e.g., "content.create_topic")
+        permission_code: The permission code to check (e.g., "content.topic.read_topic")
 
     Returns:
         True if user has the permission, False otherwise
@@ -117,7 +120,25 @@ def user_has_permission(user: User, permission_code: str) -> bool:
     if "*" in permissions_set:
         return True
 
-    return permission_code in permissions_set
+    # Direct permission check
+    if permission_code in permissions_set:
+        return True
+
+    # Hierarchical check: if checking for read permission, also check write permission
+    # write permission implies read permission
+    # Format: <app>.<model>.read_<model> or <app>.<model>.write_<model>
+    if ".read_" in permission_code:
+        # Extract app and model from permission code
+        # e.g., "kpi.kpi.read_kpi" -> app_model="kpi.kpi", model_name="kpi"
+        parts = permission_code.rsplit(".read_", 1)
+        if len(parts) == 2:
+            app_model = parts[0]  # e.g., "kpi.kpi"
+            model_name = parts[1]  # e.g., "kpi"
+            write_permission = f"{app_model}.write_{model_name}"
+            if write_permission in permissions_set:
+                return True
+
+    return False
 
 
 def user_has_any_permission(user: User, *permission_codes: str) -> bool:
@@ -513,13 +534,19 @@ class HasPermissionWithContext(permissions.BasePermission):
 class ModelPermission(permissions.BasePermission):
     """Permission class that automatically determines permission code based on view action.
 
+    Uses read/write permission model (GitHub-style):
+    - Read operations (list, retrieve) → <app>.<model>.read_<model>
+    - Write operations (create, update, delete) → <app>.<model>.write_<model>
+
+    Write permission implies read permission (hierarchical).
+
     Automatically maps DRF view actions to permission codes:
-    - list → <app>.<model>.list_<model>
-    - create → <app>.<model>.create_<model>
-    - retrieve → <app>.<model>.view_<model>
-    - update → <app>.<model>.update_<model>
-    - partial_update → <app>.<model>.update_<model>
-    - destroy → <app>.<model>.delete_<model>
+    - list → <app>.<model>.read_<model>
+    - retrieve → <app>.<model>.read_<model>
+    - create → <app>.<model>.write_<model>
+    - update → <app>.<model>.write_<model>
+    - partial_update → <app>.<model>.write_<model>
+    - destroy → <app>.<model>.write_<model>
 
     Usage:
         class TopicViewSet(ModelViewSet):
@@ -527,14 +554,14 @@ class ModelPermission(permissions.BasePermission):
             queryset = Topic.objects.all()
     """
 
-    # Default action to permission mapping
+    # Default action to permission mapping (read/write model)
     DEFAULT_ACTION_MAP = {
-        "list": "list",
-        "create": "create",
-        "retrieve": "view",
-        "update": "update",
-        "partial_update": "update",
-        "destroy": "delete",
+        "list": "read",
+        "retrieve": "read",
+        "create": "write",
+        "update": "write",
+        "partial_update": "write",
+        "destroy": "write",
     }
 
     def has_permission(
@@ -621,7 +648,7 @@ class ModelPermission(permissions.BasePermission):
             return None
 
         # Build permission code: <app>.<model>.<action>_<model>
-        # e.g., "content.topic.create_topic"
+        # e.g., "content.topic.read_topic" or "content.topic.write_topic"
         return f"{app_label}.{model_name}.{permission_action}_{model_name}"
 
     def _get_model_info(

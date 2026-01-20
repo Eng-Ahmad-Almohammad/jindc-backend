@@ -5,7 +5,7 @@ from django.db.models import QuerySet
 from django.utils.translation import gettext_lazy as _
 from rest_framework.request import Request
 
-from cms.models import Feedback, FeedbackCategory
+from cms.feedback.models import Feedback, FeedbackCategory
 
 
 @admin.register(FeedbackCategory)

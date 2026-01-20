@@ -3,9 +3,9 @@
     "model": "identity.permission",
     "pk": "01JDQKPERM000000000001",
     "fields": {
-      "code": "config.populationglobalvariables.create_populationglobalvariables",
-      "description_en": "Permission to create population global variables for the population clock feature",
-      "description_ar": "صلاحية إنشاء المتغيرات العامة للسكان لميزة ساعة السكان",
+      "code": "config.populationglobalvariables.write_populationglobalvariables",
+      "description_en": "Permission to read and write population global variables for the population clock feature",
+      "description_ar": "صلاحية قراءة وكتابة المتغيرات العامة للسكان لميزة ساعة السكان",
       "created_at": "2025-12-17T12:00:00Z",
       "updated_at": "2025-12-17T12:00:00Z"
     }
@@ -14,9 +14,9 @@
     "model": "identity.permission",
     "pk": "01JDQKPERM000000000002",
     "fields": {
-      "code": "config.populationglobalvariables.update_populationglobalvariables",
-      "description_en": "Permission to update population global variables for the population clock feature",
-      "description_ar": "صلاحية تحديث المتغيرات العامة للسكان لميزة ساعة السكان",
+      "code": "config.populationglobalvariables.read_populationglobalvariables",
+      "description_en": "Permission to read population global variables for the population clock feature",
+      "description_ar": "صلاحية قراءة المتغيرات العامة للسكان لميزة ساعة السكان",
       "created_at": "2025-12-17T12:00:00Z",
       "updated_at": "2025-12-17T12:00:00Z"
     }
@@ -25,9 +25,9 @@
     "model": "identity.permission",
     "pk": "01JDQKPERM000000000003",
     "fields": {
-      "code": "content.governorate.update_governorate",
-      "description_en": "Permission to update governorate population fields (population count and growth rate)",
-      "description_ar": "صلاحية تحديث حقول السكان للمحافظة (عدد السكان ومعدل النمو)",
+      "code": "content.governorate.write_governorate",
+      "description_en": "Permission to read and write governorate data (including population fields)",
+      "description_ar": "صلاحية قراءة وكتابة بيانات المحافظة (بما في ذلك حقول السكان)",
       "created_at": "2025-12-17T12:00:00Z",
       "updated_at": "2025-12-17T12:00:00Z"
     }
@@ -36,7 +36,7 @@
     "model": "identity.permission",
     "pk": "01JDQKPERM000000000004",
     "fields": {
-      "code": "superset_integration.chart.list_superset_charts",
+      "code": "superset_integration.chart.read_superset_chart",
       "description_en": "Permission to list charts available in Superset (filtered by chart type and search)",
       "description_ar": "صلاحية عرض قائمة المخططات المتاحة في Superset (مفلترة حسب نوع المخطط والبحث)",
       "created_at": "2025-12-17T12:00:00Z",
@@ -47,9 +47,9 @@
     "model": "identity.permission",
     "pk": "01JDQKPERM000000000005",
     "fields": {
-      "code": "kpi.kpi.list_kpis",
-      "description_en": "Permission to list KPIs (admin view)",
-      "description_ar": "صلاحية عرض قائمة مؤشرات الأداء الرئيسية (واجهة الإدارة)",
+      "code": "kpi.kpi.read_kpi",
+      "description_en": "Permission to read/list KPIs (admin view)",
+      "description_ar": "صلاحية قراءة/عرض قائمة مؤشرات الأداء الرئيسية (واجهة الإدارة)",
       "created_at": "2025-12-17T12:00:00Z",
       "updated_at": "2025-12-17T12:00:00Z"
     }
@@ -58,9 +58,9 @@
     "model": "identity.permission",
     "pk": "01JDQKPERM000000000006",
     "fields": {
-      "code": "kpi.kpi.create_kpi",
-      "description_en": "Permission to create new KPIs",
-      "description_ar": "صلاحية إنشاء مؤشرات أداء رئيسية جديدة",
+      "code": "kpi.kpi.write_kpi",
+      "description_en": "Permission to create, update, and delete KPIs (includes read permission)",
+      "description_ar": "صلاحية إنشاء وتحديث وحذف مؤشرات الأداء الرئيسية (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
       "updated_at": "2025-12-17T12:00:00Z"
     }
@@ -69,9 +69,9 @@
     "model": "identity.permission",
     "pk": "01JDQKPERM000000000007",
     "fields": {
-      "code": "kpi.kpi.view_kpi",
-      "description_en": "Permission to view KPI details (admin view)",
-      "description_ar": "صلاحية عرض تفاصيل مؤشر الأداء الرئيسي (واجهة الإدارة)",
+      "code": "kpi.kpiwithtrends.read_kpiwithtrends",
+      "description_en": "Permission to read/list KPI With Trends (admin view)",
+      "description_ar": "صلاحية قراءة/عرض قائمة مؤشرات الأداء الرئيسية مع الاتجاهات (واجهة الإدارة)",
       "created_at": "2025-12-17T12:00:00Z",
       "updated_at": "2025-12-17T12:00:00Z"
     }
@@ -80,9 +80,9 @@
     "model": "identity.permission",
     "pk": "01JDQKPERM000000000008",
     "fields": {
-      "code": "kpi.kpi.update_kpi",
-      "description_en": "Permission to update KPIs and refresh snapshots",
-      "description_ar": "صلاحية تحديث مؤشرات الأداء الرئيسية وتحديث اللقطات",
+      "code": "kpi.kpiwithtrends.write_kpiwithtrends",
+      "description_en": "Permission to create, update, and delete KPI With Trends (includes read permission)",
+      "description_ar": "صلاحية إنشاء وتحديث وحذف مؤشرات الأداء الرئيسية مع الاتجاهات (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
       "updated_at": "2025-12-17T12:00:00Z"
     }
@@ -91,9 +91,9 @@
     "model": "identity.permission",
     "pk": "01JDQKPERM000000000009",
     "fields": {
-      "code": "kpi.kpi.delete_kpi",
-      "description_en": "Permission to delete KPIs",
-      "description_ar": "صلاحية حذف مؤشرات الأداء الرئيسية",
+      "code": "cms.feedback.read_feedback",
+      "description_en": "Permission to read/list feedback submissions",
+      "description_ar": "صلاحية قراءة/عرض قائمة طلبات الملاحظات",
       "created_at": "2025-12-17T12:00:00Z",
       "updated_at": "2025-12-17T12:00:00Z"
     }
@@ -102,53 +102,9 @@
     "model": "identity.permission",
     "pk": "01JDQKPERM000000000010",
     "fields": {
-      "code": "kpi.kpiwithtrends.list_kpiwithtrends",
-      "description_en": "Permission to list KPI With Trends (admin view)",
-      "description_ar": "صلاحية عرض قائمة مؤشرات الأداء الرئيسية مع الاتجاهات (واجهة الإدارة)",
-      "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
-    }
-  },
-  {
-    "model": "identity.permission",
-    "pk": "01JDQKPERM000000000011",
-    "fields": {
-      "code": "kpi.kpiwithtrends.create_kpiwithtrends",
-      "description_en": "Permission to create new KPI With Trends",
-      "description_ar": "صلاحية إنشاء مؤشرات أداء رئيسية مع اتجاهات جديدة",
-      "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
-    }
-  },
-  {
-    "model": "identity.permission",
-    "pk": "01JDQKPERM000000000012",
-    "fields": {
-      "code": "kpi.kpiwithtrends.view_kpiwithtrends",
-      "description_en": "Permission to view KPI With Trends details (admin view)",
-      "description_ar": "صلاحية عرض تفاصيل مؤشر الأداء الرئيسي مع الاتجاهات (واجهة الإدارة)",
-      "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
-    }
-  },
-  {
-    "model": "identity.permission",
-    "pk": "01JDQKPERM000000000013",
-    "fields": {
-      "code": "kpi.kpiwithtrends.update_kpiwithtrends",
-      "description_en": "Permission to update KPI With Trends",
-      "description_ar": "صلاحية تحديث مؤشرات الأداء الرئيسية مع الاتجاهات",
-      "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
-    }
-  },
-  {
-    "model": "identity.permission",
-    "pk": "01JDQKPERM000000000014",
-    "fields": {
-      "code": "kpi.kpiwithtrends.delete_kpiwithtrends",
-      "description_en": "Permission to delete KPI With Trends",
-      "description_ar": "صلاحية حذف مؤشرات الأداء الرئيسية مع الاتجاهات",
+      "code": "cms.feedback.write_feedback",
+      "description_en": "Permission to reply to and manage feedback (includes read permission)",
+      "description_ar": "صلاحية الرد على وإدارة الملاحظات (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
       "updated_at": "2025-12-17T12:00:00Z"
     }
