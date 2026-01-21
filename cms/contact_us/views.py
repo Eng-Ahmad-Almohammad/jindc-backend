@@ -7,6 +7,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from identity.permissions import HasPermissionWithContext
+
 from cms.contact_us.models import ContactUs
 from cms.contact_us.serializers import ContactUsSerializer
 
@@ -35,11 +37,16 @@ class ContactUsCreateUpdateView(APIView):
 
     Business Rules:
     - POST: Creates or updates the ContactUs record (upsert)
-    Public access (no authentication required).
+    Requires EMPLOYEE context with write_contactus permission.
     """
 
     serializer_class = ContactUsSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [
+        HasPermissionWithContext(
+            "cms.contactus.write_contactus",
+            access_context="EMPLOYEE",
+        ),
+    ]
 
     def post(self: "ContactUsCreateUpdateView", request: Request) -> Response:
         """Create or update the ContactUs record (upsert)."""
