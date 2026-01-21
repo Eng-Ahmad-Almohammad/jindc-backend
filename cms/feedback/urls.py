@@ -3,6 +3,7 @@
 from django.urls import path
 
 from cms.feedback.views import (
+    FeedbackAdminExportCSVView,
     FeedbackAdminListView,
     FeedbackCategoryListView,
     FeedbackPublicCreateView,
@@ -26,6 +27,11 @@ urlpatterns = [
         "admin/",
         FeedbackAdminListView.as_view(),
         name="feedback-admin-list",
+    ),
+    path(
+        "admin/export/csv/",
+        FeedbackAdminExportCSVView.as_view(),
+        name="feedback-admin-export-csv",
     ),
     path(
         "admin/<str:id>/reply/",

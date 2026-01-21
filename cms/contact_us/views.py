@@ -7,10 +7,9 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from identity.permissions import HasPermissionWithContext
-
 from cms.contact_us.models import ContactUs
 from cms.contact_us.serializers import ContactUsSerializer
+from identity.permissions import HasPermissionWithContext
 
 
 class ContactUsListView(ListAPIView):

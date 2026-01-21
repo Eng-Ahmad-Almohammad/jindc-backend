@@ -49,6 +49,7 @@ The error format follows DRF Standardized Errors handler structure.
 
 **Permissions Required:**
 - List feedback: `cms.feedback.read_feedback` with `EMPLOYEE` context
+- Export feedback (CSV): `cms.feedback.export_feedback` with `EMPLOYEE` context
 - Reply to feedback: `cms.feedback.write_feedback` with `EMPLOYEE` context
 
 ---
@@ -313,6 +314,42 @@ If no feedback matches the filters, an empty results array is returned:
   }
 }
 ```
+
+---
+
+### 1b. Export Feedback (CSV)
+
+**GET** `/feedback/admin/export/csv/`
+
+**Authentication:** Required (JWT token)
+
+**Permission:** `cms.feedback.export_feedback` with `EMPLOYEE` access context
+
+Exports feedback as a **CSV attachment**. This endpoint is implemented as a **streaming response** to support very large datasets without loading all rows into memory.
+
+**Query Parameters:**
+
+Supports the same filters as **List Feedback**:
+- `status` (String, optional): `"open"` or `"closed"`
+- `category` (String, optional): FeedbackCategory ID
+- `search` (String, optional): searches in `name`, `email`, `reference_number`
+- `created_after` (DateTime, optional, ISO 8601)
+- `created_before` (DateTime, optional, ISO 8601)
+
+**Notes:**
+- Pagination params like `limit`/`offset` are **not used** for export.
+- Prefer filtering by status/date range when exporting large datasets.
+
+**Example Request:**
+
+```
+GET /api/v1/cms/feedback/admin/export/csv/?status=open&created_after=2025-01-01T00:00:00Z
+```
+
+**Response (200 OK):**
+
+- Content-Type: `text/csv`
+- Content-Disposition: `attachment; filename="feedback_export_YYYYMMDD_HHMMSS.csv"`
 
 ---
 
