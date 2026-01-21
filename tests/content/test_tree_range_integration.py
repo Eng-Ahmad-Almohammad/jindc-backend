@@ -9,8 +9,8 @@ from content.models import ContentNode, SectionMetadata, TopicMetadata
 from kpi.models import KPI, KPIPlacement
 from superset_integration.models import Dashboard, Dataset
 
-# Import KPI fixtures from kpi conftest
-pytest_plugins = ["tests.kpis.conftest"]
+# Import KPI fixtures from a non-conftest module (prevents pytest plugin double-load)
+pytest_plugins = ["tests.kpis.fixtures"]
 
 
 # ============================================================

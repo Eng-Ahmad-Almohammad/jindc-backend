@@ -1,6 +1,12 @@
 """CMS views."""
 
+import csv
+from collections.abc import Iterator
+from datetime import datetime
+
 from django.conf import settings
+from django.http import StreamingHttpResponse
+from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status
 from rest_framework.generics import CreateAPIView, ListAPIView, UpdateAPIView
@@ -115,6 +121,150 @@ class FeedbackAdminListView(ListAPIView):
                 ),
             ]
         return super().get_permissions()
+
+
+class _Echo:
+    """File-like buffer used by csv.writer for streaming responses."""
+
+    def write(self: "_Echo", value: str) -> str:
+        """Return value as-is (csv.writer calls this to write each row)."""
+        return value
+
+
+class FeedbackAdminExportCSVView(ListAPIView):
+    """Admin view for exporting feedback as a streamed CSV file.
+
+    Designed for large datasets: uses StreamingHttpResponse + queryset.iterator()
+    to avoid loading all rows into memory.
+
+    Supports the same filters as FeedbackAdminListView via FeedbackFilter.
+    Requires EMPLOYEE context with read_feedback permission.
+    """
+
+    queryset = Feedback.objects.select_related("category", "employee").order_by(
+        "-created_at",
+    )
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = FeedbackFilter
+
+    def get_permissions(self: "FeedbackAdminExportCSVView") -> list[BasePermission]:
+        """Return permission classes."""
+        return [
+            HasPermissionWithContext(
+                "cms.feedback.export_feedback",
+                access_context="EMPLOYEE",
+            ),
+        ]
+
+    def get(
+        self: "FeedbackAdminExportCSVView",
+        request: Request,
+        *args: object,
+        **kwargs: object,
+    ) -> Response | StreamingHttpResponse:
+        """Stream filtered feedback rows as a CSV attachment."""
+        # Apply filters (same as admin list)
+        filterset = self.filterset_class(request.GET, queryset=self.get_queryset())
+        if not filterset.is_valid():
+            # Match DRF style: invalid filter params are a 400 with details
+            return Response(filterset.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        qs = filterset.qs.values_list(
+            "id",
+            "reference_number",
+            "status",
+            "category_id",
+            "category__name_en",
+            "category__name_ar",
+            "name",
+            "email",
+            "subject",
+            "feedback",
+            "reply",
+            "employee_id",
+            "created_at",
+            "replied_at",
+        )
+
+        pseudo_buffer = _Echo()
+        writer = csv.writer(pseudo_buffer)
+
+        def row_iter() -> Iterator[str]:
+            """Yield CSV rows as strings for StreamingHttpResponse."""
+            # Excel compatibility: emit UTF-8 BOM so Excel auto-detects UTF-8
+            yield "\ufeff"
+
+            # Header row
+            yield writer.writerow(
+                [
+                    "id",
+                    "reference_number",
+                    "status",
+                    "category_id",
+                    "category_name_en",
+                    "category_name_ar",
+                    "name",
+                    "email",
+                    "subject",
+                    "feedback",
+                    "reply",
+                    "employee_id",
+                    "created_at",
+                    "replied_at",
+                ],
+            )
+
+            for row in qs.iterator(chunk_size=2000):
+                (
+                    feedback_id,
+                    reference_number,
+                    status_value,
+                    category_id,
+                    category_name_en,
+                    category_name_ar,
+                    name,
+                    email,
+                    subject,
+                    feedback_text,
+                    reply_text,
+                    employee_id,
+                    created_at,
+                    replied_at,
+                ) = row
+
+                def fmt_dt(dt: datetime | None) -> str:
+                    if not dt:
+                        return ""
+                    if timezone.is_naive(dt):
+                        dt = timezone.make_aware(dt, timezone.get_current_timezone())
+                    return dt.isoformat()
+
+                yield writer.writerow(
+                    [
+                        str(feedback_id),
+                        reference_number,
+                        status_value,
+                        str(category_id),
+                        category_name_en,
+                        category_name_ar,
+                        name,
+                        email,
+                        subject,
+                        feedback_text,
+                        reply_text or "",
+                        str(employee_id) if employee_id else "",
+                        fmt_dt(created_at),
+                        fmt_dt(replied_at),
+                    ],
+                )
+
+        filename = f"feedback_export_{timezone.now().strftime('%Y%m%d_%H%M%S')}.csv"
+        response = StreamingHttpResponse(
+            row_iter(),
+            content_type="text/csv; charset=utf-8",
+        )
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return response
 
 
 class FeedbackReplyView(UpdateAPIView):
