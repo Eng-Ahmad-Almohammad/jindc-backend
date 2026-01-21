@@ -1,15 +1,18 @@
 """URL configuration for config app."""
 
-from rest_framework.routers import DefaultRouter
+from django.urls import path
 
-from .views import PopulationGlobalVariablesViewSet
+from config.views import PopulationGlobalVariablesCreateUpdateView, PopulationGlobalVariablesListView
 
-# Create router
-router = DefaultRouter()
-router.register(
-    r"population-global-variables",
-    PopulationGlobalVariablesViewSet,
-    basename="population_global_variables",
-)
-
-urlpatterns = router.urls
+urlpatterns = [
+    path(
+        "population-global-variables/",
+        PopulationGlobalVariablesListView.as_view(),
+        name="population-global-variables-list",
+    ),
+    path(
+        "population-global-variables/admin/",
+        PopulationGlobalVariablesCreateUpdateView.as_view(),
+        name="population-global-variables-admin",
+    ),
+]

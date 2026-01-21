@@ -51,42 +51,8 @@ class PopulationGlobalVariablesSerializer(serializers.ModelSerializer):
 
         return value
 
-    def validate_growth_rate_of_jordanian_population(
-        self: "PopulationGlobalVariablesSerializer",
-        value: float,
-    ) -> float:
-        """Validate growth rate of jordanian population is between -1 and 1."""
-        if value < -1 or value > 1:
-            raise serializers.ValidationError(
-                "Growth rate of jordanian population must be between -1 and 1.",
-                code="invalid_percentage",
-            )
-
-        return value
-
-    def validate_growth_rate_of_non_jordanian_population(
-        self: "PopulationGlobalVariablesSerializer",
-        value: float,
-    ) -> float:
-        """Validate growth rate of non-jordanian population is between -1 and 1."""
-        if value < -1 or value > 1:
-            raise serializers.ValidationError(
-                "Growth rate of non-jordanian population must be between -1 and 1.",
-                code="invalid_percentage",
-            )
-
-        return value
-
     def validate(self: "PopulationGlobalVariablesSerializer", attrs: dict) -> dict:
-        """Validate singleton rule and percentage sum."""
-        # Check if this is a create operation (no instance)
-        if not self.instance and PopulationGlobalVariables.objects.exists():
-            raise serializers.ValidationError(
-                "Only one PopulationGlobalVariables record is allowed. "
-                "Please update the existing record instead of creating a new one.",
-                code="only_one_record_allowed",
-            )
-
+        """Validate percentage sum."""
         # Validate that male + female percentages sum to 1
         male_percentage = attrs.get(
             "male_population_percentage",
