@@ -43,7 +43,12 @@ The error format follows DRF Standardized Errors handler structure.
 
 ## Authentication Overview
 
-This API is **public** and does not require authentication. All endpoints are accessible without authentication tokens.
+**Mixed Access:**
+- **GET** `/contact-us/` - Public access (no authentication required)
+- **POST** `/contact-us/admin/` - Requires authentication with JWT token and `EMPLOYEE` access context
+
+**Permission Required:**
+- Create/Update endpoint requires `cms.contactus.write_contactus` permission with `EMPLOYEE` access context
 
 ---
 
@@ -107,7 +112,9 @@ Retrieve the Contact Us information. Since this is a singleton model, it returns
 
 **POST** `/contact-us/admin/`
 
-**Authentication:** Not required (public endpoint)
+**Authentication:** Required (JWT token)
+
+**Permission:** `cms.contactus.write_contactus` with `EMPLOYEE` access context
 
 Create or update the Contact Us information. Since this is a singleton model:
 - If no record exists, a new one will be created (returns 201 Created)
@@ -247,6 +254,42 @@ Create or update the Contact Us information. Since this is a singleton model:
 
 **Error Responses:**
 
+#### 401 Unauthorized - Missing or invalid authentication:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "authentication_failed",
+        "detail": "Authentication credentials were not provided."
+      }
+    ]
+  }
+}
+```
+
+#### 403 Forbidden - Missing permission:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "permission_denied",
+        "detail": "You do not have permission to perform this action."
+      }
+    ]
+  }
+}
+```
+
 #### 400 Bad Request - Validation Error:
 
 ```json
@@ -323,9 +366,12 @@ const contactData = {
   working_hours: "09:00 - 17:00",
 };
 
+const token = "your-jwt-token";
+
 fetch("/api/v1/cms/contact-us/admin/", {
   method: "POST",
   headers: {
+    "Authorization": `Bearer ${token}`,
     "Content-Type": "application/json",
   },
   body: JSON.stringify(contactData),
@@ -353,9 +399,12 @@ const updatedContactData = {
   working_hours: "08:00 - 16:00",
 };
 
+const token = "your-jwt-token";
+
 fetch("/api/v1/cms/contact-us/admin/", {
   method: "POST",
   headers: {
+    "Authorization": `Bearer ${token}`,
     "Content-Type": "application/json",
   },
   body: JSON.stringify(updatedContactData),
@@ -378,9 +427,12 @@ const partialUpdate = {
   working_hours: "10:00 - 18:00",
 };
 
+const token = "your-jwt-token";
+
 fetch("/api/v1/cms/contact-us/admin/", {
   method: "POST",
   headers: {
+    "Authorization": `Bearer ${token}`,
     "Content-Type": "application/json",
   },
   body: JSON.stringify(partialUpdate),
@@ -459,7 +511,10 @@ fetch("/api/v1/cms/contact-us/admin/", {
 
 1. **Singleton Model**: This is a singleton model, meaning only one Contact Us record can exist in the database. The POST endpoint automatically handles both create and update operations (upsert).
 
-2. **Public API**: All endpoints are public and do not require authentication.
+2. **Authentication**: 
+   - GET endpoint is public and does not require authentication
+   - POST endpoint requires authentication with JWT token and `EMPLOYEE` access context
+   - POST endpoint requires `cms.contactus.write_contactus` permission
 
 3. **Upsert Behavior**: 
    - If no record exists, POST creates a new one (returns 201 Created)
