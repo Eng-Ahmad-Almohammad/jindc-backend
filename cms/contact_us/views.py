@@ -40,12 +40,15 @@ class ContactUsCreateUpdateView(APIView):
     """
 
     serializer_class = ContactUsSerializer
-    permission_classes = [
-        HasPermissionWithContext(
-            "cms.contactus.write_contactus",
-            access_context="EMPLOYEE",
-        ),
-    ]
+
+    def get_permissions(self: "ContactUsCreateUpdateView") -> list[object]:
+        """Return permission instances."""
+        return [
+            HasPermissionWithContext(
+                "cms.contactus.write_contactus",
+                access_context="EMPLOYEE",
+            ),
+        ]
 
     def post(self: "ContactUsCreateUpdateView", request: Request) -> Response:
         """Create or update the ContactUs record (upsert)."""

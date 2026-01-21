@@ -1,129 +1,76 @@
 """Views for config app API endpoints."""
 
-from typing import TYPE_CHECKING
-
-from rest_framework import status, viewsets
-from rest_framework.permissions import AllowAny, BasePermission
+from rest_framework import status
+from rest_framework.generics import ListAPIView
+from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from identity.permissions import HasPermissionWithContext
-
-if TYPE_CHECKING:
-    from collections.abc import Sequence
 
 from .models import PopulationGlobalVariables
 from .serializers import PopulationGlobalVariablesSerializer
 
 
-class PopulationGlobalVariablesViewSet(viewsets.ModelViewSet):
-    """ViewSet for managing PopulationGlobalVariables (singleton pattern).
+class PopulationGlobalVariablesListView(ListAPIView):
+    """List view for PopulationGlobalVariables singleton model.
 
     Business Rules:
-    - list and retrieve: Public (no authentication required)
-    - create and update: Require permission with EMPLOYEE context
-    - delete: Not allowed
+    - GET: Returns the single record if it exists, or empty list if not.
+    Public access (no authentication required).
     """
 
-    queryset = PopulationGlobalVariables.objects.all()
+    serializer_class = PopulationGlobalVariablesSerializer
+    permission_classes = [AllowAny]
+
+    def get_queryset(
+        self: "PopulationGlobalVariablesListView",
+    ) -> list[PopulationGlobalVariables]:
+        """Return the single PopulationGlobalVariables instance as a list."""
+        instance = PopulationGlobalVariables.objects.first()
+        if instance:
+            return [instance]
+        return []
+
+
+class PopulationGlobalVariablesCreateUpdateView(APIView):
+    """Create or update view for PopulationGlobalVariables singleton model (upsert).
+
+    Business Rules:
+    - POST: Creates or updates the record (upsert)
+    Requires EMPLOYEE context with write_populationglobalvariables permission.
+    """
+
     serializer_class = PopulationGlobalVariablesSerializer
 
     def get_permissions(
-        self: "PopulationGlobalVariablesViewSet",
-    ) -> "Sequence[BasePermission]":
-        """Return permission classes based on action."""
-        if self.action in ["list", "retrieve"]:
-            # Public access - no authentication required
-            return [AllowAny()]
-        elif self.action in ["create", "update", "partial_update"]:
-            # Require permission with EMPLOYEE context
-            permission_code = (
-                "config.populationglobalvariables.write_populationglobalvariables"
-            )
-            return [
-                HasPermissionWithContext(
-                    permission_code,
-                    access_context="EMPLOYEE",
-                ),
-            ]
-        # For any other action (including destroy), deny access
-        return super().get_permissions()
+        self: "PopulationGlobalVariablesCreateUpdateView",
+    ) -> list[object]:
+        """Return permission instances."""
+        return [
+            HasPermissionWithContext(
+                "config.populationglobalvariables.write_populationglobalvariables",
+                access_context="EMPLOYEE",
+            ),
+        ]
 
-    def list(self: "PopulationGlobalVariablesViewSet", request: Request) -> Response:
-        """List the single PopulationGlobalVariables record.
-
-        Returns the record if it exists, or empty list if not.
-        """
-        instance = PopulationGlobalVariables.objects.first()
-        if instance:
-            serializer = self.get_serializer(instance)
-            return Response([serializer.data])
-        return Response([])
-
-    def retrieve(
-        self: "PopulationGlobalVariablesViewSet",
-        request: Request,
-        pk: str | None = None,
-    ) -> Response:
-        """Retrieve the single PopulationGlobalVariables record."""
-        instance = PopulationGlobalVariables.objects.first()
-        if not instance:
-            return Response(
-                {"detail": "PopulationGlobalVariables record not found."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-        serializer = self.get_serializer(instance)
-        return Response(serializer.data)
-
-    def create(
-        self: "PopulationGlobalVariablesViewSet",
+    def post(
+        self: "PopulationGlobalVariablesCreateUpdateView",
         request: Request,
     ) -> Response:
-        """Create the PopulationGlobalVariables record.
-
-        Only one record is allowed. If a record already exists,
-        validation will prevent creation.
-        """
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        self.perform_create(serializer)
-        headers = self.get_success_headers(serializer.data)
-        return Response(
-            serializer.data,
-            status=status.HTTP_201_CREATED,
-            headers=headers,
+        """Create or update the PopulationGlobalVariables record (upsert)."""
+        instance = PopulationGlobalVariables.objects.first()
+        serializer = self.serializer_class(
+            instance,
+            data=request.data,
+            partial=bool(instance),
+            context={"request": request},
         )
 
-    def update(
-        self: "PopulationGlobalVariablesViewSet",
-        request: Request,
-        pk: str | None = None,
-    ) -> Response:
-        """Update the single PopulationGlobalVariables record."""
-        instance = PopulationGlobalVariables.objects.first()
-        if not instance:
-            return Response(
-                {"detail": "PopulationGlobalVariables record not found."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-        serializer = self.get_serializer(instance, data=request.data)
         serializer.is_valid(raise_exception=True)
-        self.perform_update(serializer)
-        return Response(serializer.data)
+        serializer.save()
 
-    def partial_update(
-        self: "PopulationGlobalVariablesViewSet",
-        request: Request,
-        pk: str | None = None,
-    ) -> Response:
-        """Partially update the single PopulationGlobalVariables record."""
-        instance = PopulationGlobalVariables.objects.first()
-        if not instance:
-            return Response(
-                {"detail": "PopulationGlobalVariables record not found."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-        serializer = self.get_serializer(instance, data=request.data, partial=True)
-        serializer.is_valid(raise_exception=True)
-        self.perform_update(serializer)
-        return Response(serializer.data)
+        if instance:
+            return Response(serializer.data, status=status.HTTP_200_OK)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
