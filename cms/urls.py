@@ -7,4 +7,6 @@ urlpatterns = [
     path("feedback/", include("cms.feedback.urls")),
     # Contact Us endpoints
     path("contact-us/", include("cms.contact_us.urls")),
+    # Policies endpoints
+    path("policies/", include("cms.policies.urls")),
 ]
