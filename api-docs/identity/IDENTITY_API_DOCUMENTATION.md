@@ -49,6 +49,18 @@ This API uses **JWT (JSON Web Tokens)** for authentication. The system supports:
 - **Refresh Token**: Long-lived token (7 days) used to obtain new access tokens
 - **Access Context**: Determines whether user is operating as CITIZEN or EMPLOYEE
 
+### Keycloak-Only Mode (Current Implementation)
+
+This backend is currently configured for **Keycloak-only employee authentication**:
+
+- Users authenticate via **Keycloak (OpenID Connect)** using a browser redirect flow.
+- After successful Keycloak login, the backend issues its own SimpleJWT tokens and stores them in **HTTP-only cookies**:
+  - `access_token`
+  - `refresh_token`
+- API authentication supports:
+  - `Authorization: Bearer <access_token>` (optional)
+  - OR cookie-based auth (`access_token` cookie) via middleware/auth class
+
 ### Token Structure
 
 Tokens contain custom claims:
@@ -61,176 +73,51 @@ Tokens contain custom claims:
 
 All authenticated requests must include:
 
-```
+```text
 Authorization: Bearer <access_token>
 ```
+
+**Cookie alternative (recommended for frontend):**
+
+- The backend also accepts `access_token` from an HTTP-only cookie.
+- Frontend must send requests with `credentials: 'include'`.
 
 ---
 
 ## Authentication Endpoints
 
-### 1. Login
+### 1. Keycloak Login (OIDC Redirect)
 
-**POST** `/login/`
+**GET** `/accounts/oidc/keycloak/login/`
 
 **Authentication:** Not required (public endpoint)
 
-Authenticate user with email and password. Returns access and refresh tokens.
+This endpoint is **browser-based** (not JSON). It redirects the user to Keycloak for authentication.
 
-**Request Body:**
+**Response:**
 
-```json
-{
-  "email": "user@example.com",
-  "password": "password123"
-}
-```
+- **302 Redirect** to Keycloak authorization endpoint.
 
-**Validation Rules:**
+### 2. Keycloak Callback (OIDC)
 
-#### Required Fields:
+**GET** `/accounts/oidc/keycloak/login/callback/`
 
-- `email` (String)
+**Authentication:** Not required (public endpoint)
 
-  - Must be provided
-  - Must be a valid email address
-  - Must match an active user's email
-  - Case-sensitive
-  - Error codes:
-    - `required`: "This field is required."
-    - `invalid`: "Invalid email format."
+This is called by Keycloak after login (do not call manually). allauth exchanges the authorization code and logs the user into the Django session.
 
-- `password` (String)
-  - Must be provided
-  - Must match the user's password
-  - Error codes:
-    - `required`: "This field is required."
-    - `invalid`: "Invalid password."
+### 3. Keycloak Token Finalization (JWT Cookies)
 
-#### Business Rules:
+**GET** `/keycloak/callback/`
 
-1. **User Must Be Active**: Only active users can log in. Inactive users will receive authentication error.
-2. **Identity Account Creation**: If user doesn't have a LOCAL identity account, one is automatically created with:
-   - `provider`: "LOCAL"
-   - `allows_citizen_context`: `true`
-   - `allows_employee_context`: `true` (may change when Active Directory is implemented)
-   - `is_active`: `true`
-3. **Access Context Determination**:
-   - If identity allows employee context → `access_context = "EMPLOYEE"`
-   - Else if identity allows citizen context → `access_context = "CITIZEN"`
-   - Employee context takes priority if both are enabled
+**Authentication:** Requires Django session created by allauth callback.
 
-**Response (200 OK):**
+This endpoint:
 
-```json
-{
-  "success": true,
-  "data": {
-    "access": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9...",
-    "refresh": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9..."
-  }
-}
-```
-
-**Field Descriptions:**
-
-- `access`: String - JWT access token (valid for 1 hour)
-- `refresh`: String - JWT refresh token (valid for 7 days)
-
-**Token Payload (decoded):**
-
-Access Token:
-
-```json
-{
-  "token_type": "access",
-  "exp": 1234567890,
-  "iat": 1234567890,
-  "jti": "abc123",
-  "user_id": "550e8400-e29b-41d4-a716-446655440000",
-  "access_context": "EMPLOYEE",
-  "identity_id": "660e8400-e29b-41d4-a716-446655440001"
-}
-```
-
-Refresh Token:
-
-```json
-{
-  "token_type": "refresh",
-  "exp": 1234567890,
-  "iat": 1234567890,
-  "jti": "xyz789",
-  "user_id": "550e8400-e29b-41d4-a716-446655440000",
-  "access_context": "EMPLOYEE",
-  "identity_id": "660e8400-e29b-41d4-a716-446655440001"
-}
-```
-
-**Error Responses:**
-
-- **401 Unauthorized** - Invalid credentials:
-
-  ```json
-  {
-    "success": false,
-    "error": {
-      "type": "client_error",
-      "errors": [
-        {
-          "attr": null,
-          "code": "no_active_account",
-          "detail": "No active account found with the given credentials",
-          "type": "client_error"
-        }
-      ]
-    }
-  }
-  ```
-
-- **400 Bad Request** - Missing fields:
-
-  ```json
-  {
-    "success": false,
-    "error": {
-      "type": "validation_error",
-      "errors": [
-        {
-          "attr": "username",
-          "code": "required",
-          "detail": "This field is required.",
-          "type": "validation_error"
-        }
-      ]
-    }
-  }
-  ```
-
-  ```json
-  {
-    "success": false,
-    "error": {
-      "type": "validation_error",
-      "errors": [
-        {
-          "attr": "password",
-          "code": "required",
-          "detail": "This field is required.",
-          "type": "validation_error"
-        }
-      ]
-    }
-  }
-  ```
-
-**Notes:**
-
-- Tokens are signed with the server's SECRET_KEY - any modification invalidates them
-- Access tokens expire after 1 hour
-- Refresh tokens expire after 7 days
-- Store tokens securely (preferably in httpOnly cookies or secure storage)
-- Never expose tokens in URLs or logs
+- Finds/creates a `KEYCLOAK` `IdentityProviderAccount`
+- Issues SimpleJWT tokens with claims (`access_context`, `identity_id`)
+- Sets HTTP-only cookies: `access_token`, `refresh_token`
+- Redirects to `FRONTEND_AUTH_SUCCESS_URL`
 
 ---
 
@@ -238,11 +125,15 @@ Refresh Token:
 
 **POST** `/refresh/`
 
-**Authentication:** Not required (uses refresh token in request body)
+**Authentication:** Not required (uses refresh token cookie)
 
 Obtain a new access token using a refresh token. Optionally returns a new refresh token if rotation is enabled.
 
-**Request Body:**
+**Request Cookie (recommended):**
+
+- `refresh_token` (HTTP-only cookie)
+
+**Request Body (optional):**
 
 ```json
 {
@@ -252,7 +143,7 @@ Obtain a new access token using a refresh token. Optionally returns a new refres
 
 **Validation Rules:**
 
-#### Required Fields:
+#### Required Fields (Logout)
 
 - `refresh` (String)
   - Must be provided
@@ -263,7 +154,7 @@ Obtain a new access token using a refresh token. Optionally returns a new refres
     - `invalid`: "Token is invalid or expired."
     - `blacklisted`: "Token is blacklisted."
 
-#### Business Rules:
+#### Business Rules (Logout)
 
 1. **Token Rotation**: When `ROTATE_REFRESH_TOKENS` is enabled (default: `true`):
 
@@ -281,13 +172,12 @@ Obtain a new access token using a refresh token. Optionally returns a new refres
 {
   "success": true,
   "data": {
-    "access": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-    "refresh": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+    "detail": "refreshed"
   }
 }
 ```
 
-**Note:** If token rotation is disabled, the `refresh` field in the response will be the same as the input refresh token.
+**Note:** In Keycloak-only cookie mode, refreshed tokens are returned via updated cookies (not JSON fields).
 
 **Error Responses:**
 
@@ -374,7 +264,7 @@ Obtain a new access token using a refresh token. Optionally returns a new refres
 
 **Notes:**
 
-- Always use the new refresh token returned in the response (if rotation is enabled)
+- If refresh rotation is enabled, the backend updates the `refresh_token` cookie
 - Discard the old refresh token after successful refresh
 - If refresh fails, user must log in again
 
@@ -382,29 +272,15 @@ Obtain a new access token using a refresh token. Optionally returns a new refres
 
 ### 3. Logout
 
-**POST** `/logout/`
+**GET** `/keycloak/logout/`
 
-**Authentication:** Required (JWT Token)
+**Authentication:** Not required (cookie-based)
 
-**Headers:**
-
-```
-Authorization: Bearer <access_token>
-```
-
-Blacklist the refresh token to invalidate the user's session. After logout, the refresh token cannot be used to obtain new access tokens.
-
-**Request Body:**
-
-```json
-{
-  "refresh": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-}
-```
+Clears JWT cookies and **blacklists the refresh token** (best-effort) so it cannot be used again.
 
 **Validation Rules:**
 
-#### Required Fields:
+#### Required Fields
 
 - `refresh` (String)
   - Must be provided
@@ -413,7 +289,7 @@ Blacklist the refresh token to invalidate the user's session. After logout, the 
     - `required`: "Refresh token is required."
     - `invalid`: "Invalid refresh token."
 
-#### Business Rules:
+#### Business Rules
 
 1. **Token Blacklisting**: The refresh token is added to the blacklist and cannot be used again
 2. **Access Token**: The current access token remains valid until it expires (cannot be blacklisted directly)
@@ -532,12 +408,11 @@ Blacklist the refresh token to invalidate the user's session. After logout, the 
   }
   ```
 
-**Notes:**
+### 4. SSO Logout (Keycloak + Local)
 
-- Only the refresh token is blacklisted; the access token remains valid until expiration
-- After logout, the refresh token cannot be used to obtain new access tokens
-- User must log in again to obtain new tokens
-- Blacklisted tokens are stored in the database and checked on each refresh attempt
+**GET** `/keycloak/sso-logout/?next=<url>`
+
+Attempts Keycloak back-channel logout (requires refresh token stored in Django session), then clears cookies and blacklists refresh token.
 
 ---
 
@@ -545,15 +420,13 @@ Blacklist the refresh token to invalidate the user's session. After logout, the 
 
 ### 4. Get Current User Profile
 
-### 3. Get Current User Profile
-
 **GET** `/profile/`
 
 **Authentication:** Required (JWT Token)
 
 **Headers:**
 
-```
+```text
 Authorization: Bearer <jwt_token>
 ```
 
@@ -666,7 +539,7 @@ Authorization: Bearer <jwt_token>
 
 **Headers:**
 
-```
+```text
 Authorization: Bearer <jwt_token>
 ```
 
@@ -961,14 +834,14 @@ For multiple field errors:
 
 ### Common Error Codes
 
-#### Authentication Errors:
+#### Authentication Errors
 
 - `not_authenticated`: "Authentication credentials were not provided."
 - `token_not_valid`: "Given token not valid for any token type"
 - `token_blacklisted`: "Token is blacklisted"
 - `no_active_account`: "No active account found with the given credentials"
 
-#### Validation Errors:
+#### Validation Errors
 
 - `required`: "This field is required."
 - `invalid`: "Invalid value."

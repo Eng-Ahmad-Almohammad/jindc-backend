@@ -35,6 +35,210 @@ We're implementing Keycloak authentication for **employees only**. Keycloak will
 - Tokens stored in HTTP-only cookies (prevents XSS attacks)
 - Frontend simply redirects and checks authentication status
 
+---
+
+## Implementation Runbook (What To Configure + How It Works In This Repo)
+
+This section is the **deploy checklist** for the current codebase (Django + allauth OpenID Connect + Keycloak).
+
+### 1) URLs You Will Use (Backend)
+
+These are the only Keycloak/allauth URLs intentionally exposed by the backend:
+
+- **Start login (redirects to Keycloak)**:
+  - `GET /api/v1/auth/accounts/oidc/<provider_id>/login/`
+  - Example (dev): `GET http://localhost:8000/api/v1/auth/accounts/oidc/keycloak/login/`
+
+- **OIDC callback (Keycloak redirects here)**:
+  - `GET /api/v1/auth/accounts/oidc/<provider_id>/login/callback/`
+  - Example (dev): `GET http://localhost:8000/api/v1/auth/accounts/oidc/keycloak/login/callback/`
+
+- **JWT cookie issuer (backend redirect target after successful social login)**:
+  - `GET /api/v1/auth/keycloak/callback/`
+  - Sets HTTP-only cookies: `access_token`, `refresh_token`
+
+- **Auth check (frontend uses this to confirm login)**:
+  - `GET /api/v1/auth/profile/` (requires cookies or Authorization header)
+
+- **Local logout (clears JWT cookies only)**:
+  - `GET /api/v1/auth/keycloak/logout/`
+
+- **SSO logout (Keycloak + local logout)**:
+  - `GET /api/v1/auth/keycloak/sso-logout/?next=<redirect>`
+  - Uses **Keycloak back-channel logout** (refresh-token based) when available.
+
+### 2) Environment Variables (Backend)
+
+Add these to `.env` / `.env.template`:
+
+```env
+# Keycloak / OIDC
+KEYCLOAK_SERVER_URL=http://localhost:8080
+KEYCLOAK_REALM=dev-realm
+KEYCLOAK_CLIENT_ID=jindc-backend
+
+# Debug logging (DEV ONLY)
+KEYCLOAK_DEBUG=False
+
+# Frontend redirects
+FRONTEND_URL=http://localhost:3000
+FRONTEND_AUTH_SUCCESS_URL=http://localhost:3000/
+FRONTEND_AUTH_ERROR_URL=http://localhost:3000/auth/error
+```
+
+Notes:
+- `KEYCLOAK_SERVER_URL` is the Keycloak base URL (no realm path).
+- `KEYCLOAK_REALM` is used by logout logic and docs (login discovery comes from the SocialApp settings in Django Admin).
+- `KEYCLOAK_DEBUG=True` enables extra logs (claims keys, cookie settings). Do not enable in production.
+
+### 3) Django Settings / Components In This Repo
+
+Key files:
+- `core/settings/components/keycloak.py`: allauth + OpenID Connect wiring + Keycloak-related settings.
+- `identity/adapters.py`: maps OIDC claims into `User` + `IdentityProviderAccount(provider=KEYCLOAK)`.
+- `identity/views.py`: `keycloak_oauth_callback` issues SimpleJWT cookies.
+- `identity/urls.py`: exposes only the OIDC provider URLs under `/api/v1/auth/accounts/oidc/` (no allauth account-management UIs).
+
+Important behavioral settings:
+- `SOCIALACCOUNT_LOGIN_ON_GET = True` (opening the login URL redirects immediately; no “Continue” HTML page)
+- `ACCOUNT_USER_MODEL_USERNAME_FIELD = None` (our custom user model has no username)
+- DRF authentication accepts JWT from either:
+  - `Authorization: Bearer <token>`
+  - OR cookie: `access_token=<token>`
+
+### 4) Django Admin Setup (Required For Each Environment)
+
+You MUST configure these in Django Admin in each environment.
+
+#### 4.1) Sites
+
+Admin → **Sites**
+- Ensure there is a Site for your backend domain.
+- Ensure it matches `SITE_ID = 1`.
+
+Examples:
+- Dev backend: domain `localhost:8000` (or `127.0.0.1:8000`)
+- Prod backend: `api.example.com`
+
+#### 4.2) Social Application (OpenID Connect)
+
+Admin → **Social Applications** → **Add**
+
+- **Provider**: `OpenID Connect`
+- **Provider ID**: `keycloak`
+  - This is the `<provider_id>` used in `/accounts/oidc/<provider_id>/login/`
+- **Name**: e.g. `Keycloak - Employees`
+- **Client id**: `jindc-backend` (must match Keycloak client id)
+- **Secret key**: (Keycloak client secret)
+- **Sites**: select the Site configured above
+
+**Settings JSON** (minimum):
+
+```json
+{"server_url":"http://localhost:8080/realms/dev-realm"}
+```
+
+**Settings JSON** (recommended, to request refresh token for SSO logout):
+
+```json
+{
+  "server_url": "http://localhost:8080/realms/dev-realm",
+  "scope": ["openid", "profile", "email", "offline_access"]
+}
+```
+
+Notes:
+- `server_url` must point to the realm (OIDC discovery). allauth appends `/.well-known/openid-configuration`.
+- Adding `offline_access` helps Keycloak return a `refresh_token`, which we use for back-channel SSO logout.
+
+### 5) Keycloak Setup (UI Checklist)
+
+In Keycloak Admin Console:
+
+#### 5.1) Create / select Realm
+- Realm: `dev-realm` (example)
+
+#### 5.2) Create Client
+Clients → **Create client**
+- **Client type**: OpenID Connect
+- **Client ID**: `jindc-backend`
+- **Client authentication**: ON (confidential)
+- **Standard flow**: ON
+- **Direct access grants**: OFF
+- **Implicit flow**: OFF
+
+#### 5.3) Redirect URIs (MOST COMMON BREAKAGE)
+Client → Settings → Login settings
+
+Add **exactly** (note the trailing slash):
+- `http://localhost:8000/api/v1/auth/accounts/oidc/keycloak/login/callback/`
+
+If you sometimes use `127.0.0.1`, add that too:
+- `http://127.0.0.1:8000/api/v1/auth/accounts/oidc/keycloak/login/callback/`
+
+#### 5.4) Web Origins
+For local dev:
+- `http://localhost:8000`
+- `http://localhost:3000`
+
+Or use `+` to allow all redirect URI origins in development.
+
+#### 5.5) Offline Access (Optional / For SSO Logout)
+To receive refresh tokens, enable Offline Access:
+- Client scopes: ensure **offline_access** is allowed/assigned
+- Or allow it at realm/client level depending on your Keycloak version
+
+### 6) How Login Works (Exact Code Flow)
+
+1. Browser opens:
+   - `/api/v1/auth/accounts/oidc/keycloak/login/`
+2. allauth builds redirect to Keycloak auth endpoint and stashes `state` in **Django session**.
+3. Keycloak authenticates user, redirects to:
+   - `/api/v1/auth/accounts/oidc/keycloak/login/callback/?code=...&state=...`
+4. allauth exchanges `code` → token response and fetches userinfo (claims).
+5. `identity.adapters.KeycloakSocialAccountAdapter.pre_social_login()` runs:
+   - Extracts claims (`sub`, `email`, `name`, roles)
+   - Upserts `User`
+   - Upserts `IdentityProviderAccount(provider=KEYCLOAK, allows_employee_context=True, allows_citizen_context=False)`
+6. allauth logs the user into the **Django session**.
+7. allauth redirects to:
+   - `/api/v1/auth/keycloak/callback/` (LOGIN_REDIRECT_URL)
+8. `identity.views.keycloak_oauth_callback` issues our SimpleJWT tokens and sets:
+   - `access_token` + `refresh_token` cookies (HTTP-only)
+9. Backend redirects to:
+   - `FRONTEND_AUTH_SUCCESS_URL`
+
+### 7) Frontend Runbook (Next.js)
+
+Key rules:
+- Frontend never reads JWT (HTTP-only cookies).
+- All API calls must send cookies (`credentials: 'include'`).
+
+Frontend pages/routes:
+
+1) **Login button**:
+- `window.location.href = "<API_BASE>/api/v1/auth/accounts/oidc/keycloak/login/"`
+
+2) **Success page** (`/auth/success` recommended):
+- Call `GET <API_BASE>/api/v1/auth/profile/` with `credentials: 'include'`
+- If 200 → redirect to app
+- If 401 → redirect to `/login?error=auth_failed`
+
+3) **Logout**:
+- local logout: `GET <API_BASE>/api/v1/auth/keycloak/logout/` (credentials include)
+- later: SSO logout: `GET <API_BASE>/api/v1/auth/keycloak/sso-logout/?next=<front_url>`
+
+### 8) Production Notes / Deployment Reminders
+
+- Ensure cookies are secure in prod:
+  - `SESSION_COOKIE_SECURE=True`
+  - (and HTTPS everywhere)
+- Set correct domains in:
+  - `SESSION_COOKIE_DOMAIN`, `CSRF_COOKIE_DOMAIN` (if needed)
+- Confirm the Site domain in Django Admin matches your deployed backend hostname.
+- Confirm Keycloak redirect URIs match the deployed backend host exactly.
+- Keep `KEYCLOAK_DEBUG=False` in production.
+
 ### Authentication Flow
 
 ```
