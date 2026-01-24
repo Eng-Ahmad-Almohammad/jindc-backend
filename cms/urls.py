@@ -11,4 +11,6 @@ urlpatterns = [
     path("policies/", include("cms.policies.urls")),
     # Platforms endpoints
     path("platforms/", include("cms.platforms.urls")),
+    # Social Media endpoints
+    path("social-media/", include("cms.social_media.urls")),
 ]
