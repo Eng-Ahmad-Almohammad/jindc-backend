@@ -3,7 +3,13 @@
 from django.urls import include, path
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from identity.views import keycloak_logout, keycloak_oauth_callback, keycloak_sso_logout, user_identities, user_profile
+from identity.views import (
+    KeycloakLogoutView,
+    KeycloakSSOLogoutView,
+    keycloak_oauth_callback,
+    user_identities,
+    user_profile,
+)
 
 urlpatterns = [
     # Use default JWT views - serializers are configured in SIMPLE_JWT settings
@@ -18,6 +24,10 @@ urlpatterns = [
     ),
     # After allauth finishes, it redirects here to issue our JWT cookies
     path("keycloak/callback/", keycloak_oauth_callback, name="keycloak_oauth_callback"),
-    path("keycloak/logout/", keycloak_logout, name="keycloak_logout"),
-    path("keycloak/sso-logout/", keycloak_sso_logout, name="keycloak_sso_logout"),
+    path("keycloak/logout/", KeycloakLogoutView.as_view(), name="keycloak_logout"),
+    path(
+        "keycloak/sso-logout/",
+        KeycloakSSOLogoutView.as_view(),
+        name="keycloak_sso_logout",
+    ),
 ]
