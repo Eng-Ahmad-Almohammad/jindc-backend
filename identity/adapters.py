@@ -122,28 +122,23 @@ def _upsert_identity_account(
     return identity_account, created
 
 
-def _stash_keycloak_refresh_token(
-    request: HttpRequest,
+def _extract_keycloak_refresh_token(
     sociallogin: SocialLogin,
-) -> None:
-    """Stash Keycloak refresh token in Django session for SSO logout.
+) -> str | None:
+    """Extract Keycloak refresh token from sociallogin token.
 
-    Keycloak can require `id_token_hint` for front-channel logout. Instead of
-    storing the raw ID token, we use the Keycloak-supported back-channel logout:
-    POST /protocol/openid-connect/logout with refresh_token.
+    Returns the refresh token from sociallogin.token.token_secret, or None if not available.
     """
     token = getattr(sociallogin, "token", None)
     refresh_token = getattr(token, "token_secret", None)
     if getattr(settings, "KEYCLOAK_DEBUG", False):
         logger.info(
-            "[KEYCLOAK] stash_refresh_token: token_present=%s refresh_token_present=%s refresh_token_len=%s",
+            "[KEYCLOAK] extract_refresh_token: token_present=%s refresh_token_present=%s refresh_token_len=%s",
             bool(token),
             bool(refresh_token),
             (len(refresh_token) if isinstance(refresh_token, str) else None),
         )
-
-    if refresh_token:
-        request.session["keycloak_refresh_token"] = refresh_token
+    return refresh_token
 
 
 class KeycloakSocialAccountAdapter(DefaultSocialAccountAdapter):
@@ -247,11 +242,27 @@ class KeycloakSocialAccountAdapter(DefaultSocialAccountAdapter):
             identity_account  # noqa: SLF001 (intentional runtime attachment)
         )
 
-        # 4) Optional: sync roles from Keycloak -> Role/UserRole
-        self._sync_roles_from_keycloak(user=user, extra_data=data)
+        # 4) Extract Keycloak refresh token and attach to user (for JWT embedding)
+        # This avoids database queries and session CORS issues in callback
+        keycloak_refresh_token = _extract_keycloak_refresh_token(
+            sociallogin=sociallogin,
+        )
+        if keycloak_refresh_token:
+            user._keycloak_refresh_token = (
+                keycloak_refresh_token  # noqa: SLF001 (intentional runtime attachment)
+            )
+            if getattr(settings, "KEYCLOAK_DEBUG", False):
+                logger.info(
+                    "[KEYCLOAK] adapter: attached refresh_token to user (len=%s)",
+                    (
+                        len(keycloak_refresh_token)
+                        if isinstance(keycloak_refresh_token, str)
+                        else None
+                    ),
+                )
 
-        # Stash refresh token for back-channel SSO logout
-        _stash_keycloak_refresh_token(request=request, sociallogin=sociallogin)
+        # 5) Optional: sync roles from Keycloak -> Role/UserRole
+        self._sync_roles_from_keycloak(user=user, extra_data=data)
 
         # 5) Ensure allauth uses our user instance
         sociallogin.user = user
