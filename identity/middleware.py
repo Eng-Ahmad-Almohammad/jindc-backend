@@ -4,8 +4,9 @@ import logging
 from typing import Callable
 
 from django.http import HttpRequest, HttpResponse
-from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import InvalidToken
+
+from identity.jwt_authentication import CookieJWTAuthentication
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +24,7 @@ class AccessContextMiddleware:
     ) -> None:
         """Initialize middleware."""
         self.get_response = get_response
-        self.jwt_authenticator = JWTAuthentication()
+        self.jwt_authenticator = CookieJWTAuthentication()
 
     def __call__(self: "AccessContextMiddleware", request: HttpRequest) -> HttpResponse:
         """Process request and attach access_context."""

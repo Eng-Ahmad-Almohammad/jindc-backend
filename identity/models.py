@@ -126,6 +126,7 @@ class ProvidersChoices(models.TextChoices):
     LOCAL = "LOCAL", _("Local")
     GOV_IDP = "GOV_IDP", _("Government IDP")
     ACTIVE_DIRECTORY = "ACTIVE_DIRECTORY", _("Active Directory")
+    KEYCLOAK = "KEYCLOAK", _("Keycloak")
 
 
 class IdentityProviderAccount(BaseModel):
