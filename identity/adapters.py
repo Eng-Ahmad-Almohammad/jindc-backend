@@ -141,6 +141,38 @@ def _extract_keycloak_refresh_token(
     return refresh_token
 
 
+def _upsert_social_token(
+    account: Any,
+    refresh_token: str,
+) -> None:
+    """Upsert SocialToken with Keycloak refresh token.
+
+    Args:
+        account: SocialAccount instance (must be saved)
+        refresh_token: Keycloak refresh token to store
+    """
+    try:
+        from allauth.socialaccount.models import SocialToken
+
+        # Update or create SocialToken for this account
+        social_token, created = SocialToken.objects.update_or_create(
+            account_id=account.pk,
+            defaults={"token": refresh_token},
+        )
+        if getattr(settings, "KEYCLOAK_DEBUG", False):
+            action = "created" if created else "updated"
+            logger.info(
+                "[KEYCLOAK] adapter: %s SocialToken with refresh_token (len=%s)",
+                action,
+                len(refresh_token) if isinstance(refresh_token, str) else None,
+            )
+    except Exception as e:
+        logger.warning(
+            "[KEYCLOAK] adapter: could not save refresh_token to SocialToken: %s",
+            str(e),
+        )
+
+
 class KeycloakSocialAccountAdapter(DefaultSocialAccountAdapter):
     """Map Keycloak social logins to our canonical User + IdentityProviderAccount.
 
@@ -261,12 +293,20 @@ class KeycloakSocialAccountAdapter(DefaultSocialAccountAdapter):
                     ),
                 )
 
-        # 5) Optional: sync roles from Keycloak -> Role/UserRole
-        self._sync_roles_from_keycloak(user=user, extra_data=data)
-
         # 5) Ensure allauth uses our user instance
         sociallogin.user = user
         sociallogin.account.user = user
+
+        # 6) Ensure refresh token is saved to SocialToken (for retrieval in callback)
+        # We do this here because save_user might not be called
+        if keycloak_refresh_token and sociallogin.account:
+            _upsert_social_token(
+                account=sociallogin.account,
+                refresh_token=keycloak_refresh_token,
+            )
+
+        # 7) Optional: sync roles from Keycloak -> Role/UserRole
+        self._sync_roles_from_keycloak(user=user, extra_data=data)
 
     def _sync_roles_from_keycloak(
         self: "KeycloakSocialAccountAdapter",

@@ -49,13 +49,6 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             token["access_context"] = access_context
             token["identity_id"] = str(identity_account.id)
 
-            # Add Keycloak refresh token if available (for SSO logout)
-            # This avoids cross-origin session cookie issues
-            if identity_account.provider == "KEYCLOAK":
-                keycloak_refresh_token = getattr(user, "_keycloak_refresh_token", None)
-                if keycloak_refresh_token:
-                    token["keycloak_refresh_token"] = keycloak_refresh_token
-
         return token
 
 
@@ -119,5 +112,5 @@ class SSOLogoutSerializer(serializers.Serializer):
 
     refresh_token = serializers.CharField(
         required=True,
-        help_text="JWT refresh token containing keycloak_refresh_token claim for back-channel logout",
+        help_text="JWT refresh token used to identify user and retrieve Keycloak refresh token from database",
     )

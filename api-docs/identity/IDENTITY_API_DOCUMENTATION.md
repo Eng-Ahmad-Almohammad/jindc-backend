@@ -68,7 +68,6 @@ Tokens contain custom claims:
 - `user_id`: User's database ID (UUID)
 - `access_context`: Either "CITIZEN" or "EMPLOYEE" (determined by identity provider)
 - `identity_id`: UUID of the IdentityProviderAccount used for authentication
-- `keycloak_refresh_token`: (Refresh token only, Keycloak users) Keycloak refresh token embedded in JWT for SSO logout
 
 ### Authentication Header
 
@@ -419,7 +418,16 @@ Blacklists the JWT refresh token so it cannot be used again. Frontend must clear
 
 **POST** `/keycloak/sso-logout/`
 
-Performs Keycloak back-channel logout using the Keycloak refresh token extracted from JWT claims, then clears Django session. Frontend must clear cookies after receiving success response.
+**Authentication:** Required (Access Token)
+
+Performs Keycloak back-channel logout using the Keycloak refresh token retrieved from the database, then clears Django session. Frontend must clear cookies after receiving success response.
+
+**Authentication:**
+
+- Access token must be provided via:
+  - `Authorization: Bearer <access_token>` header, OR
+  - `access_token` cookie (HTTP-only)
+- User must be authenticated (logged in)
 
 **Request Body (JSON):**
 
@@ -431,22 +439,24 @@ Performs Keycloak back-channel logout using the Keycloak refresh token extracted
 
 **Validation Rules:**
 
-#### Required Fields
+#### Required Fields (SSO Logout)
 
 - `refresh_token` (String)
   - Must be provided in request body
   - Must be a valid JWT refresh token
-  - Must contain `keycloak_refresh_token` claim
+  - Used to blacklist the JWT refresh token after logout
   - Error codes:
     - `required`: "This field is required."
-    - `invalid`: "Invalid refresh token or missing keycloak_refresh_token claim."
+    - `invalid`: "Invalid refresh token."
 
-#### Business Rules
+#### Business Rules (SSO Logout)
 
-1. **JWT Decoding**: Backend decodes the JWT refresh token to extract the `keycloak_refresh_token` claim
-2. **Keycloak Back-Channel Logout**: Uses the extracted Keycloak refresh token to perform back-channel logout
-3. **Session Clearing**: Clears Django session and Keycloak refresh token from session
-4. **Frontend Responsibility**: Frontend must clear cookies after successful logout
+1. **Authentication Required**: User must be authenticated (access token required)
+2. **Database Lookup**: Backend retrieves Keycloak refresh token from `SocialToken` in database using the authenticated user
+3. **Keycloak Back-Channel Logout**: Uses the retrieved Keycloak refresh token to perform back-channel logout
+4. **JWT Blacklisting**: Blacklists the JWT refresh token provided in request body
+5. **Session Clearing**: Clears Django session
+6. **Frontend Responsibility**: Frontend must clear cookies after successful logout
 
 **Response (200 OK):**
 
@@ -478,7 +488,7 @@ Performs Keycloak back-channel logout using the Keycloak refresh token extracted
   }
   ```
 
-- **400 Bad Request** - Missing keycloak_refresh_token claim:
+- **400 Bad Request** - Keycloak refresh token not found in database:
 
   ```json
   {
@@ -488,8 +498,27 @@ Performs Keycloak back-channel logout using the Keycloak refresh token extracted
       "errors": [
         {
           "attr": null,
-          "code": "invalid",
-          "detail": "keycloak_refresh_token not found in refresh token",
+          "code": "not_found",
+          "detail": "Keycloak refresh token not found in database",
+          "type": "client_error"
+        }
+      ]
+    }
+  }
+  ```
+
+- **401 Unauthorized** - Not authenticated:
+
+  ```json
+  {
+    "success": false,
+    "error": {
+      "type": "client_error",
+      "errors": [
+        {
+          "attr": null,
+          "code": "not_authenticated",
+          "detail": "Authentication credentials were not provided.",
           "type": "client_error"
         }
       ]

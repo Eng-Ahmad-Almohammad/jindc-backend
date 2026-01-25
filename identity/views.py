@@ -15,7 +15,6 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.exceptions import InvalidToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from identity.models import ProvidersChoices
@@ -74,25 +73,6 @@ def _perform_keycloak_backchannel_logout(refresh_token: str) -> None:
             "[KEYCLOAK] sso_logout: backchannel logout failed: %s",
             str(e),
         )
-
-
-def _get_keycloak_refresh_token_from_jwt(request: HttpRequest) -> str | None:
-    """Get Keycloak refresh token from JWT token (preferred method).
-
-    Returns None if not found or if token is invalid.
-    """
-    try:
-        from identity.jwt_authentication import CookieJWTAuthentication
-
-        jwt_auth = CookieJWTAuthentication()
-        raw_token = jwt_auth.get_raw_token(jwt_auth.get_header(request))
-        if raw_token:
-            validated_token = jwt_auth.get_validated_token(raw_token)
-            return validated_token.get("keycloak_refresh_token")
-    except Exception:
-        # Token is invalid or missing - this is OK
-        pass
-    return None
 
 
 @api_view(["GET"])
@@ -160,9 +140,6 @@ def keycloak_oauth_callback(request: HttpRequest) -> HttpResponse:
         identity_account  # noqa: SLF001 (intentional runtime attachment)
     )
 
-    # Keycloak refresh token should already be attached by adapter
-    # No fallback needed - adapter extracts it directly from sociallogin
-
     refresh_token = CustomTokenObtainPairSerializer.get_token(request.user)
     access_token = refresh_token.access_token
 
@@ -207,6 +184,8 @@ class KeycloakLogoutView(APIView):
         JSON response with success status.
     """
 
+    permission_classes = [IsAuthenticated]
+
     def post(self: "KeycloakLogoutView", request: Request) -> Response:
         """Handle logout request."""
         serializer = LogoutSerializer(data=request.data)
@@ -225,11 +204,10 @@ class KeycloakSSOLogoutView(APIView):
     """Logout from our app + Keycloak using back-channel logout (refresh_token).
 
     Notes:
+    - Requires authentication (user must be logged in).
     - Then it POSTs to Keycloak's logout endpoint (refresh-token based), which
       does NOT require `id_token_hint`.
-    - The JWT refresh token MUST be provided in the POST request body as `refresh_token`.
-      The backend will extract the `keycloak_refresh_token` claim from the JWT and use it
-      for Keycloak back-channel logout.
+    - Retrieves the Keycloak refresh token from the database (SocialToken) for back-channel logout.
 
     POST /api/v1/auth/keycloak/sso-logout/
     Request body (JSON):
@@ -241,6 +219,8 @@ class KeycloakSSOLogoutView(APIView):
         JSON response with success status.
     """
 
+    permission_classes = [IsAuthenticated]
+
     def post(self: "KeycloakSSOLogoutView", request: Request) -> Response:
         """Handle SSO logout request."""
         serializer = SSOLogoutSerializer(data=request.data)
@@ -248,40 +228,48 @@ class KeycloakSSOLogoutView(APIView):
 
         jwt_refresh_token = serializer.validated_data["refresh_token"]
 
-        # Extract Keycloak refresh token from JWT refresh token claims
+        # Get Keycloak refresh token from database (SocialToken)
+        # We store it in the database during login, so we retrieve it here
         try:
-            refresh_token_obj = RefreshToken(jwt_refresh_token)
-            keycloak_refresh_token = refresh_token_obj.get("keycloak_refresh_token")
-        except (InvalidToken, TypeError, AttributeError) as e:
+            from allauth.socialaccount.models import SocialToken
+
+            # Get SocialToken for the authenticated user
+            social_token = SocialToken.objects.filter(
+                account__user=request.user,
+            ).first()
+
+            if not social_token or not social_token.token:
+                logger.warning(
+                    "[KEYCLOAK] sso_logout: SocialToken not found for user_id=%s",
+                    request.user.id,
+                )
+                return Response(
+                    {"error": "Keycloak refresh token not found in database"},
+                    status=400,
+                )
+
+            keycloak_refresh_token = social_token.token
+
+        except Exception as e:
             logger.warning(
-                "[KEYCLOAK] sso_logout: could not extract keycloak_refresh_token from JWT: %s",
+                "[KEYCLOAK] sso_logout: error retrieving refresh token from database: %s",
                 str(e),
             )
             return Response(
-                {
-                    "error": "Invalid refresh token or missing keycloak_refresh_token claim",
-                },
-                status=400,
-            )
-
-        if not keycloak_refresh_token:
-            logger.warning(
-                "[KEYCLOAK] sso_logout: keycloak_refresh_token not found in JWT claims",
-            )
-            return Response(
-                {"error": "keycloak_refresh_token not found in refresh token"},
-                status=400,
+                {"error": "Failed to retrieve Keycloak refresh token"},
+                status=500,
             )
 
         # Perform Keycloak back-channel logout
         if getattr(settings, "KEYCLOAK_DEBUG", False):
             logger.info(
-                "[KEYCLOAK] sso_logout: keycloak_refresh_token_extracted=%s",
+                "[KEYCLOAK] sso_logout: keycloak_refresh_token_retrieved=%s",
                 bool(keycloak_refresh_token),
             )
 
         _perform_keycloak_backchannel_logout(keycloak_refresh_token)
-
+        with suppress(Exception):
+            RefreshToken(jwt_refresh_token).blacklist()
         # Clear local auth state
         django_logout(request)
 
