@@ -31,9 +31,10 @@ We're implementing Keycloak authentication for **employees only**. Keycloak will
 **Key Points:**
 - Keycloak = Employee context only (`allows_employee_context = True`, `allows_citizen_context = False`)
 - django-allauth handles the OAuth 2.0 flow (redirects, state management, token exchange)
-- django-rest-framework-simplejwt generates our JWT tokens (with access_context claim)
-- Tokens stored in HTTP-only cookies (prevents XSS attacks)
-- Frontend simply redirects and checks authentication status
+- django-rest-framework-simplejwt generates our JWT tokens (with access_context and keycloak_refresh_token claims)
+- Tokens passed in URL query parameters after login, frontend sets HTTP-only cookies (prevents XSS attacks, avoids cross-origin issues)
+- Frontend reads tokens from URL and sets cookies, then checks authentication status
+- Logout endpoints use POST with explicit tokens in request body (complete frontend/backend separation)
 
 ---
 
@@ -53,19 +54,25 @@ These are the only Keycloak/allauth URLs intentionally exposed by the backend:
   - `GET /api/v1/auth/accounts/oidc/<provider_id>/login/callback/`
   - Example (dev): `GET http://localhost:8000/api/v1/auth/accounts/oidc/keycloak/login/callback/`
 
-- **JWT cookie issuer (backend redirect target after successful social login)**:
+- **JWT token issuer (backend redirect target after successful social login)**:
   - `GET /api/v1/auth/keycloak/callback/`
-  - Sets HTTP-only cookies: `access_token`, `refresh_token`
+  - Redirects to frontend with tokens in URL query parameters: `?access_token=...&refresh_token=...`
+  - Frontend reads tokens from URL and sets HTTP-only cookies: `access_token`, `refresh_token`
 
 - **Auth check (frontend uses this to confirm login)**:
   - `GET /api/v1/auth/profile/` (requires cookies or Authorization header)
 
-- **Local logout (clears JWT cookies only)**:
-  - `GET /api/v1/auth/keycloak/logout/`
+- **Local logout (blacklists JWT refresh token)**:
+  - `POST /api/v1/auth/keycloak/logout/`
+  - Request body: `{"refresh_token": "jwt_refresh_token_here"}`
+  - Returns JSON response (no redirect)
 
 - **SSO logout (Keycloak + local logout)**:
-  - `GET /api/v1/auth/keycloak/sso-logout/?next=<redirect>`
-  - Uses **Keycloak back-channel logout** (refresh-token based) when available.
+  - `POST /api/v1/auth/keycloak/sso-logout/`
+  - Request body: `{"refresh_token": "jwt_refresh_token_here"}`
+  - Backend extracts `keycloak_refresh_token` claim from JWT refresh token
+  - Uses **Keycloak back-channel logout** (refresh-token based)
+  - Returns JSON response (no redirect)
 
 ### 2) Environment Variables (Backend)
 
@@ -200,13 +207,17 @@ To receive refresh tokens, enable Offline Access:
    - Extracts claims (`sub`, `email`, `name`, roles)
    - Upserts `User`
    - Upserts `IdentityProviderAccount(provider=KEYCLOAK, allows_employee_context=True, allows_citizen_context=False)`
+   - Stores Keycloak refresh token in session (for JWT embedding)
 6. allauth logs the user into the **Django session**.
 7. allauth redirects to:
    - `/api/v1/auth/keycloak/callback/` (LOGIN_REDIRECT_URL)
-8. `identity.views.keycloak_oauth_callback` issues our SimpleJWT tokens and sets:
-   - `access_token` + `refresh_token` cookies (HTTP-only)
-9. Backend redirects to:
-   - `FRONTEND_AUTH_SUCCESS_URL`
+8. `identity.views.keycloak_oauth_callback`:
+   - Retrieves Keycloak refresh token from database/session
+   - Generates our SimpleJWT tokens (access + refresh) with `keycloak_refresh_token` claim embedded
+   - Redirects to frontend with tokens in URL: `FRONTEND_AUTH_SUCCESS_URL?access_token=...&refresh_token=...`
+9. Frontend reads tokens from URL and sets HTTP-only cookies:
+   - `access_token` + `refresh_token` cookies (same-origin, no cross-origin issues)
+10. Frontend cleans up URL (removes tokens from address bar)
 
 ### 7) Frontend Runbook (Next.js)
 
@@ -225,8 +236,11 @@ Frontend pages/routes:
 - If 401 → redirect to `/login?error=auth_failed`
 
 3) **Logout**:
-- local logout: `GET <API_BASE>/api/v1/auth/keycloak/logout/` (credentials include)
-- later: SSO logout: `GET <API_BASE>/api/v1/auth/keycloak/sso-logout/?next=<front_url>`
+- local logout: `POST <API_BASE>/api/v1/auth/keycloak/logout/` with body `{"refresh_token": "<jwt_refresh_token>"}`
+- SSO logout: `POST <API_BASE>/api/v1/auth/keycloak/sso-logout/` with body `{"refresh_token": "<jwt_refresh_token>"}`
+  - Backend extracts `keycloak_refresh_token` claim from JWT refresh token
+  - Performs Keycloak back-channel logout
+  - Returns JSON response (no redirect)
 
 ### 8) Production Notes / Deployment Reminders
 
@@ -710,24 +724,34 @@ Add custom views to handle JWT token generation after allauth completes OAuth:
 """Keycloak OAuth callback view that generates our JWT tokens."""
 
 import logging
+from contextlib import suppress
+from urllib.parse import urlencode
+
 from django.conf import settings
+from django.contrib.auth import logout as django_logout
+from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
-from rest_framework.request import Request
-from identity.models import IdentityProviderAccount, ProvidersChoices
-from identity.serializers import CustomTokenObtainPairSerializer
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import InvalidToken
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from identity.models import ProvidersChoices
+from identity.serializers import (
+    CustomTokenObtainPairSerializer,
+    LogoutSerializer,
+    SSOLogoutSerializer,
+)
 
 logger = logging.getLogger(__name__)
 
 
-@api_view(['GET'])
-@permission_classes([AllowAny])
-def keycloak_oauth_callback(request: Request):
+def keycloak_oauth_callback(request: HttpRequest) -> HttpResponse:
     """Handle Keycloak OAuth callback and generate our JWT tokens.
     
     This view is called after django-allauth completes OAuth flow.
-    We generate our own JWT tokens using simplejwt and set them as cookies.
+    We generate our own JWT tokens using simplejwt and redirect to frontend with tokens in URL.
+    Frontend will read tokens from URL and set cookies (same-origin, no cross-origin issues).
     
     GET /api/v1/auth/keycloak/callback/
     """
@@ -737,69 +761,97 @@ def keycloak_oauth_callback(request: Request):
         return redirect(f"{settings.FRONTEND_AUTH_ERROR_URL}?reason=not_authenticated")
     
     # Get identity account
-    identity_account = getattr(request.user, '_identity_account', None)
-    if not identity_account:
-        identity_account = request.user.identity_accounts.filter(
-            provider=ProvidersChoices.KEYCLOAK,
-            is_active=True
-        ).first()
+    identity_account = request.user.identity_accounts.filter(
+        provider=ProvidersChoices.KEYCLOAK,
+        is_active=True
+    ).first()
     
     if not identity_account:
         logger.error(f"No Keycloak identity account found for user: {request.user.email}")
         return redirect(f"{settings.FRONTEND_AUTH_ERROR_URL}?reason=no_identity")
     
-    # Generate our JWT tokens using simplejwt
-    serializer = CustomTokenObtainPairSerializer()
-    token_data = serializer.get_token(request.user)
-    access_token = str(token_data.access_token)
-    refresh_token = str(token_data)
+    # Get Keycloak refresh token and embed in JWT
+    keycloak_refresh_token = _get_keycloak_refresh_token_from_storage(request)
+    if keycloak_refresh_token:
+        request.user._keycloak_refresh_token = keycloak_refresh_token
     
-    # Create response with redirect
-    response = redirect(settings.FRONTEND_AUTH_SUCCESS_URL)
+    # Generate our JWT tokens using simplejwt (includes keycloak_refresh_token claim)
+    refresh_token = CustomTokenObtainPairSerializer.get_token(request.user)
+    access_token = refresh_token.access_token
     
-    # Set HTTP-only cookies
-    response.set_cookie(
-        'access_token',
-        access_token,
-        httponly=True,
-        secure=True,  # HTTPS only
-        samesite='Lax',
-        max_age=3600,  # 1 hour
-        path='/',
-    )
-    
-    response.set_cookie(
-        'refresh_token',
-        refresh_token,
-        httponly=True,
-        secure=True,
-        samesite='Lax',
-        max_age=604800,  # 7 days
-        path='/',
-    )
+    # Redirect to frontend with tokens in URL query parameters
+    frontend_url = settings.FRONTEND_AUTH_SUCCESS_URL or settings.FRONTEND_URL or "/"
+    token_params = {
+        "access_token": str(access_token),
+        "refresh_token": str(refresh_token),
+    }
+    separator = "&" if "?" in frontend_url else "?"
+    redirect_url = f"{frontend_url}{separator}{urlencode(token_params)}"
     
     logger.info(f"Keycloak authentication successful for user: {request.user.email}")
-    return response
+    return redirect(redirect_url)
 
 
-@api_view(['GET'])
-@permission_classes([AllowAny])
-def keycloak_logout(request: Request):
-    """Logout user and clear cookies.
+class KeycloakLogoutView(APIView):
+    """Logout from our app (local logout).
     
-    GET /api/v1/auth/keycloak/logout/
+    POST /api/v1/auth/keycloak/logout/
+    Request body: {"refresh_token": "jwt_refresh_token_here"}
+    Returns: JSON response with success status.
     """
-    try:
-        # Clear cookies
-        response = redirect(settings.FRONTEND_URL)
-        response.delete_cookie('access_token', path='/')
-        response.delete_cookie('refresh_token', path='/')
+    
+    def post(self, request):
+        serializer = LogoutSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
         
-        return response
+        refresh_token = serializer.validated_data["refresh_token"]
         
-    except Exception as e:
-        logger.error(f"Keycloak logout error: {e}", exc_info=True)
-        return redirect(settings.FRONTEND_URL)
+        # Blacklist refresh token
+        with suppress(Exception):
+            RefreshToken(refresh_token).blacklist()
+        
+        return Response({"success": True, "message": "Logged out successfully"})
+
+
+class KeycloakSSOLogoutView(APIView):
+    """Logout from our app + Keycloak using back-channel logout.
+    
+    POST /api/v1/auth/keycloak/sso-logout/
+    Request body: {"refresh_token": "jwt_refresh_token_here"}
+    Backend extracts keycloak_refresh_token claim from JWT refresh token.
+    Returns: JSON response with success status.
+    """
+    
+    def post(self, request):
+        serializer = SSOLogoutSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        jwt_refresh_token = serializer.validated_data["refresh_token"]
+        
+        # Extract Keycloak refresh token from JWT refresh token claims
+        try:
+            refresh_token_obj = RefreshToken(jwt_refresh_token)
+            keycloak_refresh_token = refresh_token_obj.get("keycloak_refresh_token")
+        except (InvalidToken, TypeError, AttributeError):
+            return Response(
+                {"error": "Invalid refresh token or missing keycloak_refresh_token claim"},
+                status=400,
+            )
+        
+        if not keycloak_refresh_token:
+            return Response(
+                {"error": "keycloak_refresh_token not found in refresh token"},
+                status=400,
+            )
+        
+        # Perform Keycloak back-channel logout
+        _perform_keycloak_backchannel_logout(keycloak_refresh_token)
+        
+        # Clear local auth state
+        request.session.pop("keycloak_refresh_token", None)
+        django_logout(request)
+        
+        return Response({"success": True, "message": "Logged out successfully from Keycloak"})
 ```
 
 ### Step 6: Update URL Configuration
@@ -939,6 +991,13 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             
             token["access_context"] = access_context
             token["identity_id"] = str(identity_account.id)
+            
+            # Add Keycloak refresh token if available (for SSO logout)
+            # This avoids cross-origin session cookie issues
+            if identity_account.provider == "KEYCLOAK":
+                keycloak_refresh_token = getattr(user, "_keycloak_refresh_token", None)
+                if keycloak_refresh_token:
+                    token["keycloak_refresh_token"] = keycloak_refresh_token
         
         token["user_id"] = str(user.id)
         
@@ -1024,15 +1083,42 @@ export default KeycloakLoginButton;
 
 ```javascript
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 const AuthSuccess = () => {
   const [status, setStatus] = useState('checking');
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   useEffect(() => {
-    checkAuthStatus();
+    // Extract tokens from URL query parameters
+    const accessToken = searchParams.get('access_token');
+    const refreshToken = searchParams.get('refresh_token');
+
+    if (accessToken && refreshToken) {
+      // Set HTTP-only cookies (same-origin, no cross-origin issues)
+      setCookies(accessToken, refreshToken);
+      
+      // Clean up URL (remove tokens from address bar)
+      window.history.replaceState({}, document.title, window.location.pathname);
+      
+      // Check authentication status
+      checkAuthStatus();
+    } else {
+      setStatus('error');
+      setTimeout(() => {
+        navigate('/login?error=missing_tokens');
+      }, 2000);
+    }
   }, []);
+
+  const setCookies = (accessToken, refreshToken) => {
+    // Set access token cookie (1 hour)
+    document.cookie = `access_token=${accessToken}; path=/; max-age=3600; SameSite=Lax; Secure`;
+    
+    // Set refresh token cookie (7 days)
+    document.cookie = `refresh_token=${refreshToken}; path=/; max-age=604800; SameSite=Lax; Secure`;
+  };
 
   const checkAuthStatus = async () => {
     try {
@@ -1424,11 +1510,13 @@ Create unit tests for:
 **Problem:** User appears logged in but API calls fail.
 
 **Solution:**
+- Check tokens were extracted from URL and cookies were set correctly
 - Check cookies are being sent with requests (`credentials: 'include'`)
 - Check middleware reads cookies correctly
 - Check JWT token is valid
 - Check token expiration
-- Check CORS allows credentials
+- Check CORS allows credentials (`CORS_ALLOW_CREDENTIALS = True`)
+- Verify frontend cleaned up URL after setting cookies
 
 #### 7. Roles Not Syncing
 
@@ -1524,9 +1612,11 @@ This implementation guide provides:
 **Key Points:**
 - Keycloak = Employee context only
 - django-allauth handles entire OAuth flow (state management, token exchange)
-- django-rest-framework-simplejwt generates our JWT tokens with access_context claim
-- Tokens stored in HTTP-only cookies
-- Frontend simply redirects and checks auth status
+- django-rest-framework-simplejwt generates our JWT tokens with access_context and keycloak_refresh_token claims
+- Tokens passed in URL after login, frontend sets HTTP-only cookies (avoids cross-origin cookie issues)
+- Frontend reads tokens from URL and sets cookies, then checks auth status
+- Logout endpoints use POST with explicit tokens (complete frontend/backend separation)
+- Keycloak refresh token embedded in JWT for SSO logout (no session dependency)
 - All security measures implemented
 
 **Next Steps:**

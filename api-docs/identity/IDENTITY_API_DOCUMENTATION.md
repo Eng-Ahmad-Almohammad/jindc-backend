@@ -68,6 +68,7 @@ Tokens contain custom claims:
 - `user_id`: User's database ID (UUID)
 - `access_context`: Either "CITIZEN" or "EMPLOYEE" (determined by identity provider)
 - `identity_id`: UUID of the IdentityProviderAccount used for authentication
+- `keycloak_refresh_token`: (Refresh token only, Keycloak users) Keycloak refresh token embedded in JWT for SSO logout
 
 ### Authentication Header
 
@@ -106,7 +107,7 @@ This endpoint is **browser-based** (not JSON). It redirects the user to Keycloak
 
 This is called by Keycloak after login (do not call manually). allauth exchanges the authorization code and logs the user into the Django session.
 
-### 3. Keycloak Token Finalization (JWT Cookies)
+### 3. Keycloak Token Finalization (JWT in URL)
 
 **GET** `/keycloak/callback/`
 
@@ -115,9 +116,10 @@ This is called by Keycloak after login (do not call manually). allauth exchanges
 This endpoint:
 
 - Finds/creates a `KEYCLOAK` `IdentityProviderAccount`
-- Issues SimpleJWT tokens with claims (`access_context`, `identity_id`)
-- Sets HTTP-only cookies: `access_token`, `refresh_token`
-- Redirects to `FRONTEND_AUTH_SUCCESS_URL`
+- Retrieves Keycloak refresh token from database/session
+- Issues SimpleJWT tokens with claims (`access_context`, `identity_id`, `keycloak_refresh_token`)
+- Redirects to frontend with tokens in URL query parameters: `?access_token=...&refresh_token=...`
+- Frontend reads tokens from URL and sets HTTP-only cookies (same-origin, no cross-origin issues)
 
 ---
 
@@ -272,21 +274,29 @@ Obtain a new access token using a refresh token. Optionally returns a new refres
 
 ### 3. Logout
 
-**GET** `/keycloak/logout/`
+**POST** `/keycloak/logout/`
 
-**Authentication:** Not required (cookie-based)
+**Authentication:** Not required
 
-Clears JWT cookies and **blacklists the refresh token** (best-effort) so it cannot be used again.
+Blacklists the JWT refresh token so it cannot be used again. Frontend must clear cookies after receiving success response.
+
+**Request Body (JSON):**
+
+```json
+{
+  "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
 
 **Validation Rules:**
 
 #### Required Fields
 
-- `refresh` (String)
-  - Must be provided
-  - Must be a valid refresh token
+- `refresh_token` (String)
+  - Must be provided in request body
+  - Must be a valid JWT refresh token
   - Error codes:
-    - `required`: "Refresh token is required."
+    - `required`: "This field is required."
     - `invalid`: "Invalid refresh token."
 
 #### Business Rules
@@ -294,15 +304,14 @@ Clears JWT cookies and **blacklists the refresh token** (best-effort) so it cann
 1. **Token Blacklisting**: The refresh token is added to the blacklist and cannot be used again
 2. **Access Token**: The current access token remains valid until it expires (cannot be blacklisted directly)
 3. **Session Invalidation**: After logout, the user must log in again to obtain new tokens
+4. **Frontend Responsibility**: Frontend must clear cookies after successful logout
 
 **Response (200 OK):**
 
 ```json
 {
   "success": true,
-  "data": {
-    "detail": "Successfully logged out."
-  }
+  "message": "Logged out successfully"
 }
 ```
 
@@ -317,9 +326,9 @@ Clears JWT cookies and **blacklists the refresh token** (best-effort) so it cann
       "type": "validation_error",
       "errors": [
         {
-          "attr": "refresh",
+          "attr": "refresh_token",
           "code": "required",
-          "detail": "Refresh token is required.",
+          "detail": "This field is required.",
           "type": "validation_error"
         }
       ]
@@ -336,7 +345,7 @@ Clears JWT cookies and **blacklists the refresh token** (best-effort) so it cann
       "type": "validation_error",
       "errors": [
         {
-          "attr": "refresh",
+          "attr": "refresh_token",
           "code": "invalid",
           "detail": "Invalid refresh token.",
           "type": "validation_error"
@@ -345,8 +354,6 @@ Clears JWT cookies and **blacklists the refresh token** (best-effort) so it cann
     }
   }
   ```
-
-- **401 Unauthorized** - Not authenticated:
 
   ```json
   {
@@ -410,9 +417,85 @@ Clears JWT cookies and **blacklists the refresh token** (best-effort) so it cann
 
 ### 4. SSO Logout (Keycloak + Local)
 
-**GET** `/keycloak/sso-logout/?next=<url>`
+**POST** `/keycloak/sso-logout/`
 
-Attempts Keycloak back-channel logout (requires refresh token stored in Django session), then clears cookies and blacklists refresh token.
+Performs Keycloak back-channel logout using the Keycloak refresh token extracted from JWT claims, then clears Django session. Frontend must clear cookies after receiving success response.
+
+**Request Body (JSON):**
+
+```json
+{
+  "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
+
+**Validation Rules:**
+
+#### Required Fields
+
+- `refresh_token` (String)
+  - Must be provided in request body
+  - Must be a valid JWT refresh token
+  - Must contain `keycloak_refresh_token` claim
+  - Error codes:
+    - `required`: "This field is required."
+    - `invalid`: "Invalid refresh token or missing keycloak_refresh_token claim."
+
+#### Business Rules
+
+1. **JWT Decoding**: Backend decodes the JWT refresh token to extract the `keycloak_refresh_token` claim
+2. **Keycloak Back-Channel Logout**: Uses the extracted Keycloak refresh token to perform back-channel logout
+3. **Session Clearing**: Clears Django session and Keycloak refresh token from session
+4. **Frontend Responsibility**: Frontend must clear cookies after successful logout
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "message": "Logged out successfully from Keycloak"
+}
+```
+
+**Error Responses:**
+
+- **400 Bad Request** - Missing or invalid refresh token:
+
+  ```json
+  {
+    "success": false,
+    "error": {
+      "type": "validation_error",
+      "errors": [
+        {
+          "attr": "refresh_token",
+          "code": "required",
+          "detail": "This field is required.",
+          "type": "validation_error"
+        }
+      ]
+    }
+  }
+  ```
+
+- **400 Bad Request** - Missing keycloak_refresh_token claim:
+
+  ```json
+  {
+    "success": false,
+    "error": {
+      "type": "client_error",
+      "errors": [
+        {
+          "attr": null,
+          "code": "invalid",
+          "detail": "keycloak_refresh_token not found in refresh token",
+          "type": "client_error"
+        }
+      ]
+    }
+  }
+  ```
 
 ---
 
