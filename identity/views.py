@@ -41,22 +41,21 @@ def _perform_keycloak_backchannel_logout(refresh_token: str) -> None:
         f"{server_url.rstrip('/')}/realms/{realm}/protocol/openid-connect/logout"
     )
 
+    # Get client credentials from settings (SOCIALACCOUNT_PROVIDERS configuration)
+    client_id = getattr(settings, "KEYCLOAK_CLIENT_ID", "")
+    client_secret = getattr(settings, "KEYCLOAK_CLIENT_SECRET", "")
+    if not client_id or not client_secret:
+        logger.warning(
+            "[KEYCLOAK] sso_logout: Keycloak client credentials not configured",
+        )
+        return
+
     try:
-        from allauth.socialaccount.models import SocialApp
-
-        socialapp = SocialApp.objects.filter(
-            provider="openid_connect",
-            provider_id="keycloak",
-        ).first()
-        if not socialapp or not socialapp.client_id or not socialapp.secret:
-            logger.warning("[KEYCLOAK] sso_logout: SocialApp not configured")
-            return
-
         resp = requests.post(
             keycloak_logout_url,
             data={
-                "client_id": socialapp.client_id,
-                "client_secret": socialapp.secret,
+                "client_id": client_id,
+                "client_secret": client_secret,
                 "refresh_token": refresh_token,
             },
             timeout=5,

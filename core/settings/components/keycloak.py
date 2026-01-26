@@ -11,6 +11,7 @@ env = environ.Env(
     KEYCLOAK_SERVER_URL=(str, ""),
     KEYCLOAK_REALM=(str, ""),
     KEYCLOAK_CLIENT_ID=(str, ""),
+    KEYCLOAK_CLIENT_SECRET=(str, ""),
     KEYCLOAK_DEBUG=(bool, False),
     FRONTEND_URL=(str, ""),
     FRONTEND_AUTH_SUCCESS_URL=(str, ""),
@@ -68,16 +69,31 @@ SOCIALACCOUNT_ADAPTER = "identity.adapters.KeycloakSocialAccountAdapter"
 KEYCLOAK_SERVER_URL = env("KEYCLOAK_SERVER_URL", default="")
 KEYCLOAK_REALM = env("KEYCLOAK_REALM", default="")
 KEYCLOAK_CLIENT_ID = env("KEYCLOAK_CLIENT_ID", default="")
+KEYCLOAK_CLIENT_SECRET = env("KEYCLOAK_CLIENT_SECRET", default="")
 KEYCLOAK_DEBUG = env("KEYCLOAK_DEBUG")
 
 FRONTEND_URL = env("FRONTEND_URL", default="")
 FRONTEND_AUTH_SUCCESS_URL = env("FRONTEND_AUTH_SUCCESS_URL", default="")
 FRONTEND_AUTH_ERROR_URL = env("FRONTEND_AUTH_ERROR_URL", default="")
 
-# Note: For OpenID Connect, allauth reads `server_url` from the SocialApp.settings JSON
-# you configure in Django admin (Social Applications). We keep these env vars as
-# convenient values for deployment/config docs, but they are not automatically
-# injected into SocialApp at runtime.
+# Configure Keycloak OpenID Connect provider via settings (no database SocialApp needed)
+# This replaces the need to create a SocialApp entry in Django admin
+if KEYCLOAK_SERVER_URL and KEYCLOAK_REALM and KEYCLOAK_CLIENT_ID:
+    SOCIALACCOUNT_PROVIDERS = {
+        "openid_connect": {
+            "APPS": [
+                {
+                    "provider_id": "keycloak",
+                    "name": "Keycloak",
+                    "client_id": KEYCLOAK_CLIENT_ID,
+                    "secret": KEYCLOAK_CLIENT_SECRET,
+                    "settings": {
+                        "server_url": f"{KEYCLOAK_SERVER_URL}/realms/{KEYCLOAK_REALM}/.well-known/openid-configuration",
+                    },
+                },
+            ],
+        },
+    }
 
 # After a successful Keycloak social login, redirect into our JWT-cookie issuer.
 LOGIN_REDIRECT_URL = "/api/v1/auth/keycloak/callback/"
