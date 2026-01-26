@@ -184,8 +184,6 @@ class KeycloakLogoutView(APIView):
         JSON response with success status.
     """
 
-    permission_classes = [IsAuthenticated]
-
     def post(self: "KeycloakLogoutView", request: Request) -> Response:
         """Handle logout request."""
         serializer = LogoutSerializer(data=request.data)
@@ -219,8 +217,6 @@ class KeycloakSSOLogoutView(APIView):
         JSON response with success status.
     """
 
-    permission_classes = [IsAuthenticated]
-
     def post(self: "KeycloakSSOLogoutView", request: Request) -> Response:
         """Handle SSO logout request."""
         serializer = SSOLogoutSerializer(data=request.data)
@@ -241,19 +237,11 @@ class KeycloakSSOLogoutView(APIView):
                     "[KEYCLOAK] sso_logout: refresh token not found in Redis for user_id=%s",
                     request.user.id,
                 )
-                return Response(
-                    {"error": "Keycloak refresh token not found in Redis"},
-                    status=400,
-                )
 
         except Exception as e:
             logger.warning(
                 "[KEYCLOAK] sso_logout: error retrieving refresh token from Redis: %s",
                 str(e),
-            )
-            return Response(
-                {"error": "Failed to retrieve Keycloak refresh token"},
-                status=500,
             )
 
         # Perform Keycloak back-channel logout
