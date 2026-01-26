@@ -61,3 +61,17 @@ class PolicyPageAdminSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
+
+    def validate(self: "PolicyPageAdminSerializer", attrs: dict) -> dict:
+        """Validate that maximum 6 policies exist."""
+        # Only check on creation, not update
+        if not self.instance and PolicyPage.objects.count() >= 6:
+            raise serializers.ValidationError(
+                {
+                    "slug": [
+                        "Maximum 6 policies allowed. Please delete an existing policy before "
+                        "creating a new one.",
+                    ],
+                },
+            )
+        return attrs
