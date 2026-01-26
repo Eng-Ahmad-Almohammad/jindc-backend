@@ -141,36 +141,65 @@ def _extract_keycloak_refresh_token(
     return refresh_token
 
 
-def _upsert_social_token(
-    account: Any,
+def _save_keycloak_refresh_token_to_redis(
+    user_id: str,
     refresh_token: str,
 ) -> None:
-    """Upsert SocialToken with Keycloak refresh token.
+    """Save Keycloak refresh token to Redis using user_id as key.
 
     Args:
-        account: SocialAccount instance (must be saved)
+        user_id: User's ID (UUID string)
         refresh_token: Keycloak refresh token to store
     """
     try:
-        from allauth.socialaccount.models import SocialToken
+        from django.core.cache import cache
 
-        # Update or create SocialToken for this account
-        social_token, created = SocialToken.objects.update_or_create(
-            account_id=account.pk,
-            defaults={"token": refresh_token},
-        )
+        # Key format: keycloak_refresh_token:{user_id}
+        cache_key = f"keycloak_refresh_token:{user_id}"
+        # TTL: 7 days (604800 seconds) - matches JWT refresh token lifetime
+        cache.set(cache_key, refresh_token, timeout=604800)
         if getattr(settings, "KEYCLOAK_DEBUG", False):
-            action = "created" if created else "updated"
             logger.info(
-                "[KEYCLOAK] adapter: %s SocialToken with refresh_token (len=%s)",
-                action,
-                len(refresh_token) if isinstance(refresh_token, str) else None,
+                "[KEYCLOAK] adapter: saved refresh_token to Redis (user_id=%s, key=%s)",
+                user_id,
+                cache_key,
             )
     except Exception as e:
         logger.warning(
-            "[KEYCLOAK] adapter: could not save refresh_token to SocialToken: %s",
+            "[KEYCLOAK] adapter: could not save refresh_token to Redis: %s",
             str(e),
         )
+
+
+def _get_keycloak_refresh_token_from_redis(
+    user_id: str,
+) -> str | None:
+    """Get Keycloak refresh token from Redis using user_id as key.
+
+    Args:
+        user_id: User's ID (UUID string)
+
+    Returns:
+        Keycloak refresh token if found, None otherwise
+    """
+    try:
+        from django.core.cache import cache
+
+        cache_key = f"keycloak_refresh_token:{user_id}"
+        refresh_token = cache.get(cache_key)
+        if getattr(settings, "KEYCLOAK_DEBUG", False):
+            logger.info(
+                "[KEYCLOAK] retrieved refresh_token from Redis (user_id=%s, found=%s)",
+                user_id,
+                bool(refresh_token),
+            )
+        return refresh_token
+    except Exception as e:
+        logger.warning(
+            "[KEYCLOAK] could not retrieve refresh_token from Redis: %s",
+            str(e),
+        )
+        return None
 
 
 class KeycloakSocialAccountAdapter(DefaultSocialAccountAdapter):
@@ -297,11 +326,11 @@ class KeycloakSocialAccountAdapter(DefaultSocialAccountAdapter):
         sociallogin.user = user
         sociallogin.account.user = user
 
-        # 6) Ensure refresh token is saved to SocialToken (for retrieval in callback)
-        # We do this here because save_user might not be called
-        if keycloak_refresh_token and sociallogin.account:
-            _upsert_social_token(
-                account=sociallogin.account,
+        # 6) Save Keycloak refresh token to Redis (using user_id as key)
+        # This is simpler and more reliable than database storage
+        if keycloak_refresh_token:
+            _save_keycloak_refresh_token_to_redis(
+                user_id=str(user.id),
                 refresh_token=keycloak_refresh_token,
             )
 

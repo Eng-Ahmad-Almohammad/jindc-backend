@@ -29,6 +29,10 @@ class APIResponseWrapperMiddleware:
         request: HttpRequest,
     ) -> HttpResponse:
         """Call the middleware."""
+        # Skip allauth OAuth callback URLs (they return redirects, not JSON)
+        if request.path.startswith("/api/v1/auth/accounts/"):
+            return self.get_response(request)
+
         response = self.get_response(request)
 
         # Skip non-JSON responses

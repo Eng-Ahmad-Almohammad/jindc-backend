@@ -17,6 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from identity.adapters import _get_keycloak_refresh_token_from_redis
 from identity.models import ProvidersChoices
 from identity.serializers import (
     CustomTokenObtainPairSerializer,
@@ -228,31 +229,27 @@ class KeycloakSSOLogoutView(APIView):
 
         jwt_refresh_token = serializer.validated_data["refresh_token"]
 
-        # Get Keycloak refresh token from database (SocialToken)
-        # We store it in the database during login, so we retrieve it here
+        # Get Keycloak refresh token from Redis (using user_id as key)
+        # We store it in Redis during login with 7-day TTL
         try:
-            from allauth.socialaccount.models import SocialToken
 
-            # Get SocialToken for the authenticated user
-            social_token = SocialToken.objects.filter(
-                account__user=request.user,
-            ).first()
+            keycloak_refresh_token = _get_keycloak_refresh_token_from_redis(
+                user_id=str(request.user.id),
+            )
 
-            if not social_token or not social_token.token:
+            if not keycloak_refresh_token:
                 logger.warning(
-                    "[KEYCLOAK] sso_logout: SocialToken not found for user_id=%s",
+                    "[KEYCLOAK] sso_logout: refresh token not found in Redis for user_id=%s",
                     request.user.id,
                 )
                 return Response(
-                    {"error": "Keycloak refresh token not found in database"},
+                    {"error": "Keycloak refresh token not found in Redis"},
                     status=400,
                 )
 
-            keycloak_refresh_token = social_token.token
-
         except Exception as e:
             logger.warning(
-                "[KEYCLOAK] sso_logout: error retrieving refresh token from database: %s",
+                "[KEYCLOAK] sso_logout: error retrieving refresh token from Redis: %s",
                 str(e),
             )
             return Response(
