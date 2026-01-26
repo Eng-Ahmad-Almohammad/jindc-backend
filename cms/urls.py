@@ -13,4 +13,6 @@ urlpatterns = [
     path("platforms/", include("cms.platforms.urls")),
     # Social Media endpoints
     path("social-media/", include("cms.social_media.urls")),
+    # Service Instructions endpoints
+    path("service-instructions/", include("cms.service_instructions.urls")),
 ]

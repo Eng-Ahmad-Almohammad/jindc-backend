@@ -103,4 +103,6 @@ ERROR_CODES = {
     "invalid_chart_id": "Invalid chart ID.",
     "invalid_color": "Invalid color.",
     "chart_could_be_deleted": "The chart could be deleted, it could be a technical issue or the chart is deleted.",
+    "max_service_instructions_allowed": "Maximum 2 service instructions allowed (one per service). Please delete "
+    "an existing instruction before creating a new one.",
 }
