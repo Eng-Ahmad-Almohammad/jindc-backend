@@ -3,6 +3,20 @@
 from django.urls import include, path
 from rest_framework_simplejwt.views import TokenRefreshView
 
+from identity.permission_views import (
+    BulkUserRoleAssignmentView,
+    PermissionListView,
+    PermissionRetrieveView,
+    PermissionRolesAssignmentView,
+    PermissionTreeView,
+    RoleCloneView,
+    RoleListCreateView,
+    RolePermissionsAssignmentView,
+    RoleRetrieveUpdateDestroyView,
+    UserListView,
+    UserRetrieveView,
+    UserRolesAssignmentView,
+)
 from identity.views import (
     KeycloakLogoutView,
     KeycloakSSOLogoutView,
@@ -29,5 +43,56 @@ urlpatterns = [
         "keycloak/sso-logout/",
         KeycloakSSOLogoutView.as_view(),
         name="keycloak_sso_logout",
+    ),
+    # ========================================================================
+    # Roles endpoints
+    # ========================================================================
+    path("roles/", RoleListCreateView.as_view(), name="role-list-create"),
+    path(
+        "roles/<str:pk>/",
+        RoleRetrieveUpdateDestroyView.as_view(),
+        name="role-detail",
+    ),
+    path("roles/<str:pk>/clone/", RoleCloneView.as_view(), name="role-clone"),
+    # ========================================================================
+    # Permissions endpoints
+    # ========================================================================
+    path("permissions/", PermissionListView.as_view(), name="permission-list"),
+    path("permissions/tree/", PermissionTreeView.as_view(), name="permission-tree"),
+    path(
+        "permissions/<str:pk>/",
+        PermissionRetrieveView.as_view(),
+        name="permission-detail",
+    ),
+    # ========================================================================
+    # Users endpoints
+    # ========================================================================
+    path("users/", UserListView.as_view(), name="user-list"),
+    path("users/<str:pk>/", UserRetrieveView.as_view(), name="user-detail"),
+    # ========================================================================
+    # User-Role assignment endpoints
+    # ========================================================================
+    path(
+        "users/<str:user_id>/roles/",
+        UserRolesAssignmentView.as_view(),
+        name="user-roles-assignment",
+    ),
+    path(
+        "roles/<str:role_id>/users/",
+        BulkUserRoleAssignmentView.as_view(),
+        name="role-users-assignment",
+    ),
+    # ========================================================================
+    # Role-Permission assignment endpoints
+    # ========================================================================
+    path(
+        "roles/<str:role_id>/permissions/",
+        RolePermissionsAssignmentView.as_view(),
+        name="role-permissions-assignment",
+    ),
+    path(
+        "permissions/<str:permission_id>/roles/",
+        PermissionRolesAssignmentView.as_view(),
+        name="permission-roles-assignment",
     ),
 ]

@@ -730,7 +730,7 @@ class KPIWithTrendsAdminAvailableTopicsView(APIView):
         """Return permission classes."""
         return [
             HasPermissionWithContext(
-                "kpi.kpiwithtrends.list_kpiwithtrends",
+                "kpi.kpiwithtrends.create_kpiwithtrends",
                 access_context="EMPLOYEE",
             ),
         ]
@@ -1208,7 +1208,7 @@ class KPIWithTrendsAdminPreviewChartView(APIView):
         """Return permission classes for this view."""
         return [
             HasPermissionWithContext(
-                "kpi.kpiwithtrends.create_kpiwithtrends",
+                "kpi.kpiwithtrends.read_kpiwithtrends",
                 access_context="EMPLOYEE",
             ),
         ]

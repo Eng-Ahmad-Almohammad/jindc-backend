@@ -221,6 +221,10 @@ class Role(BaseModel):
     description = models.TextField(blank=True)
     is_protected = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
+    one_user_only = models.BooleanField(
+        default=False,
+        help_text="If True, this role can only be assigned to one user at a time",
+    )
     history = HistoricalRecords()
 
     def __str__(self: "Role") -> str:
