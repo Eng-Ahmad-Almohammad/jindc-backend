@@ -17,4 +17,9 @@ urlpatterns = [
     path("service-instructions/", include("cms.service_instructions.urls")),
     # FAQ endpoints
     path("faq/", include("cms.faq.urls")),
+    # Right to Access Information endpoints
+    path(
+        "right-to-access-information/",
+        include("cms.right_to_access_information.urls"),
+    ),
 ]
