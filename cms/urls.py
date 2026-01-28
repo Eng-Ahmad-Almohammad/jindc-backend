@@ -22,4 +22,6 @@ urlpatterns = [
         "right-to-access-information/",
         include("cms.right_to_access_information.urls"),
     ),
+    # Help Center endpoints
+    path("help-center/", include("cms.help_center.urls")),
 ]

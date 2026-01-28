@@ -60,7 +60,7 @@ class PolicyPageAdminListCreateView(APIView):
     def get(self: "PolicyPageAdminListCreateView", request: Request) -> Response:
         """List all policies (admin)."""
         qs = PolicyPage.objects.all().order_by("-created_at")
-        data = PolicyPageListSerializer(qs, many=True).data
+        data = PolicyPageSerializer(qs, many=True).data
         return Response(data)
 
     def post(self: "PolicyPageAdminListCreateView", request: Request) -> Response:
