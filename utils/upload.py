@@ -148,3 +148,16 @@ def section_metadata_upload_path(instance: models.Model, filename: str) -> str:
         Unique file path.
     """
     return generate_unique_filename(instance, filename, "sections/metadata")
+
+
+def help_center_media_upload_path(instance: models.Model, filename: str) -> str:
+    """Generate upload path for help center media files.
+
+    Args:
+        instance: Model instance.
+        filename: Original filename.
+
+    Returns:
+        Unique file path.
+    """
+    return generate_unique_filename(instance, filename, "help_center/media")
