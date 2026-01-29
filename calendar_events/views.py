@@ -6,7 +6,7 @@ from typing import Any
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.pagination import LimitOffsetPagination
-from rest_framework.permissions import AllowAny, BasePermission
+from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -246,7 +246,7 @@ class CalendarEventAdminListCreateView(ListCreateAPIView):
 
     def get_permissions(
         self: "CalendarEventAdminListCreateView",
-    ) -> list[BasePermission]:
+    ) -> list[object]:
         """Return permission instances based on HTTP method."""
         if self.request.method == "POST":
             return [
@@ -265,7 +265,7 @@ class CalendarEventAdminDetailView(RetrieveUpdateDestroyAPIView):
     serializer_class = CalendarEventAdminSerializer
     queryset = CalendarEvent.objects.select_related("topic", "section")
 
-    def get_permissions(self: "CalendarEventAdminDetailView") -> list[BasePermission]:
+    def get_permissions(self: "CalendarEventAdminDetailView") -> list[object]:
         """Return permission instances based on HTTP method."""
         if self.request.method == "GET":
             # GET doesn't require permission since public endpoints are open
