@@ -51,6 +51,32 @@ class PopulationGlobalVariablesSerializer(serializers.ModelSerializer):
 
         return value
 
+    def non_negative_population_count(
+        self: "PopulationGlobalVariablesSerializer",
+        value: int,
+    ) -> int:
+        """Validate population count is non-negative."""
+        if value < 0:
+            raise serializers.ValidationError(
+                "Population count must be a non-negative number.",
+                code="invalid",
+            )
+        return value
+
+    def validate_number_of_jordanian_population_in_end_of_year(
+        self: "PopulationGlobalVariablesSerializer",
+        value: int,
+    ) -> int:
+        """Validate number of Jordanian population in end of year is non-negative."""
+        return self.non_negative_population_count(value)
+
+    def validate_number_of_non_jordanian_population_in_end_of_year(
+        self: "PopulationGlobalVariablesSerializer",
+        value: int,
+    ) -> int:
+        """Validate number of non-Jordanian population in end of year is non-negative."""
+        return self.non_negative_population_count(value)
+
     def validate(self: "PopulationGlobalVariablesSerializer", attrs: dict) -> dict:
         """Validate percentage sum."""
         # Validate that male + female percentages sum to 1
