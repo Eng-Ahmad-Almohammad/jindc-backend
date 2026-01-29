@@ -32,6 +32,7 @@ urlpatterns = [
     path("api/v1/search/", include("search.urls")),
     path("api/v1/config/", include("config.urls")),
     path("api/v1/cms/", include("cms.urls")),
+    path("api/v1/calendar/", include("calendar_events.urls")),
     path(
         "api/v1/data/<str:config_id>/",
         DatasetConfigurationRetrieveView.as_view(),

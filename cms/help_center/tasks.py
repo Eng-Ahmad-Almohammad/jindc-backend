@@ -4,6 +4,9 @@ import logging
 
 from celery import shared_task
 
+from storage_utils.backends import ProxiedS3DownloadStorage
+from storage_utils.utils import delete_file_from_storage as delete_file
+
 logger = logging.getLogger(__name__)
 
 
@@ -20,19 +23,8 @@ def delete_file_from_storage(self: "delete_file_from_storage", file_path: str) -
         self: The Celery task instance.
         file_path: The path of the file to delete in storage.
     """
-    if not file_path:
-        logger.warning("No file path provided for deletion")
-        return
-
     try:
-        from storage_utils.backends import ProxiedS3DownloadStorage
-
-        storage = ProxiedS3DownloadStorage()
-        if storage.exists(file_path):
-            storage.delete(file_path)
-            logger.info(f"Successfully deleted file from storage: {file_path}")
-        else:
-            logger.warning(f"File does not exist in storage: {file_path}")
+        delete_file(file_path, ProxiedS3DownloadStorage)
     except Exception as exc:
         logger.error(f"Error deleting file {file_path}: {str(exc)}")
         # Retry the task if it fails
