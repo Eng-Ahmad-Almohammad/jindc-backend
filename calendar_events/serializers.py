@@ -1,0 +1,140 @@
+"""Serializers for calendar events."""
+
+from typing import Any
+
+from django.utils.translation import gettext_lazy as _
+from rest_framework import serializers
+
+from calendar_events.models import CalendarEvent
+from content.models import ContentNode
+from utils.exceptions import FileSizeExceededError, InvalidFileTypeError
+from utils.file import validate_file_by_size_and_mime_type
+
+
+class ContentNodeSimpleSerializer(serializers.ModelSerializer):
+    """Simple serializer for ContentNode with just id and names."""
+
+    class Meta:
+        """Meta options."""
+
+        model = ContentNode
+        fields = ["id", "name_ar", "name_en"]
+        read_only_fields = ["id", "name_ar", "name_en"]
+
+
+class CalendarEventSerializer(serializers.ModelSerializer):
+    """Public serializer for CalendarEvent."""
+
+    topic = ContentNodeSimpleSerializer(read_only=True)
+    section = ContentNodeSimpleSerializer(read_only=True, allow_null=True)
+    occurrence_date = serializers.DateTimeField(read_only=True, required=False)
+
+    class Meta:
+        """Meta options."""
+
+        model = CalendarEvent
+        fields = [
+            "id",
+            "event_date",
+            "occurrence_date",
+            "name_ar",
+            "name_en",
+            "topic",
+            "section",
+            "description_ar",
+            "description_en",
+            "place_ar",
+            "place_en",
+            "recurrence",
+            "image",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at", "occurrence_date"]
+
+
+class CalendarEventAdminSerializer(serializers.ModelSerializer):
+    """Admin serializer for CalendarEvent (CRUD)."""
+
+    class Meta:
+        """Meta options."""
+
+        model = CalendarEvent
+        fields = [
+            "id",
+            "event_date",
+            "name_ar",
+            "name_en",
+            "topic",
+            "section",
+            "description_ar",
+            "description_en",
+            "place_ar",
+            "place_en",
+            "recurrence",
+            "image",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+    def validate_topic(
+        self: "CalendarEventAdminSerializer",
+        value: ContentNode,
+    ) -> ContentNode:
+        """Validate that topic is of type 'topic'."""
+        if value.type != "topic":
+            raise serializers.ValidationError(
+                {
+                    "topic": [_("Topic must be a ContentNode with type 'topic'.")],
+                },
+                code="invalid",
+            )
+        return value
+
+    def validate_section(
+        self: "CalendarEventAdminSerializer",
+        value: ContentNode | None,
+    ) -> ContentNode | None:
+        """Validate that section is of type 'section'."""
+        if value and value.type != "section":
+            raise serializers.ValidationError(
+                {
+                    "section": [
+                        _("Section must be a ContentNode with type 'section'."),
+                    ],
+                },
+                code="invalid",
+            )
+        return value
+
+    def validate(self: "CalendarEventAdminSerializer", attrs: dict) -> dict:
+        """Validate that section belongs to topic if provided."""
+        topic = attrs.get("topic") or (self.instance.topic if self.instance else None)
+        section = attrs.get("section")
+
+        if section and topic and section.parent_id != topic.id:
+            # Check if section belongs to topic
+            raise serializers.ValidationError(
+                {
+                    "section": [_("Section must belong to the selected topic.")],
+                },
+                code="invalid",
+            )
+
+        return attrs
+
+    def validate_image(self: "CalendarEventAdminSerializer", value: Any) -> object:
+        """Validate image size and type."""
+        if value:
+            try:
+                validate_file_by_size_and_mime_type(
+                    file=value,
+                    max_size_mb=5,
+                    allowed_types=["PNG", "JPG", "JPEG"],
+                )
+            except FileSizeExceededError as e:
+                raise serializers.ValidationError(str(e), code="max_file_size")
+            except InvalidFileTypeError as e:
+                raise serializers.ValidationError(str(e), code="invalid_mime_type")
+        return value
