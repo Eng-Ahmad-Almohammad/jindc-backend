@@ -1,16 +1,13 @@
 """Utility functions for calendar events."""
 
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import Any
 
 from dateutil import parser as date_parser
 from dateutil.relativedelta import relativedelta
 from django.utils import timezone
 
 from calendar_events.models import CalendarEvent, RecurrenceChoices
-
-if TYPE_CHECKING:
-    from typing import Any
 
 
 def parse_datetime(value: str | datetime | None) -> datetime | None:
