@@ -1365,15 +1365,3 @@ class GovernorateUpdateSerializer(serializers.ModelSerializer):
                 code="invalid",
             )
         return value
-
-    def validate_growth_rate_of_population(
-        self: "GovernorateUpdateSerializer",
-        value: float,
-    ) -> float:
-        """Validate growth rate is between -1 and 1."""
-        if value < -1 or value > 1:
-            raise serializers.ValidationError(
-                "Growth rate must be between -1 and 1.",
-                code="invalid_percentage",
-            )
-        return value
