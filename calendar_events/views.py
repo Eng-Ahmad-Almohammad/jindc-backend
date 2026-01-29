@@ -1,12 +1,12 @@
 """Views for calendar event endpoints."""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Dict, List
 
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.pagination import LimitOffsetPagination
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -50,7 +50,7 @@ class CalendarEventListView(ListAPIView):
         queryset: Any,
         from_date: datetime | None,
         to_date: datetime | None,
-    ) -> list[dict[str, Any]]:
+    ) -> List[Dict[str, Any]]:
         """Generate occurrences list from queryset.
 
         Only generates occurrences for events that were already filtered at DB level.
@@ -70,8 +70,8 @@ class CalendarEventListView(ListAPIView):
 
     def _serialize_occurrences(
         self: "CalendarEventListView",
-        occurrences: list[dict[str, Any]],
-    ) -> list[dict[str, Any]]:
+        occurrences: List[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
         """Serialize occurrences with occurrence_date."""
         events = [occ["event"] for occ in occurrences]
         serializer = self.get_serializer(events, many=True)
@@ -163,7 +163,7 @@ class CalendarEventAdminListCreateView(ListCreateAPIView):
         queryset: Any,
         from_date: datetime | None,
         to_date: datetime | None,
-    ) -> list[dict[str, Any]]:
+    ) -> List[Dict[str, Any]]:
         """Generate occurrences list from queryset.
 
         Only generates occurrences for events that were already filtered at DB level.
@@ -183,8 +183,8 @@ class CalendarEventAdminListCreateView(ListCreateAPIView):
 
     def _serialize_occurrences(
         self: "CalendarEventAdminListCreateView",
-        occurrences: list[dict[str, Any]],
-    ) -> list[dict[str, Any]]:
+        occurrences: List[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
         """Serialize occurrences with occurrence_date."""
         events = [occ["event"] for occ in occurrences]
         serializer = self.get_serializer(events, many=True)
@@ -246,7 +246,7 @@ class CalendarEventAdminListCreateView(ListCreateAPIView):
 
     def get_permissions(
         self: "CalendarEventAdminListCreateView",
-    ) -> list[object]:
+    ) -> List[BasePermission]:
         """Return permission instances based on HTTP method."""
         if self.request.method == "POST":
             return [
@@ -265,7 +265,7 @@ class CalendarEventAdminDetailView(RetrieveUpdateDestroyAPIView):
     serializer_class = CalendarEventAdminSerializer
     queryset = CalendarEvent.objects.select_related("topic", "section")
 
-    def get_permissions(self: "CalendarEventAdminDetailView") -> list[object]:
+    def get_permissions(self: "CalendarEventAdminDetailView") -> List[BasePermission]:
         """Return permission instances based on HTTP method."""
         if self.request.method == "GET":
             # GET doesn't require permission since public endpoints are open
