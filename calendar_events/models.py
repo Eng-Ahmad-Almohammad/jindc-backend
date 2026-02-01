@@ -88,6 +88,11 @@ class CalendarEvent(BaseModel):
         default=RecurrenceChoices.NO_REPEAT,
         help_text=_("How often this event repeats"),
     )
+    event_color = models.CharField(
+        _("Event Color"),
+        max_length=7,
+        help_text=_("Hex color code for the event (e.g., #10b981)"),
+    )
     image = models.ImageField(
         _("Image"),
         storage=ProxiedS3MediaStorage(),
