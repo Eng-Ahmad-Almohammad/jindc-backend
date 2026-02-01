@@ -144,6 +144,7 @@ Retrieve all calendar events with optional recurrence expansion and filtering. W
         "place_ar": "عمان",
         "place_en": "Amman",
         "recurrence": "yearly",
+        "event_color": "#10b981",
         "image": "http://localhost:8000/media/calendar/events/images/image.jpg",
         "created_at": "2026-01-28T16:27:46.204288+03:00",
         "updated_at": "2026-01-28T16:27:46.204314+03:00"
@@ -165,6 +166,7 @@ Retrieve all calendar events with optional recurrence expansion and filtering. W
         "place_ar": "عمان",
         "place_en": "Amman",
         "recurrence": "yearly",
+        "event_color": "#10b981",
         "image": "http://localhost:8000/media/calendar/events/images/image.jpg",
         "created_at": "2026-01-28T16:27:46.204288+03:00",
         "updated_at": "2026-01-28T16:27:46.204314+03:00"
@@ -238,6 +240,7 @@ Retrieve all calendar events with optional recurrence expansion and filtering. W
 - `place_ar`: String - Event place/location in Arabic (2-200 characters)
 - `place_en`: String - Event place/location in English (2-200 characters)
 - `recurrence`: String - Recurrence type: `no_repeat`, `yearly`, `quarterly`, or `monthly`
+- `event_color`: String - Hex color code for the event (e.g., `#10b981`, max 7 characters)
 - `image`: String - URL to the event image (PNG, JPG, JPEG - max 5MB)
 - `created_at`: String - ISO 8601 datetime (read-only)
 - `updated_at`: String - ISO 8601 datetime (read-only)
@@ -285,6 +288,7 @@ Retrieve a specific calendar event by its ID.
     "place_ar": "عمان",
     "place_en": "Amman",
     "recurrence": "yearly",
+    "event_color": "#10b981",
     "image": "http://localhost:8000/media/calendar/events/images/image.jpg",
     "created_at": "2026-01-28T16:27:46.204288+03:00",
     "updated_at": "2026-01-28T16:27:46.204314+03:00"
@@ -363,6 +367,7 @@ Create a new calendar event.
   "place_ar": "عمان",
   "place_en": "Amman",
   "recurrence": "yearly",
+  "event_color": "#10b981",
   "image": <file>
 }
 ```
@@ -455,6 +460,16 @@ Create a new calendar event.
     - `required`: "This field is required."
     - `invalid_choice`: "\"{value}\" is not a valid choice."
 
+- `event_color` (String)
+  - Required
+  - Maximum length: 7 characters
+  - Must be a valid hex color code (format: `#RRGGBB` - 6 hexadecimal digits after the `#`)
+  - Hex color code for the event (e.g., `#10b981`)
+  - Error codes:
+    - `required`: "This field is required."
+    - `max_length`: "Ensure this field has no more than 7 characters."
+    - `invalid_color`: "Color must be a valid hex color code (e.g., #10b981)"
+
 - `image` (File)
   - Required
   - Maximum size: 5MB
@@ -497,6 +512,7 @@ Create a new calendar event.
     "place_ar": "عمان",
     "place_en": "Amman",
     "recurrence": "yearly",
+    "event_color": "#10b981",
     "image": "http://localhost:8000/media/calendar/events/images/image.jpg",
     "created_at": "2026-01-28T16:27:46.204288+03:00",
     "updated_at": "2026-01-28T16:27:46.204314+03:00"
@@ -636,6 +652,7 @@ Update an existing calendar event. PUT requires all fields, PATCH allows partial
   "place_ar": "عمان",
   "place_en": "Amman",
   "recurrence": "yearly",
+  "event_color": "#10b981",
   "image": <file>
 }
 ```
@@ -669,6 +686,7 @@ Same as Create endpoint - all field validation rules apply.
     "place_ar": "عمان",
     "place_en": "Amman",
     "recurrence": "yearly",
+    "event_color": "#10b981",
     "image": "http://localhost:8000/media/calendar/events/images/new-image.jpg",
     "created_at": "2026-01-28T16:27:46.204288+03:00",
     "updated_at": "2026-01-28T17:30:00.000000+03:00"
@@ -866,6 +884,7 @@ formData.append("description_en", "Release of agriculture calendar");
 formData.append("place_ar", "عمان");
 formData.append("place_en", "Amman");
 formData.append("recurrence", "yearly");
+formData.append("event_color", "#10b981");
 formData.append("image", imageFile); // File object from input
 
 const token = "your-jwt-token";
@@ -1129,6 +1148,19 @@ fetch(`/api/v1/calendar/events/?from_date=${fromDate}&to_date=${toDate}&recurren
   - **Error codes**:
     - `required`: "This field is required."
     - `invalid_choice`: "\"{value}\" is not a valid choice."
+
+### Event Color Validation
+
+- **event_color** (Event color):
+  - **Required**: Yes
+  - **Type**: String (CharField)
+  - **Maximum length**: 7 characters
+  - **Format**: Must be a valid hex color code (format: `#RRGGBB` - 6 hexadecimal digits after the `#`)
+  - **Description**: Hex color code for the event (e.g., `#10b981`)
+  - **Error codes**:
+    - `required`: "This field is required."
+    - `max_length`: "Ensure this field has no more than 7 characters."
+    - `invalid_color`: "Color must be a valid hex color code (e.g., #10b981)"
 
 ### Image Validation
 

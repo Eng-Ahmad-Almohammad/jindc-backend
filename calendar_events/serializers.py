@@ -46,6 +46,7 @@ class CalendarEventSerializer(serializers.ModelSerializer):
             "place_ar",
             "place_en",
             "recurrence",
+            "event_color",
             "image",
             "created_at",
             "updated_at",
@@ -72,6 +73,7 @@ class CalendarEventAdminSerializer(serializers.ModelSerializer):
             "place_ar",
             "place_en",
             "recurrence",
+            "event_color",
             "image",
             "created_at",
             "updated_at",
@@ -137,4 +139,18 @@ class CalendarEventAdminSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(str(e), code="max_file_size")
             except InvalidFileTypeError as e:
                 raise serializers.ValidationError(str(e), code="invalid_mime_type")
+        return value
+
+    def validate_event_color(
+        self: "CalendarEventAdminSerializer",
+        value: str,
+    ) -> str:
+        """Validate event color is a valid hex color code."""
+        import re
+
+        if not re.match(r"^#[0-9A-Fa-f]{6}$", value):
+            raise serializers.ValidationError(
+                [_("Color must be a valid hex color code (e.g., #10b981)")],
+                code="invalid_color",
+            )
         return value
