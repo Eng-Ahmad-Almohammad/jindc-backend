@@ -339,7 +339,7 @@ Same as the public list endpoint:
 
 **Response (200 OK):**
 
-Same format as the public list endpoint, but uses `CalendarEventAdminSerializer` which includes all fields without nested topic/section objects (returns IDs only).
+Same format as the public list endpoint. Uses `CalendarEventSerializer` which returns nested `topic` and `section` objects with `id`, `name_ar`, and `name_en` fields (same as the public endpoint).
 
 ---
 
@@ -601,7 +601,7 @@ Retrieve a specific calendar event by its ID for admin interface.
 
 **Response (200 OK):**
 
-Same format as the public detail endpoint, but uses `CalendarEventAdminSerializer` which returns topic and section as IDs instead of nested objects.
+Same format as the public detail endpoint. Uses `CalendarEventSerializer` which returns nested `topic` and `section` objects with `id`, `name_ar`, and `name_en` fields (same as the public endpoint).
 
 **Error Responses:**
 
@@ -1249,8 +1249,8 @@ fetch(`/api/v1/calendar/events/?from_date=${fromDate}&to_date=${toDate}&recurren
     - Use `encodeURIComponent()` in JavaScript or similar functions in other languages
 
 18. **Nested Objects**: 
-    - Public endpoints return `topic` and `section` as nested objects with `id`, `name_ar`, and `name_en`
-    - Admin endpoints return `topic` and `section` as simple ID strings
+    - **GET endpoints** (both public and admin): Return `topic` and `section` as nested objects with `id`, `name_ar`, and `name_en` fields
+    - **POST/PUT/PATCH endpoints** (admin only): Accept `topic` and `section` as their respective ULIDs (strings)
 
 19. **Asynchronous File Deletion**: 
     - Image deletion happens asynchronously using Celery tasks

@@ -147,6 +147,8 @@ class CalendarEventAdminListCreateView(ListCreateAPIView):
     """Admin list + create for calendar events (for frontend admin UI).
 
     Supports the same recurrence expansion logic as the public list view.
+    - GET (list): Uses CalendarEventSerializer to return topic/section as nested objects
+    - POST (create): Uses CalendarEventAdminSerializer to accept topic/section as IDs
     """
 
     serializer_class = CalendarEventAdminSerializer
@@ -157,6 +159,16 @@ class CalendarEventAdminListCreateView(ListCreateAPIView):
         "event_date",
         "-created_at",
     )
+
+    def get_serializer_class(self: "CalendarEventAdminListCreateView") -> type:
+        """Return different serializer based on HTTP method.
+
+        - GET (list): CalendarEventSerializer (returns nested topic/section objects)
+        - POST (create): CalendarEventAdminSerializer (accepts topic/section as IDs)
+        """
+        if self.request.method == "GET":
+            return CalendarEventSerializer
+        return CalendarEventAdminSerializer
 
     def _generate_occurrences_list(
         self: "CalendarEventAdminListCreateView",
@@ -260,12 +272,26 @@ class CalendarEventAdminListCreateView(ListCreateAPIView):
 
 
 class CalendarEventAdminDetailView(RetrieveUpdateDestroyAPIView):
-    """Admin retrieve/update/delete for a calendar event (for frontend admin UI)."""
+    """Admin retrieve/update/delete for a calendar event (for frontend admin UI).
+
+    - GET (retrieve): Uses CalendarEventSerializer to return topic/section as nested objects
+    - PUT/PATCH (update): Uses CalendarEventAdminSerializer to accept topic/section as IDs
+    """
 
     serializer_class = CalendarEventAdminSerializer
     queryset = CalendarEvent.objects.select_related("topic", "section")
 
-    def get_permissions(self: "CalendarEventAdminDetailView") -> List[BasePermission]:
+    def get_serializer_class(self: "CalendarEventAdminDetailView") -> type:
+        """Return different serializer based on HTTP method.
+
+        - GET (retrieve): CalendarEventSerializer (returns nested topic/section objects)
+        - PUT/PATCH (update): CalendarEventAdminSerializer (accepts topic/section as IDs)
+        """
+        if self.request.method == "GET":
+            return CalendarEventSerializer
+        return CalendarEventAdminSerializer
+
+    def get_permissions(self: "CalendarEventAdminDetailView") -> list[BasePermission]:
         """Return permission instances based on HTTP method."""
         if self.request.method == "GET":
             # GET doesn't require permission since public endpoints are open
