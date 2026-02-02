@@ -39,6 +39,7 @@ class HelpCenter(BaseModel):
         storage=ProxiedS3DownloadStorage(),
         upload_to=help_center_media_upload_path,
         help_text=_("Media file (PDF only - max 10MB)"),
+        blank=True,
     )
 
     class Meta:
