@@ -32,6 +32,8 @@ class HelpCenterSerializer(serializers.ModelSerializer):
 class HelpCenterAdminSerializer(serializers.ModelSerializer):
     """Admin serializer for HelpCenter (CRUD)."""
 
+    media_file = serializers.FileField(required=False, allow_null=True)
+
     class Meta:
         """Meta options."""
 

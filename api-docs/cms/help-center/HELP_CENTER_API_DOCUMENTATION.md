@@ -118,6 +118,16 @@ Returns all help center entries with pagination, ordered by creation date (newes
         "media_file": "/api/v1/files/help_center/media/user_guide--b2c3d4e5-f6g7-8901-bcde-f23456789012.pdf/download/",
         "created_at": "2024-01-02T00:00:00Z",
         "updated_at": "2024-01-02T00:00:00Z"
+      },
+      {
+        "id": "01JDQKHELP0000000003",
+        "name_ar": "مركز المساعدة بدون ملف",
+        "name_en": "Help Center Without File",
+        "description_ar": "وصف بدون ملف مرفق...",
+        "description_en": "Description without attached file...",
+        "media_file": null,
+        "created_at": "2024-01-03T00:00:00Z",
+        "updated_at": "2024-01-03T00:00:00Z"
       }
     ]
   }
@@ -152,7 +162,7 @@ Returns all help center entries with pagination, ordered by creation date (newes
 - `name_en`: String - Name in English (2-500 characters)
 - `description_ar`: String - Description in Arabic (2-1000 characters)
 - `description_en`: String - Description in English (2-1000 characters)
-- `media_file`: String - URL to download the PDF file (served via download proxy)
+- `media_file`: String (nullable) - URL to download the PDF file (served via download proxy), or `null` if no file is attached
 - `created_at`: String - ISO 8601 datetime (read-only)
 - `updated_at`: String - ISO 8601 datetime (read-only)
 
@@ -237,17 +247,30 @@ Retrieve a single help center entry by its ID for admin interface.
 
 Create a new help center entry.
 
-**Request Body (multipart/form-data):**
+**Request Body (multipart/form-data or JSON):**
+
+**Example 1 - With media file (multipart/form-data):**
 
 ```
 name_ar: "مركز المساعدة"
 name_en: "Help Center"
 description_ar: "وصف مركز المساعدة بالعربية..."
 description_en: "Help center description in English..."
-media_file: [File] (PDF file, max 10MB)
+media_file: [File] (PDF file, max 10MB, optional)
 ```
 
-**Note:** This endpoint requires `multipart/form-data` content type because it includes a file upload.
+**Example 2 - Without media file (JSON):**
+
+```json
+{
+  "name_ar": "مركز المساعدة",
+  "name_en": "Help Center",
+  "description_ar": "وصف مركز المساعدة بالعربية...",
+  "description_en": "Help center description in English..."
+}
+```
+
+**Note:** Use `multipart/form-data` content type when including a file upload. Use `application/json` when creating without a file.
 
 **Validation Rules:**
 
@@ -293,12 +316,11 @@ media_file: [File] (PDF file, max 10MB)
     - `min_length`: "Ensure this field has at least 2 characters."
     - `max_length`: "Ensure this field has no more than 1000 characters."
 
-- `media_file` (File)
-  - Required
-  - File type: PDF only
-  - Maximum size: 10MB
+- `media_file` (File, optional)
+  - Optional - Can be omitted or set to `null` to remove existing file
+  - File type: PDF only (if provided)
+  - Maximum size: 10MB (if provided)
   - Error codes:
-    - `required`: "This field is required."
     - `max_file_size`: "The file size must not exceed 10 MB."
     - `invalid_mime_type`: "Invalid file type. Only the following types are allowed: PDF"
 
@@ -443,21 +465,48 @@ Fully update an existing help center entry. All fields must be provided.
 **Parameters:**
 - `id` (String, ULID) - The unique identifier of the help center entry
 
-**Request Body (multipart/form-data):**
+**Request Body (multipart/form-data or JSON):**
+
+**Example 1 - Full update with file (multipart/form-data):**
 
 ```
 name_ar: "مركز المساعدة المحدث"
 name_en: "Updated Help Center"
 description_ar: "وصف محدث بالعربية..."
 description_en: "Updated description in English..."
-media_file: [File] (PDF file, max 10MB)
+media_file: [File] (PDF file, max 10MB, optional)
 ```
 
-**Note:** This endpoint requires `multipart/form-data` content type because it includes a file upload.
+**Example 2 - Full update without file (JSON):**
+
+```json
+{
+  "name_ar": "مركز المساعدة المحدث",
+  "name_en": "Updated Help Center",
+  "description_ar": "وصف محدث بالعربية...",
+  "description_en": "Updated description in English..."
+}
+```
+
+**Example 3 - Remove existing file (JSON):**
+
+```json
+{
+  "name_ar": "مركز المساعدة المحدث",
+  "name_en": "Updated Help Center",
+  "description_ar": "وصف محدث بالعربية...",
+  "description_en": "Updated description in English...",
+  "media_file": null
+}
+```
+
+**Note:** Use `multipart/form-data` content type when including a file upload. Use `application/json` when updating without a file or to remove an existing file.
 
 **Validation Rules:** Same as create endpoint.
 
-**Important:** When updating with a new file, the old file is automatically deleted from storage asynchronously via Celery task.
+**Important:** 
+- When updating with a new file, the old file is automatically deleted from storage asynchronously via Celery task.
+- When setting `media_file` to `null`, the existing file is removed and deleted from storage asynchronously.
 
 **Response (200 OK):**
 
@@ -537,11 +586,19 @@ description_en: "New Description"
 media_file: [File] (PDF file, max 10MB)
 ```
 
+**Example 4 - Remove existing file (JSON):**
+
+```json
+{
+  "media_file": null
+}
+```
+
 **Validation Rules:** Same as create endpoint, but only provided fields are validated.
 
 **Important:** 
 - When updating with a new file, the old file is automatically deleted from storage asynchronously via Celery task.
-- To remove the file, send `media_file` as `null` or an empty string (backend clears the file reference and deletes the old file).
+- To remove the file, send `media_file` as `null` in JSON request (backend clears the file reference and deletes the old file asynchronously).
 
 **Response (200 OK):**
 
@@ -785,6 +842,34 @@ fetch(`/api/v1/cms/help-center/admin/${entryId}/`, {
   });
 ```
 
+### 5b. Remove Media File from Help Center Entry
+
+```javascript
+const token = "your-jwt-token";
+const entryId = "01JDQKHELP0000000001";
+
+fetch(`/api/v1/cms/help-center/admin/${entryId}/`, {
+  method: "PATCH",
+  headers: {
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    media_file: null,
+  }),
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Media file removed:", data.data);
+      console.log("media_file:", data.data.media_file); // Should be null
+      // Old file is automatically deleted asynchronously
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
 ### 6. Delete Help Center Entry
 
 ```javascript
@@ -906,13 +991,13 @@ async function getAllHelpCenterEntries() {
 ### Media File Validation
 
 - **media_file** (PDF file):
-  - **Required**: Yes
-  - **Type**: File (FileField)
-  - **Allowed types**: PDF only
-  - **Maximum size**: 10MB (10,485,760 bytes)
+  - **Required**: No (optional field)
+  - **Type**: File (FileField) or null
+  - **Allowed types**: PDF only (if provided)
+  - **Maximum size**: 10MB (10,485,760 bytes) (if provided)
   - **Storage**: Files are stored in MinIO and served via download proxy
+  - **Removing files**: Set to `null` in JSON request to remove an existing file
   - **Error codes**:
-    - `required`: "This field is required."
     - `max_file_size`: "The file size must not exceed 10 MB."
     - `invalid_mime_type`: "Invalid file type. Only the following types are allowed: PDF"
 
@@ -964,7 +1049,7 @@ async function getAllHelpCenterEntries() {
 
 9. **Error Format**: Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, and `detail` for each error.
 
-10. **Partial Updates**: PATCH endpoint allows updating only specific fields without requiring all fields. You can update text fields using JSON or update the file using multipart/form-data.
+10. **Partial Updates**: PATCH endpoint allows updating only specific fields without requiring all fields. You can update text fields using JSON or update the file using multipart/form-data. To remove an existing file, send `media_file: null` in a JSON request.
 
 11. **File URL Format**: The `media_file` field returns a download proxy URL in the format:
     `/api/v1/files/{path}/download/`
@@ -986,4 +1071,6 @@ async function getAllHelpCenterEntries() {
     - The `--` separator is unique; frontend can split on it to recover the original name
     - Example: `"Help Guide 2024.pdf"` becomes `"Help_Guide_2024--e2f3c4d5-6789-4abc-8123-0fedcba98765.pdf"`
 
-18. **Content-Type for File Uploads**: When uploading files, use `multipart/form-data`. When updating text fields only (without files), you can use `application/json`.
+18. **Content-Type for File Uploads**: When uploading files, use `multipart/form-data`. When updating text fields only (without files) or removing files (setting `media_file` to `null`), you can use `application/json`.
+
+19. **Optional Media File**: The `media_file` field is optional when creating or updating help center entries. You can create entries without a file, and you can remove existing files by setting `media_file` to `null` in a PATCH request. When a file is removed, the old file is automatically deleted from storage asynchronously.
