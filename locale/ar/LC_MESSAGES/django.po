@@ -1,0 +1,1501 @@
+# Arabic translations for JINDC Backend
+# Copyright (C) 2026 JINDC
+# This file is distributed under the same license as the JINDC package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: JINDC Backend\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-02-02 16:25+0300\n"
+"PO-Revision-Date: 2026-02-02 16:25+0300\n"
+"Last-Translator: JINDC Team\n"
+"Language-Team: Arabic <ar@jindc.org>\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 "
+"&& n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
+#: calendar_events/models.py:17
+msgid "No Repeat"
+msgstr "بدون تكرار"
+
+#: calendar_events/models.py:18
+msgid "Yearly"
+msgstr "سنوي"
+
+#: calendar_events/models.py:19
+msgid "Quarterly"
+msgstr "ربع سنوي"
+
+#: calendar_events/models.py:20
+msgid "Monthly"
+msgstr "شهري"
+
+#: calendar_events/models.py:27
+msgid "Event Date"
+msgstr "تاريخ الحدث"
+
+#: calendar_events/models.py:28
+msgid "Date and time when the event starts"
+msgstr "تاريخ و وقت بداية الحدث"
+
+#: calendar_events/models.py:31 cms/help_center/models.py:16
+#: cms/platforms/models.py:14 core/models.py:43
+msgid "Name (Arabic)"
+msgstr "الاسم (عربي)"
+
+#: calendar_events/models.py:34
+msgid "Event name in Arabic"
+msgstr "اسم الحدث بالعربية"
+
+#: calendar_events/models.py:37 cms/help_center/models.py:22
+#: cms/platforms/models.py:20 core/models.py:42
+msgid "Name (English)"
+msgstr "الاسم (إنجليزي)"
+
+#: calendar_events/models.py:40
+msgid "Event name in English"
+msgstr "اسم الحدث بالإنجليزية"
+
+#: calendar_events/models.py:47
+msgid "Related Topic"
+msgstr "الموضوع الرئيسي المرتبط"
+
+#: calendar_events/models.py:48
+msgid "Topic this event is related to (required)"
+msgstr "الموضوع الرئيسي المرتبط بهذا الحدث (مطلوب)"
+
+#: calendar_events/models.py:57
+msgid "Related Section"
+msgstr "الموضوع الفرعي المرتبط"
+
+#: calendar_events/models.py:59
+msgid "Section this event is related to (optional, must belong to the topic)"
+msgstr "الموضوع الفرعي المرتبط بهذا الحدث (اختياري، يجب أن ينتمي للموضوع الرئيسي)"
+
+#: calendar_events/models.py:63 cms/help_center/models.py:28
+#: cms/policies/models.py:36 core/models.py:45
+msgid "Description (Arabic)"
+msgstr "الوصف (عربي)"
+
+#: calendar_events/models.py:65
+msgid "Event description in Arabic"
+msgstr "وصف الحدث بالعربية"
+
+#: calendar_events/models.py:68 cms/help_center/models.py:33
+#: cms/policies/models.py:41 core/models.py:44
+msgid "Description (English)"
+msgstr "الوصف (إنجليزي)"
+
+#: calendar_events/models.py:70
+msgid "Event description in English"
+msgstr "وصف الحدث بالإنجليزية"
+
+#: calendar_events/models.py:73
+msgid "Place (Arabic)"
+msgstr "المكان (عربي)"
+
+#: calendar_events/models.py:76
+msgid "Event place/location in Arabic"
+msgstr "مكان/موقع الحدث بالعربية"
+
+#: calendar_events/models.py:79
+msgid "Place (English)"
+msgstr "المكان (إنجليزي)"
+
+#: calendar_events/models.py:82
+msgid "Event place/location in English"
+msgstr "مكان/موقع الحدث بالإنجليزية"
+
+#: calendar_events/models.py:85
+msgid "Recurrence"
+msgstr "التكرار"
+
+#: calendar_events/models.py:89
+msgid "How often this event repeats"
+msgstr "عدد مرات تكرار هذا الحدث"
+
+#: calendar_events/models.py:92
+msgid "Event Color"
+msgstr "لون الحدث"
+
+#: calendar_events/models.py:94
+msgid "Hex color code for the event (e.g., #10b981)"
+msgstr "رمز اللون السداسي للحدث (مثال: #10b981)"
+
+#: calendar_events/models.py:97
+msgid "Image"
+msgstr "صورة"
+
+#: calendar_events/models.py:100
+msgid "Event image (PNG, JPG, JPEG - max 5MB)"
+msgstr "صورة الحدث (PNG، JPG، JPEG - الحد الأقصى 5 ميجابايت)"
+
+#: calendar_events/models.py:106
+msgid "Calendar Event"
+msgstr "حدث التقويم"
+
+#: calendar_events/models.py:107
+msgid "Calendar Events"
+msgstr "أحداث التقويم"
+
+#: calendar_events/models.py:119 calendar_events/serializers.py:106
+msgid "Section must be a ContentNode with type 'section'."
+msgstr "يجب أن يكون القسم عقدة محتوى من نوع 'section'."
+
+#: calendar_events/models.py:123 calendar_events/serializers.py:122
+msgid "Section must belong to the selected topic."
+msgstr "يجب أن ينتمي القسم للموضوع المحدد."
+
+#: calendar_events/serializers.py:91
+msgid "Topic must be a ContentNode with type 'topic'."
+msgstr "يجب أن يكون الموضوع عقدة محتوى من نوع 'topic'."
+
+#: calendar_events/serializers.py:153 kpi/serializers.py:437
+#: kpi/serializers.py:465 kpi/serializers.py:1373 kpi/serializers.py:1401
+msgid "Color must be a valid hex color code (e.g., #10b981)"
+msgstr "يجب أن يكون اللون رمز لون سداسي صحيح (مثال: #10b981)"
+
+#: cms/contact_us/models.py:19
+msgid "Phone Number"
+msgstr "رقم الهاتف"
+
+#: cms/contact_us/models.py:21
+msgid "Contact phone number"
+msgstr "رقم هاتف الاتصال"
+
+#: cms/contact_us/models.py:24
+msgid "Email Address"
+msgstr "عنوان البريد الإلكتروني"
+
+#: cms/contact_us/models.py:26
+msgid "Contact email address"
+msgstr "عنوان بريد الاتصال الإلكتروني"
+
+#: cms/contact_us/models.py:31
+msgid "Address (Arabic)"
+msgstr "العنوان (عربي)"
+
+#: cms/contact_us/models.py:34
+msgid "Physical address in Arabic"
+msgstr "العنوان الفعلي بالعربية"
+
+#: cms/contact_us/models.py:37
+msgid "Address (English)"
+msgstr "العنوان (إنجليزي)"
+
+#: cms/contact_us/models.py:40
+msgid "Physical address in English"
+msgstr "العنوان الفعلي بالإنجليزية"
+
+#: cms/contact_us/models.py:45
+msgid "Working Days (English)"
+msgstr "أيام العمل (إنجليزي)"
+
+#: cms/contact_us/models.py:47
+msgid "Working days in English (e.g., 'Sunday - Thursday')"
+msgstr "أيام العمل بالإنجليزية (مثال: 'Sunday - Thursday')"
+
+#: cms/contact_us/models.py:50
+msgid "Working Days (Arabic)"
+msgstr "أيام العمل (عربي)"
+
+#: cms/contact_us/models.py:52
+msgid "Working days in Arabic (e.g., 'الأحد - الخميس')"
+msgstr "أيام العمل بالعربية (مثال: 'الأحد - الخميس')"
+
+#: cms/contact_us/models.py:55
+msgid "Working Hours"
+msgstr "ساعات العمل"
+
+#: cms/contact_us/models.py:57
+msgid "Working hours in 24-hour format (e.g., '09:00 - 17:00')"
+msgstr "ساعات العمل بتنسيق 24 ساعة (مثال: '09:00 - 17:00')"
+
+#: cms/contact_us/models.py:63 cms/contact_us/models.py:64
+msgid "Contact Us"
+msgstr "اتصل بنا"
+
+#: cms/contact_us/models.py:77
+msgid ""
+"Only one Contact Us instance is allowed. Please update the existing instance "
+"instead."
+msgstr "يُسمح بنسخة واحدة فقط من 'اتصل بنا'. يُرجى تحديث النسخة الحالية بدلاً من ذلك."
+
+#: cms/contact_us/serializers.py:43
+msgid "Phone number is required."
+msgstr "رقم الهاتف مطلوب."
+
+#: cms/contact_us/serializers.py:55
+msgid ""
+"Phone number must be a valid Jordanian number. Format: +962(79|78|77) "
+"followed by 7 digits. Example: +962791234567"
+msgstr "يجب أن يكون رقم الهاتف رقمًا أردنيًا صالحًا. التنسيق: +962(79|78|77) متبوعًا بـ 7 أرقام. مثال: +962791234567"
+
+#: cms/contact_us/serializers.py:75
+msgid "Working days (English) is required."
+msgstr "أيام العمل (إنجليزي) مطلوبة."
+
+#: cms/contact_us/serializers.py:86
+msgid ""
+"Working days must be in the format 'Day1 - Day2'. Example: 'Sunday - "
+"Thursday'"
+msgstr "يجب أن تكون أيام العمل بالتنسيق 'Day1 - Day2'. مثال: 'Sunday - Thursday'"
+
+#: cms/contact_us/serializers.py:97
+msgid ""
+"Working days must contain exactly two day names separated by ' - '. Example: "
+"'Sunday - Thursday'"
+msgstr "يجب أن تحتوي أيام العمل على اسمي يومين فقط مفصولين بـ ' - '. مثال: 'الاحد - الخميس'"
+
+#: cms/contact_us/serializers.py:121 cms/contact_us/serializers.py:130
+msgid ""
+"Valid days: Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday"
+msgstr "الأيام الصالحة: الاحد,الاثنين,الثلاثاء,الأربعاء,الخميس,الجمعة,السبت"
+
+#: cms/contact_us/serializers.py:148
+msgid "Working days (Arabic) is required."
+msgstr "أيام العمل (عربي) مطلوبة."
+
+#: cms/contact_us/serializers.py:159
+msgid ""
+"Working days must be in the format 'Day1 - Day2'. Example: 'الأحد - الخميس'"
+msgstr "يجب أن تكون أيام العمل بالتنسيق 'Day1 - Day2'. مثال: 'الأحد - الخميس'"
+
+#: cms/contact_us/serializers.py:170
+msgid ""
+"Working days must contain exactly two day names separated by ' - '. Example: "
+"'الأحد - الخميس'"
+msgstr "يجب أن تحتوي أيام العمل على اسمي يومين فقط مفصولين بـ ' - '. مثال: 'الأحد - الخميس'"
+
+#: cms/contact_us/serializers.py:194 cms/contact_us/serializers.py:203
+msgid "Valid days: الأحد, الإثنين, الثلاثاء, الأربعاء, الخميس, الجمعة, السبت"
+msgstr "الأيام الصالحة: الأحد, الإثنين, الثلاثاء, الأربعاء, الخميس, الجمعة, السبت"
+
+#: cms/contact_us/serializers.py:221
+msgid "Working hours is required."
+msgstr "ساعات العمل مطلوبة."
+
+#: cms/contact_us/serializers.py:232
+msgid ""
+"Working hours must be in the format 'HH:MM - HH:MM' (24-hour format). "
+"Example: '09:00 - 17:00'"
+msgstr "يجب أن تكون ساعات العمل بالتنسيق 'HH:MM - HH:MM' (تنسيق 24 ساعة). مثال: '09:00 - 17:00'"
+
+#: cms/contact_us/serializers.py:243
+msgid ""
+"Working hours must contain exactly two times separated by ' - '. Example: "
+"'09:00 - 17:00'"
+msgstr "يجب أن تحتوي ساعات العمل على وقتين فقط مفصولين بـ ' - '. مثال: '09:00 - 17:00'"
+
+#: cms/contact_us/serializers.py:259
+msgid ""
+"Format must be 'HH:MM' in 24-hour format (00:00 - 23:59). Example: '09:00'"
+msgstr "يجب أن يكون التنسيق 'HH:MM' بتنسيق 24 ساعة (00:00 - 23:59). مثال: '09:00'"
+
+#: cms/contact_us/serializers.py:268
+msgid ""
+"Format must be 'HH:MM' in 24-hour format (00:00 - 23:59). Example: '17:00'"
+msgstr "يجب أن يكون التنسيق 'HH:MM' بتنسيق 24 ساعة (00:00 - 23:59). مثال: '17:00'"
+
+#: cms/faq/models.py:14
+msgid "Question (Arabic)"
+msgstr "السؤال (عربي)"
+
+#: cms/faq/models.py:17
+msgid "Question text in Arabic"
+msgstr "نص السؤال بالعربية"
+
+#: cms/faq/models.py:20
+msgid "Question (English)"
+msgstr "السؤال (إنجليزي)"
+
+#: cms/faq/models.py:23
+msgid "Question text in English"
+msgstr "نص السؤال بالإنجليزية"
+
+#: cms/faq/models.py:26
+msgid "Answer (Arabic)"
+msgstr "الإجابة (عربي)"
+
+#: cms/faq/models.py:28
+msgid "Answer text in Arabic"
+msgstr "نص الإجابة بالعربية"
+
+#: cms/faq/models.py:31
+msgid "Answer (English)"
+msgstr "الإجابة (إنجليزي)"
+
+#: cms/faq/models.py:33
+msgid "Answer text in English"
+msgstr "نص الإجابة بالإنجليزية"
+
+#: cms/faq/models.py:39
+msgid "FAQ"
+msgstr "الأسئلة الشائعة"
+
+#: cms/faq/models.py:40
+msgid "FAQs"
+msgstr "الأسئلة الشائعة"
+
+#: cms/feedback/admin.py:45
+msgid "Reference Information"
+msgstr "معلومات المرجع"
+
+#: cms/feedback/admin.py:51
+msgid "Submitter Information"
+msgstr "معلومات المرسل"
+
+#: cms/feedback/admin.py:57
+msgid "Feedback Details"
+msgstr "تفاصيل الملاحظات"
+
+#: cms/feedback/admin.py:63
+msgid "Reply Information"
+msgstr "معلومات الرد"
+
+#: cms/feedback/admin.py:69
+msgid "Timestamps"
+msgstr "الطوابق الزمنية"
+
+#: cms/feedback/models.py:19
+msgid "Feedback Category"
+msgstr "فئة الملاحظات"
+
+#: cms/feedback/models.py:20
+msgid "Feedback Categories"
+msgstr "فئات الملاحظات"
+
+#: cms/feedback/models.py:31
+msgid "Open"
+msgstr "مفتوح"
+
+#: cms/feedback/models.py:32
+msgid "Closed"
+msgstr "مغلق"
+
+#: cms/feedback/models.py:38
+msgid "Name"
+msgstr "الاسم"
+
+#: cms/feedback/models.py:39
+msgid "Email"
+msgstr "البريد الإلكتروني"
+
+#: cms/feedback/models.py:44
+msgid "Category"
+msgstr "الفئة"
+
+#: cms/feedback/models.py:46
+msgid "Subject"
+msgstr "الموضوع"
+
+#: cms/feedback/models.py:47 cms/feedback/models.py:87
+msgid "Feedback"
+msgstr "الملاحظات"
+
+#: cms/feedback/models.py:49
+msgid "Reference Number"
+msgstr "رقم المرجع"
+
+#: cms/feedback/models.py:53
+msgid "Customer-friendly ticket number (e.g., 2025-001)"
+msgstr "رقم التذكرة الصديق للعميل (مثال: 2025-001)"
+
+#: cms/feedback/models.py:56 identity/admin.py:246 identity/admin.py:322
+#: kpi/models.py:165 kpi/models.py:215
+msgid "Status"
+msgstr "الحالة"
+
+#: cms/feedback/models.py:67
+msgid "Employee"
+msgstr "الموظف"
+
+#: cms/feedback/models.py:68
+msgid "Employee who replied to this feedback"
+msgstr "الموظف الذي رد على هذه الملاحظات"
+
+#: cms/feedback/models.py:71
+msgid "Reply"
+msgstr "الرد"
+
+#: cms/feedback/models.py:75
+msgid "Employee reply to the feedback"
+msgstr "رد الموظف على الملاحظات"
+
+#: cms/feedback/models.py:78
+msgid "Replied At"
+msgstr "تم الرد في"
+
+#: cms/feedback/models.py:81
+msgid "Timestamp when the feedback was replied to"
+msgstr "الطابع الزمني عند الرد على الملاحظات"
+
+#: cms/feedback/models.py:88
+msgid "Feedbacks"
+msgstr "الملاحظات"
+
+#: cms/help_center/models.py:19
+msgid "Name in Arabic"
+msgstr "الاسم بالعربية"
+
+#: cms/help_center/models.py:25
+msgid "Name in English"
+msgstr "الاسم بالإنجليزية"
+
+#: cms/help_center/models.py:30
+msgid "Description in Arabic"
+msgstr "الوصف بالعربية"
+
+#: cms/help_center/models.py:35
+msgid "Description in English"
+msgstr "الوصف بالإنجليزية"
+
+#: cms/help_center/models.py:38
+msgid "Media File"
+msgstr "ملف الوسائط"
+
+#: cms/help_center/models.py:41
+msgid "Media file (PDF only - max 10MB)"
+msgstr "ملف الوسائط (PDF فقط - الحد الأقصى 10 ميجابايت)"
+
+#: cms/help_center/models.py:48
+msgid "Help Center"
+msgstr "مركز المساعدة"
+
+#: cms/help_center/models.py:49
+msgid "Help Centers"
+msgstr "مراكز المساعدة"
+
+#: cms/platforms/models.py:17
+msgid "Platform name in Arabic"
+msgstr "اسم المنصة بالعربية"
+
+#: cms/platforms/models.py:23
+msgid "Platform name in English"
+msgstr "اسم المنصة بالإنجليزية"
+
+#: cms/platforms/models.py:26 cms/right_to_access_information/models.py:17
+#: cms/social_media/models.py:22
+msgid "URL"
+msgstr "الرابط"
+
+#: cms/platforms/models.py:27
+msgid "Platform URL"
+msgstr "رابط المنصة"
+
+#: cms/platforms/models.py:33
+msgid "Platform"
+msgstr "المنصة"
+
+#: cms/platforms/models.py:34
+msgid "Platforms"
+msgstr "المنصات"
+
+#: cms/policies/models.py:14
+msgid "Slug"
+msgstr "الرابط المختصر"
+
+#: cms/policies/models.py:19
+msgid "Unique slug used in URLs (e.g., 'usage-policy')."
+msgstr "رابط مختصر فريد يستخدم في عناوين URL (مثال: 'usage-policy')."
+
+#: cms/policies/models.py:23
+msgid "Title (Arabic)"
+msgstr "العنوان (عربي)"
+
+#: cms/policies/models.py:29
+msgid "Title (English)"
+msgstr "العنوان (إنجليزي)"
+
+#: cms/policies/models.py:49
+msgid "Policy Page"
+msgstr "صفحة السياسة"
+
+#: cms/policies/models.py:50
+msgid "Policy Pages"
+msgstr "صفحات السياسات"
+
+#: cms/right_to_access_information/models.py:18
+msgid "URL for the right to access information"
+msgstr "الرابط الخاص بحق الوصول إلى المعلومات"
+
+#: cms/right_to_access_information/models.py:24
+#: cms/right_to_access_information/models.py:25
+msgid "Right to Access Information"
+msgstr "حق الوصول إلى المعلومات"
+
+#: cms/right_to_access_information/models.py:38
+msgid ""
+"Only one Right to Access Information instance is allowed. Please update the "
+"existing instance instead."
+msgstr "يُسمح بنسخة واحدة فقط من 'حق الوصول إلى المعلومات'. يُرجى تحديث النسخة الحالية بدلاً من ذلك."
+
+#: cms/service_instructions/models.py:16
+msgid "Transfer to Researcher Service"
+msgstr "خدمة التحويل إلى الباحث"
+
+#: cms/service_instructions/models.py:19
+msgid "Statistical Data Request Service"
+msgstr "خدمة طلب البيانات الإحصائية"
+
+#: cms/service_instructions/models.py:27
+msgid "Service"
+msgstr "الخدمة"
+
+#: cms/service_instructions/models.py:31
+msgid "The service this instruction is for"
+msgstr "الخدمة التي تخصها هذه التعليمات"
+
+#: cms/service_instructions/models.py:34
+msgid "Text (Arabic)"
+msgstr "النص (عربي)"
+
+#: cms/service_instructions/models.py:35
+msgid "Instruction text in Arabic"
+msgstr "نص التعليمات بالعربية"
+
+#: cms/service_instructions/models.py:38
+msgid "Text (English)"
+msgstr "النص (إنجليزي)"
+
+#: cms/service_instructions/models.py:39
+msgid "Instruction text in English"
+msgstr "نص التعليمات بالإنجليزية"
+
+#: cms/service_instructions/models.py:45
+msgid "Service Instruction"
+msgstr "تعليمات الخدمة"
+
+#: cms/service_instructions/models.py:46
+msgid "Service Instructions"
+msgstr "تعليمات الخدمات"
+
+#: cms/service_instructions/models.py:58
+#: cms/service_instructions/serializers.py:56
+msgid "Please update the existing instruction instead."
+msgstr "يُرجى تحديث التعليمات الحالية بدلاً من ذلك."
+
+#: cms/service_instructions/models.py:65
+msgid ""
+"Maximum 2 service instructions allowed (one per service). Please delete an "
+"existing instruction before creating a new one."
+msgstr "يُسمح بحد أقصى تعليمتين للخدمات (واحدة لكل خدمة). يُرجى حذف تعليمات موجودة قبل إنشاء أخرى جديدة."
+
+#: cms/service_instructions/serializers.py:54
+msgid "An instruction for this service already exists. "
+msgstr "توجد تعليمات لهذه الخدمة بالفعل."
+
+#: cms/social_media/models.py:16 content/models.py:72 content/models.py:100
+#: kpi/models.py:80 kpi/models.py:289
+msgid "Icon"
+msgstr "الأيقونة"
+
+#: cms/social_media/models.py:18
+msgid "Lucide icon name (e.g., 'facebook', 'twitter', 'instagram')"
+msgstr "اسم أيقونة Lucide (مثال: 'facebook'، 'twitter'، 'instagram')"
+
+#: cms/social_media/models.py:23
+msgid "Social media URL"
+msgstr "رابط وسائل التواصل الاجتماعي"
+
+#: cms/social_media/models.py:30 cms/social_media/models.py:31
+msgid "Social Media"
+msgstr "وسائل التواصل الاجتماعي"
+
+#: cms/social_media/models.py:39
+msgid ""
+"Maximum 5 social media entries allowed. Please delete an existing entry "
+"before creating a new one."
+msgstr "يُسمح بحد أقصى 5 إدخالات لوسائل التواصل الاجتماعي. يُرجى حذف إدخال موجود قبل إنشاء آخر جديد."
+
+#: config/models.py:31
+msgid ""
+"Only one PopulationGlobalVariables instance is allowed. Please update the "
+"existing instance instead."
+msgstr "يُسمح بنسخة واحدة فقط من PopulationGlobalVariables. يُرجى تحديث النسخة الحالية بدلاً من ذلك."
+
+#: content/models.py:18
+msgid "Topic"
+msgstr "الموضوع"
+
+#: content/models.py:19
+msgid "Section"
+msgstr "القسم"
+
+#: content/models.py:20
+msgid "Folder"
+msgstr "المجلد"
+
+#: content/models.py:23
+msgid "Type"
+msgstr "النوع"
+
+#: content/models.py:30
+msgid "Parent Node"
+msgstr "العقدة الأم"
+
+#: content/models.py:32 identity/admin.py:252 identity/models.py:167
+msgid "Metadata"
+msgstr "البيانات الوصفية"
+
+#: content/models.py:37 superset_integration/models.py:50
+msgid "Content Node"
+msgstr "عقدة المحتوى"
+
+#: content/models.py:38
+msgid "Content Nodes"
+msgstr "عقد المحتوى"
+
+#: content/models.py:76 content/models.py:104 kpi/models.py:84
+#: kpi/models.py:293
+msgid "Lucide icon name (e.g., 'home', 'user', 'settings')"
+msgstr "اسم أيقونة Lucide (مثال: 'home'، 'user'، 'settings')"
+
+#: content/models.py:82 content/models.py:83
+msgid "Topic Metadata"
+msgstr "بيانات الموضوع الوصفية"
+
+#: content/models.py:110 content/models.py:111
+msgid "Section Metadata"
+msgstr "بيانات القسم الوصفية"
+
+#: content/models.py:124
+msgid "Region"
+msgstr "المنطقة"
+
+#: content/models.py:125
+msgid "Regions"
+msgstr "المناطق"
+
+#: content/models.py:147
+msgid "Code"
+msgstr "الرمز"
+
+#: content/models.py:148
+msgid "Area"
+msgstr "المساحة"
+
+#: content/models.py:161
+msgid "Number of Population in End of Year"
+msgstr "عدد السكان في نهاية السنة"
+
+#: content/models.py:165
+msgid "Growth Rate of Population"
+msgstr "معدل نمو السكان"
+
+#: content/models.py:176
+msgid "Governorate"
+msgstr "المحافظة"
+
+#: content/models.py:177
+msgid "Governorates"
+msgstr "المحافظات"
+
+#: identity/admin.py:28
+msgid "Identity Account"
+msgstr "حساب الهوية"
+
+#: identity/admin.py:29
+msgid "Identity Accounts"
+msgstr "حسابات الهوية"
+
+#: identity/admin.py:39
+msgid "Public Capability"
+msgstr "القدرة العامة"
+
+#: identity/admin.py:40
+msgid "Public Capabilities"
+msgstr "القدرات العامة"
+
+#: identity/admin.py:51
+msgid "User Role"
+msgstr "دور المستخدم"
+
+#: identity/admin.py:52
+msgid "User Roles"
+msgstr "أدوار المستخدم"
+
+#: identity/admin.py:103
+msgid "Identity Information"
+msgstr "معلومات الهوية"
+
+#: identity/admin.py:114
+msgid "Status & Permissions"
+msgstr "الحالة والصلاحيات"
+
+#: identity/admin.py:124
+msgid "Authentication"
+msgstr "المصادقة"
+
+#: identity/admin.py:128
+msgid "Password is hashed. Use 'Change password' form to update."
+msgstr "كلمة المرور مشفرة. استخدم نموذج 'تغيير كلمة المرور' للتحديث."
+
+#: identity/admin.py:133 identity/admin.py:259 identity/admin.py:335
+#: identity/admin.py:410 identity/admin.py:472 identity/admin.py:534
+#: identity/admin.py:604
+msgid "Important dates"
+msgstr "التواريخ المهمة"
+
+#: identity/admin.py:179
+msgid "Identities"
+msgstr "الهويات"
+
+#: identity/admin.py:189 identity/admin.py:424
+msgid "Roles"
+msgstr "الأدوار"
+
+#: identity/admin.py:223
+msgid "User & Provider"
+msgstr "المستخدم والمزود"
+
+#: identity/admin.py:233
+msgid "Context Eligibility"
+msgstr "أهلية السياق"
+
+#: identity/admin.py:240
+msgid ""
+"Determines which access context this identity provides. Employee context "
+"takes priority if both are enabled."
+msgstr "يحدد سياق الوصول الذي توفره هذه الهوية. سياق الموظف يأخذ الأولوية إذا تم تمكين الاثنين."
+
+#: identity/admin.py:313
+msgid "Role Information"
+msgstr "معلومات الدور"
+
+#: identity/admin.py:329
+msgid ""
+"Protected roles cannot be deleted. Inactive roles are hidden from assignment."
+msgstr "لا يمكن حذف الأدوار المحمية. الأدوار غير النشطة مخفية من التعيين."
+
+#: identity/admin.py:349
+msgid "Permissions"
+msgstr "الصلاحيات"
+
+#: identity/admin.py:355 identity/models.py:111
+msgid "Users"
+msgstr "المستخدمون"
+
+#: identity/admin.py:396
+msgid "Permission Information"
+msgstr "معلومات الصلاحية"
+
+#: identity/admin.py:404
+msgid ""
+"⚠️ Permissions are defined in code and cannot be created or deleted via "
+"admin. Only descriptions can be edited."
+msgstr "⚠️ الصلاحيات محددة في الكود ولا يمكن إنشاؤها أو حذفها عبر الإدارة. يمكن تعديل الأوصاف فقط."
+
+#: identity/admin.py:463 identity/admin.py:525
+msgid "Assignment"
+msgstr "التعيين"
+
+#: identity/admin.py:589
+msgid "Capability Assignment"
+msgstr "تعيين القدرة"
+
+#: identity/admin.py:597
+msgid ""
+"⚠️ WARNING: Citizen capabilities should be granted via workflows and business "
+"rules, not arbitrarily by admins. This interface is for viewing and "
+"verification status only."
+msgstr "⚠️ تحذير: يجب منح قدرات المواطنين عبر سير العمل والقواعد التجارية، وليس بشكل تعسفي من قبل المشرفين. هذه الواجهة مخصصة لعرض حالة التحقق فقط."
+
+#: identity/models.py:43
+msgid "Superuser must have is_staff=True."
+msgstr "يجب أن يكون لدى المستخدم المتميز is_staff=True."
+
+#: identity/models.py:45
+msgid "Superuser must have is_superuser=True."
+msgstr "يجب أن يكون لدى المستخدم المتميز is_superuser=True."
+
+#: identity/models.py:59
+msgid "Email address"
+msgstr "عنوان البريد الإلكتروني"
+
+#: identity/models.py:63
+msgid "May be null for AD-only users"
+msgstr "قد يكون فارغاً لمستخدمي AD فقط"
+
+#: identity/models.py:66
+msgid "Phone number"
+msgstr "رقم الهاتف"
+
+#: identity/models.py:71
+msgid "Full name"
+msgstr "الاسم الكامل"
+
+#: identity/models.py:73
+msgid "Identity number"
+msgstr "رقم الهوية"
+
+#: identity/models.py:81
+msgid "Active"
+msgstr "نشط"
+
+#: identity/models.py:84
+msgid ""
+"Designates whether this user should be treated as active. Unselect this "
+"instead of deleting accounts."
+msgstr "يحدد ما إذا كان يجب التعامل مع هذا المستخدم كنشط. قم بإلغاء التحديد بدلاً من حذف الحسابات."
+
+#: identity/models.py:89
+msgid "Staff status"
+msgstr "حالة الموظف"
+
+#: identity/models.py:91
+msgid "Designates whether the user can log into this admin site."
+msgstr "يحدد ما إذا كان المستخدم يمكنه تسجيل الدخول إلى موقع الإدارة هذا."
+
+#: identity/models.py:96
+msgid "Password"
+msgstr "كلمة المرور"
+
+#: identity/models.py:99
+msgid "Empty for external-IDP-only users"
+msgstr "فارغ لمستخدمي IDP الخارجي فقط"
+
+#: identity/models.py:110 identity/models.py:147
+msgid "User"
+msgstr "المستخدم"
+
+#: identity/models.py:126
+msgid "Local"
+msgstr "محلي"
+
+#: identity/models.py:127
+msgid "Government IDP"
+msgstr "موفر هوية الحكومة"
+
+#: identity/models.py:128
+msgid "Active Directory"
+msgstr "Active Directory"
+
+#: identity/models.py:129
+msgid "Keycloak"
+msgstr "Keycloak"
+
+#: identity/models.py:150
+msgid "Provider"
+msgstr "المزود"
+
+#: identity/models.py:157
+msgid "External User ID"
+msgstr "معرف المستخدم الخارجي"
+
+#: identity/models.py:159
+msgid "User identifier from the provider"
+msgstr "معرف المستخدم من المزود"
+
+#: identity/models.py:170
+msgid "Additional provider-specific data"
+msgstr "بيانات إضافية خاصة بالمزود"
+
+#: identity/models.py:173
+msgid "Is Active"
+msgstr "نشط"
+
+#: identity/models.py:175
+msgid "Whether this identity account is active"
+msgstr "ما إذا كان حساب الهوية هذا نشطًا"
+
+#: identity/models.py:181
+msgid "Identity Provider Account"
+msgstr "حساب موفر الهوية"
+
+#: identity/models.py:182
+msgid "Identity Provider Accounts"
+msgstr "حسابات موفري الهوية"
+
+#: identity/models.py:196
+msgid "Researcher"
+msgstr "باحث"
+
+#: kpi/models.py:16
+msgid "Year"
+msgstr "السنة"
+
+#: kpi/models.py:17
+msgid "Quarter of Year"
+msgstr "ربع السنة"
+
+#: kpi/models.py:24 kpi/models.py:265
+msgid "Superset Chart ID"
+msgstr "معرف مخطط Superset"
+
+#: kpi/models.py:27
+msgid "ID of the Superset chart with type 'big'"
+msgstr "معرف مخطط Superset من نوع 'big'"
+
+#: kpi/models.py:31
+msgid "Refresh Period"
+msgstr "فترة التحديث"
+
+#: kpi/models.py:35
+msgid "Period for taking snapshots: year or quarter"
+msgstr "فترة أخذ اللقطات: سنة أو ربع"
+
+#: kpi/models.py:39 kpi/models.py:346
+msgid "Positive Change Color"
+msgstr "لون التغيير الإيجابي"
+
+#: kpi/models.py:42
+msgid "Hex color code for positive percentage changes (e.g., #10b981)"
+msgstr "رمز اللون السداسي للتغييرات النسبية الإيجابية (مثال: #10b981)"
+
+#: kpi/models.py:46 kpi/models.py:353
+msgid "Negative Change Color"
+msgstr "لون التغيير السلبي"
+
+#: kpi/models.py:49
+msgid "Hex color code for negative percentage changes (e.g., #ef4444)"
+msgstr "رمز اللون السداسي للتغييرات النسبية السلبية (مثال: #ef4444)"
+
+#: kpi/models.py:54
+msgid "Current Value"
+msgstr "القيمة الحالية"
+
+#: kpi/models.py:59
+msgid "Current snapshot value"
+msgstr "قيمة اللقطة الحالية"
+
+#: kpi/models.py:63 kpi/models.py:220
+msgid "Previous Value"
+msgstr "القيمة السابقة"
+
+#: kpi/models.py:69
+msgid "Previous snapshot value for comparison"
+msgstr "قيمة اللقطة السابقة للمقارنة"
+
+#: kpi/models.py:73
+msgid "Last Snapshot Date"
+msgstr "تاريخ آخر لقطة"
+
+#: kpi/models.py:76
+msgid "Date when the last snapshot was taken"
+msgstr "تاريخ أخذ آخر لقطة"
+
+#: kpi/models.py:88
+msgid "Icon Color"
+msgstr "لون الأيقونة"
+
+#: kpi/models.py:91
+msgid "Hex color code for the icon (e.g., #10b981)"
+msgstr "رمز اللون السداسي للأيقونة (مثال: #10b981)"
+
+#: kpi/models.py:95 kpi/models.py:297
+msgid "Unit (English)"
+msgstr "الوحدة (إنجليزي)"
+
+#: kpi/models.py:99 kpi/models.py:301
+msgid "Unit of measurement in English (e.g., 'people', 'USD', 'kg')"
+msgstr "وحدة القياس بالإنجليزية (مثال: 'people'، 'USD'، 'kg')"
+
+#: kpi/models.py:103 kpi/models.py:305
+msgid "Unit (Arabic)"
+msgstr "الوحدة (عربي)"
+
+#: kpi/models.py:107 kpi/models.py:309
+msgid "Unit of measurement in Arabic (e.g., 'أشخاص', 'دولار', 'كجم')"
+msgstr "وحدة القياس بالعربية (مثال: 'أشخاص'، 'دولار'، 'كجم')"
+
+#: kpi/models.py:115
+msgid "KPI"
+msgstr "مؤشر الأداء الرئيسي"
+
+#: kpi/models.py:116
+msgid "KPIs"
+msgstr "مؤشرات الأداء الرئيسية"
+
+#: kpi/models.py:149
+msgid "KPI Placement"
+msgstr "موقع عرض مؤشر الاداء الرئيسي"
+
+#: kpi/models.py:150
+msgid "KPI Placements"
+msgstr "مواقع عرض مؤشرات الاداء الرئيسية "
+
+#: kpi/models.py:156
+msgid "Running"
+msgstr "قيد التشغيل"
+
+#: kpi/models.py:157
+msgid "Completed"
+msgstr "مكتمل"
+
+#: kpi/models.py:158 kpi/models.py:201
+msgid "Failed"
+msgstr "فشل"
+
+#: kpi/models.py:170
+msgid "Started At"
+msgstr "بدأ في"
+
+#: kpi/models.py:171
+msgid "Completed At"
+msgstr "اكتمل في"
+
+#: kpi/models.py:172
+msgid "Total KPIs"
+msgstr "إجمالي مؤشرات الأداء الرئيسية"
+
+#: kpi/models.py:173
+msgid "Processed KPIs"
+msgstr "مؤشرات الأداء الرئيسية المعالجة"
+
+#: kpi/models.py:174
+msgid "Successful KPIs"
+msgstr "مؤشرات الأداء الرئيسية الناجحة"
+
+#: kpi/models.py:175
+msgid "Failed KPIs"
+msgstr "مؤشرات الأداء الرئيسية الفاشلة"
+
+#: kpi/models.py:176
+msgid "Skipped KPIs"
+msgstr "مؤشرات الأداء الرئيسية المتخطاة"
+
+#: kpi/models.py:177 kpi/models.py:233
+msgid "Error Message"
+msgstr "رسالة الخطأ"
+
+#: kpi/models.py:179
+msgid "Execution Time (seconds)"
+msgstr "وقت التنفيذ (بالثواني)"
+
+#: kpi/models.py:187
+msgid "KPI Refresh Job"
+msgstr "مهمة تحديث مؤشر الأداء الرئيسي"
+
+#: kpi/models.py:188
+msgid "KPI Refresh Jobs"
+msgstr "مهام تحديث مؤشرات الأداء الرئيسية"
+
+#: kpi/models.py:200
+msgid "Success"
+msgstr "نجح"
+
+#: kpi/models.py:202
+msgid "Skipped"
+msgstr "تم التخطي"
+
+#: kpi/models.py:227
+msgid "New Value"
+msgstr "القيمة الجديدة"
+
+#: kpi/models.py:235
+msgid "Processing Time (seconds)"
+msgstr "وقت المعالجة (بالثواني)"
+
+#: kpi/models.py:243
+msgid "KPI Refresh Job Log"
+msgstr "سجل مهمة تحديث مؤشر الأداء الرئيسي"
+
+#: kpi/models.py:244
+msgid "KPI Refresh Job Logs"
+msgstr "سجلات مهام تحديث مؤشرات الأداء الرئيسية"
+
+#: kpi/models.py:267
+msgid "ID of the Superset chart with type 'big_number'"
+msgstr "معرف مخطط Superset من نوع 'big_number'"
+
+#: kpi/models.py:272
+msgid "Source (English)"
+msgstr "المصدر (إنجليزي)"
+
+#: kpi/models.py:276
+msgid "Information source in English (e.g., 'Ministry of Economy')"
+msgstr "مصدر المعلومات بالإنجليزية (مثال: 'Ministry of Economy')"
+
+#: kpi/models.py:280
+msgid "Source (Arabic)"
+msgstr "المصدر (عربي)"
+
+#: kpi/models.py:284
+msgid "Information source in Arabic (e.g., 'وزارة الاقتصاد')"
+msgstr "مصدر المعلومات بالعربية (مثال: 'وزارة الاقتصاد')"
+
+#: kpi/models.py:314
+msgid "X-Axis Label (English)"
+msgstr "تسمية المحور السيني (إنجليزي)"
+
+#: kpi/models.py:318
+msgid "Label for X-axis in English (e.g., 'Year', 'Month')"
+msgstr "تسمية المحور السيني بالإنجليزية (مثال: 'Year'، 'Month')"
+
+#: kpi/models.py:322
+msgid "X-Axis Label (Arabic)"
+msgstr "تسمية المحور السيني (عربي)"
+
+#: kpi/models.py:326
+msgid "Label for X-axis in Arabic (e.g., 'السنة', 'الشهر')"
+msgstr "تسمية المحور السيني بالعربية (مثال: 'السنة'، 'الشهر')"
+
+#: kpi/models.py:330
+msgid "Y-Axis Label (English)"
+msgstr "تسمية المحور الصادي (إنجليزي)"
+
+#: kpi/models.py:334
+msgid "Label for Y-axis in English (e.g., 'Million JOD', 'Percentage')"
+msgstr "تسمية المحور الصادي بالإنجليزية (مثال: 'Million JOD'، 'Percentage')"
+
+#: kpi/models.py:338
+msgid "Y-Axis Label (Arabic)"
+msgstr "تسمية المحور الصادي (عربي)"
+
+#: kpi/models.py:342
+msgid "Label for Y-axis in Arabic (e.g., 'مليون دينار', 'نسبة مئوية')"
+msgstr "تسمية المحور الصادي بالعربية (مثال: 'مليون دينار'، 'نسبة مئوية')"
+
+#: kpi/models.py:349
+msgid "Hex color code for positive percentage changes"
+msgstr "رمز اللون السداسي للتغييرات النسبية الإيجابية"
+
+#: kpi/models.py:356
+msgid "Hex color code for negative percentage changes"
+msgstr "رمز اللون السداسي للتغييرات النسبية السلبية"
+
+#: kpi/models.py:361
+msgid "Cached Value"
+msgstr "القيمة المخزنة مؤقتًا"
+
+#: kpi/models.py:366
+msgid "Cached big number value for fast page loading"
+msgstr "قيمة الرقم الكبير المخزنة مؤقتًا لتحميل الصفحة بسرعة"
+
+#: kpi/models.py:370
+msgid "Cached Year"
+msgstr "السنة المخزنة مؤقتًا"
+
+#: kpi/models.py:374
+msgid "Year extracted from cached data (e.g., '2025')"
+msgstr "السنة المستخرجة من البيانات المخزنة مؤقتًا (مثال: '2025')"
+
+#: kpi/models.py:378
+msgid "Cached Trend Points"
+msgstr "نقاط الاتجاه المخزنة مؤقتًا"
+
+#: kpi/models.py:382
+msgid ""
+"Last 5-10 data points for drawing mock trend line. Format: [{'date': "
+"'2024-01-01', 'value': 1000}, ...]"
+msgstr "آخر 5-10 نقاط بيانات لرسم خط اتجاه تجريبي. التنسيق: [{'date': '2024-01-01', 'value': 1000}, ...]"
+
+#: kpi/models.py:388
+msgid "Last Cached At"
+msgstr "آخر تخزين مؤقت في"
+
+#: kpi/models.py:391
+msgid "Timestamp when cached value was last updated"
+msgstr "الطابع الزمني عندما تم تحديث القيمة المخزنة مؤقتًا آخر مرة"
+
+#: kpi/models.py:395
+msgid "Cache Refresh Interval (Hours)"
+msgstr "فترة تحديث ذاكرة التخزين المؤقت (بالساعات)"
+
+#: kpi/models.py:397
+msgid "How often to refresh cached value (in hours). Default: 24 hours"
+msgstr "عدد مرات تحديث القيمة المخزنة مؤقتًا (بالساعات). الافتراضي: 24 ساعة"
+
+#: kpi/models.py:400
+msgid "Cached Trend Color"
+msgstr "لون الاتجاه المخزن مؤقتًا"
+
+#: kpi/models.py:403
+msgid "Hex color code for cached trend color"
+msgstr "رمز اللون السداسي للاتجاه المخزن مؤقتًا"
+
+#: kpi/models.py:406
+msgid "Max Cached Trend Points"
+msgstr "الحد الأقصى لنقاط الاتجاه المخزنة مؤقتًا"
+
+#: kpi/models.py:409
+msgid ""
+"Maximum number of trend points to cache (for mock trend line). Default: 10"
+msgstr "الحد الأقصى لعدد نقاط الاتجاه للتخزين المؤقت (لخط الاتجاه التجريبي). الافتراضي: 10"
+
+#: kpi/models.py:418
+msgid "KPI With Trends"
+msgstr "مؤشر الأداء الرئيسي مع الاتجاهات"
+
+#: kpi/models.py:419
+msgid "KPIs With Trends"
+msgstr "مؤشرات الأداء الرئيسية مع الاتجاهات"
+
+#: kpi/models.py:470
+msgid "The topic or section this KPI is associated with"
+msgstr "الموضوع أو القسم المرتبط بهذا مؤشر الأداء الرئيسي"
+
+#: kpi/models.py:477
+msgid "KPI With Trends Placement"
+msgstr "تنسيق مؤشر الأداء الرئيسي مع الاتجاهات"
+
+#: kpi/models.py:478
+msgid "KPI With Trends Placements"
+msgstr "تنسيقات مؤشرات الأداء الرئيسية مع الاتجاهات"
+
+#: kpi/serializers.py:405 kpi/serializers.py:1341
+msgid "Chart ID must be a valid integer."
+msgstr "يجب أن يكون معرف المخطط عددًا صحيحًا صالحًا."
+
+#: kpi/serializers.py:422 kpi/serializers.py:1358
+msgid "Chart not found in Superset"
+msgstr "المخطط غير موجود في Superset"
+
+#: kpi/serializers.py:451 kpi/serializers.py:1387
+msgid "Color must be a valid hex color code (e.g., #ef4444)"
+msgstr "يجب أن يكون اللون رمز لون سداسي صحيح (مثال: #ef4444)"
+
+#: kpi/serializers.py:477 kpi/serializers.py:1416
+msgid "At least one placement is required."
+msgstr "مطلوب تنسيق واحد على الأقل."
+
+#: kpi/serializers.py:485 kpi/serializers.py:1424
+msgid ""
+"Placements array cannot be empty. Omit the field to keep existing placements."
+msgstr "لا يمكن أن تكون مصفوفة التنسيقات فارغة. احذف الحقل للحفاظ على التنسيقات الحالية."
+
+#: kpi/serializers.py:541 kpi/serializers.py:552
+msgid "Failed to fetch initial value for KPI chart"
+msgstr "فشل في جلب القيمة الأولية لمخطط مؤشر الأداء الرئيسي"
+
+#: kpi/serializers.py:619 kpi/serializers.py:1564
+msgid "MainPage does not exist"
+msgstr "الصفحة الرئيسية غير موجودة"
+
+#: kpi/serializers.py:629
+msgid "Entity ID is required when place='gov'"
+msgstr "معرف الكيان مطلوب عندما يكون place='gov'"
+
+#: kpi/serializers.py:655
+msgid "Entity ID is required when place='topic' or 'section'"
+msgstr "معرف الكيان مطلوب عندما يكون place='topic' أو 'section'"
+
+#: kpi/serializers.py:745
+msgid "Maximum of 12 KPIs allowed per placement. "
+msgstr "يُسمح بحد أقصى 12 مؤشر أداء رئيسي لكل تنسيق."
+
+#: kpi/serializers.py:1142 kpi/serializers.py:1576
+msgid "place_id is required when place='gov'"
+msgstr "place_id مطلوب عندما يكون place='gov'"
+
+#: kpi/serializers.py:1160 kpi/serializers.py:1596 kpi/utils.py:492
+#: kpi/utils.py:751
+msgid "place_id is required when place='topic'"
+msgstr "place_id مطلوب عندما يكون place='topic'"
+
+#: kpi/serializers.py:1219
+msgid "For Topic detail page placements, topic_id must be a section "
+msgstr "لتنسيقات صفحة تفاصيل الموضوع، يجب أن يكون topic_id قسمًا"
+
+#: kpi/serializers.py:1232 kpi/views.py:1780
+msgid "place_id is required when place='topic' to validate section parent"
+msgstr "place_id مطلوب عندما يكون place='topic' للتحقق من الأب للقسم"
+
+#: kpi/serializers.py:1540
+msgid "Invalid place type. Must be 'main', 'gov', or 'topic'"
+msgstr "نوع المكان غير صالح. يجب أن يكون 'main' أو 'gov' أو 'topic'"
+
+#: kpi/serializers.py:1557
+msgid "MainPage not found"
+msgstr "الصفحة الرئيسية غير موجودة"
+
+#: kpi/serializers.py:1584
+msgid "Governorate not found"
+msgstr "المحافظة غير موجودة"
+
+#: kpi/serializers.py:1604
+msgid "Topic not found"
+msgstr "الموضوع غير موجود"
+
+#: kpi/serializers.py:1623
+msgid "ContentNode (topic or section) not found or invalid type"
+msgstr " المحتوى (موضوع أو قسم) غير موجودة أو النوع غير صالح"
+
+#: kpi/serializers.py:1685
+msgid "Maximum of 8 KPI With Trends allowed per place per topic. "
+msgstr "يُسمح بحد أقصى 8 مؤشرات أداء رئيسية مع اتجاهات لكل مكان لكل موضوع."
+
+#: kpi/utils.py:450 kpi/views.py:1225 kpi/views.py:1684
+msgid "This field is required."
+msgstr "هذا الحقل مطلوب."
+
+#: kpi/utils.py:460
+msgid "Must be one of: main, gov, topic"
+msgstr "يجب أن يكون واحدًا من: main، gov، topic"
+
+#: kpi/utils.py:470 kpi/utils.py:740
+msgid "place_id or gov_code is required when place='gov'"
+msgstr "place_id أو gov_code مطلوب عندما يكون place='gov'"
+
+#: kpi/utils.py:481
+msgid "Cannot provide both place_id and gov_code. Use one or the other."
+msgstr "لا يمكن توفير place_id و gov_code معًا. استخدم أحدهما فقط."
+
+#: kpi/utils.py:635
+msgid "Either place_id or gov_code is required when place='gov'"
+msgstr "إما place_id أو gov_code مطلوب عندما يكون place='gov'"
+
+#: kpi/views.py:276
+msgid ""
+"Failed to preview KPI, it could be a technical issue or the chart is deleted."
+msgstr "فشل في معاينة مؤشر الأداء الرئيسي، قد تكون هناك مشكلة تقنية أو تم حذف المخطط."
+
+#: kpi/views.py:352 kpi/views.py:390
+msgid ""
+"Failed to refresh KPI snapshot, it could be a technical issue or the chart "
+"is deleted."
+msgstr "فشل في تحديث لقطة مؤشر الأداء الرئيسي، قد تكون هناك مشكلة تقنية أو تم حذف المخطط."
+
+#: kpi/views.py:1237
+msgid "Must be a valid integer."
+msgstr "يجب أن يكون عددًا صحيحًا صالحًا."
+
+#: kpi/views.py:1259
+#, python-brace-format
+msgid "Chart must be of type 'big_number'. Found type: {chart_type}"
+msgstr "يجب أن يكون المخطط من نوع 'big_number'. النوع الموجود: {chart_type}"
+
+#: kpi/views.py:1279
+msgid "Chart not found in Superset or could not be accessed."
+msgstr "المخطط غير موجود في Superset أو لا يمكن الوصول إليه."
+
+#: kpi/views.py:1299
+msgid ""
+"Failed to fetch chart data. The chart may be deleted or have invalid query "
+"context."
+msgstr "فشل في جلب بيانات المخطط. قد يكون المخطط محذوفًا أو لديه سياق استعلام غير صالح."
+
+#: kpi/views.py:1319
+msgid ""
+"Failed to fetch chart data. It could be a technical issue or the chart is "
+"deleted."
+msgstr "فشل في جلب بيانات المخطط. قد تكون هناك مشكلة تقنية أو تم حذف المخطط."
+
+#: kpi/views.py:1753
+msgid "For Main Page and Governorate, topic_id must be a topic "
+msgstr "للصفحة الرئيسية والمحافظة، يجب أن يكون topic_id موضوعًا"
+
+#: kpi/views.py:1767
+msgid "For Topic detail pages, topic_id must be a section "
+msgstr "لصفحات تفاصيل الموضوع، يجب أن يكون topic_id قسمًا"
+
+#: superset_integration/models.py:20
+msgid "Configuration Name"
+msgstr "اسم التكوين"
+
+#: superset_integration/models.py:21
+msgid "Superset Base URL"
+msgstr "رابط Superset الأساسي"
+
+#: superset_integration/models.py:22
+msgid "Username"
+msgstr "اسم المستخدم"
+
+#: superset_integration/models.py:23
+msgid "Password / API Key"
+msgstr "كلمة المرور / مفتاح API"
+
+#: superset_integration/models.py:29
+msgid "Superset Configuration"
+msgstr "الاعداد Superset"
+
+#: superset_integration/models.py:30
+msgid "Superset Configurations"
+msgstr "اعدادات Superset"
+
+#: superset_integration/models.py:53
+msgid "Superset Dataset ID"
+msgstr "معرف مجموعة بيانات Superset"
+
+#: superset_integration/models.py:57
+msgid "Dataset Name (English)"
+msgstr "اسم مجموعة البيانات (إنجليزي)"
+
+#: superset_integration/models.py:58
+msgid "Dataset Name (Arabic)"
+msgstr "اسم مجموعة البيانات (عربي)"
+
+#: superset_integration/models.py:59 superset_integration/models.py:191
+msgid "Is Published"
+msgstr "تم النشر"
+
+#: superset_integration/models.py:73 superset_integration/models.py:147
+msgid "Dataset"
+msgstr "مجموعة البيانات"
+
+#: superset_integration/models.py:74
+msgid "Datasets"
+msgstr "مجموعات البيانات"
+
+#: superset_integration/models.py:162
+msgid "Dataset Configuration"
+msgstr "تكوين مجموعة البيانات"
+
+#: superset_integration/models.py:163
+msgid "Dataset Configurations"
+msgstr "تكوينات مجموعات البيانات"
+
+#: superset_integration/models.py:179
+msgid "Superset Dashboard ID"
+msgstr "معرف لوحة تحكم Superset"
+
+#: superset_integration/models.py:184
+msgid "Embed UUID"
+msgstr "معرف التضمين UUID"
+
+#: superset_integration/models.py:207
+msgid "Dashboard"
+msgstr "لوحة التحكم"
+
+#: superset_integration/models.py:208
+msgid "Dashboards"
+msgstr "لوحات التحكم"
+
+#: superset_integration/serializers.py:83
+#: superset_integration/serializers.py:112
+msgid "Datasets can only be linked to folders."
+msgstr "يمكن ربط مجموعات البيانات بالمجلدات فقط."
+
+#: superset_integration/serializers.py:187
+msgid "Each column must be an object with 'name' and 'label' fields."
+msgstr "يجب أن يكون كل عمود كائنًا يحتوي على حقلي 'name' و 'label'."
+
+#: superset_integration/serializers.py:194
+msgid "Each column must have a 'name' field (Superset column name)."
+msgstr "يجب أن يحتوي كل عمود على حقل 'name' (اسم عمود Superset)."
+
+#: superset_integration/serializers.py:210
+msgid "Dataset not found in Superset"
+msgstr "مجموعة البيانات غير موجودة في Superset"
+
+#: superset_integration/serializers.py:223
+msgid "Dataset already published"
+msgstr "مجموعة البيانات منشورة بالفعل"
+
+#: superset_integration/serializers.py:276
+msgid ""
+"Dataset must be published (is_published=True) to create a configuration."
+msgstr "يجب نشر مجموعة البيانات (is_published=True) لإنشاء تكوين."
+
+#: superset_integration/serializers.py:297
+msgid "Columns must be a list."
+msgstr "يجب أن تكون الأعمدة قائمة."
+
+#: superset_integration/serializers.py:309
+msgid "Each column object must have a 'name' field (Superset column name)."
+msgstr "يجب أن يحتوي كل كائن عمود على حقل 'name' (اسم عمود Superset)."
+
+#: superset_integration/serializers.py:322
+msgid "Each column must be either a string or an object with 'name' field."
+msgstr "يجب أن يكون كل عمود إما سلسلة أو كائنًا يحتوي على حقل 'name'."
+
+#: superset_integration/serializers.py:350
+msgid "The following columns are not in the dataset's selected_columns: "
+msgstr "الأعمدة التالية غير موجودة في selected_columns لمجموعة البيانات: "
+
+#: superset_integration/serializers.py:352
+msgid "Available columns: "
+msgstr "الأعمدة المتاحة: "
