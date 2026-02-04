@@ -57,7 +57,7 @@ class HelpCenterAdminSerializer(serializers.ModelSerializer):
                 validate_file_by_size_and_mime_type(
                     file=value,
                     max_size_mb=10,
-                    allowed_types=["PDF"],
+                    allowed_types=["PDF", "DOCX", "DOC"],
                 )
             except FileSizeExceededError as e:
                 raise serializers.ValidationError(str(e), code="max_file_size")

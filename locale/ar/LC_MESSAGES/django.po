@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: JINDC Backend\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-02 16:25+0300\n"
+"POT-Creation-Date: 2026-02-04 17:00+0300\n"
 "PO-Revision-Date: 2026-02-02 16:25+0300\n"
 "Last-Translator: JINDC Team\n"
 "Language-Team: Arabic <ar@jindc.org>\n"
@@ -16,6 +16,7 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 "
 "&& n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
+
 #: calendar_events/models.py:17
 msgid "No Repeat"
 msgstr "بدون تكرار"
@@ -72,7 +73,8 @@ msgstr "الموضوع الفرعي المرتبط"
 
 #: calendar_events/models.py:59
 msgid "Section this event is related to (optional, must belong to the topic)"
-msgstr "الموضوع الفرعي المرتبط بهذا الحدث (اختياري، يجب أن ينتمي للموضوع الرئيسي)"
+msgstr ""
+"الموضوع الفرعي المرتبط بهذا الحدث (اختياري، يجب أن ينتمي للموضوع الرئيسي)"
 
 #: calendar_events/models.py:63 cms/help_center/models.py:28
 #: cms/policies/models.py:36 core/models.py:45
@@ -221,7 +223,8 @@ msgstr "اتصل بنا"
 msgid ""
 "Only one Contact Us instance is allowed. Please update the existing instance "
 "instead."
-msgstr "يُسمح بنسخة واحدة فقط من 'اتصل بنا'. يُرجى تحديث النسخة الحالية بدلاً من ذلك."
+msgstr ""
+"يُسمح بنسخة واحدة فقط من 'اتصل بنا'. يُرجى تحديث النسخة الحالية بدلاً من ذلك."
 
 #: cms/contact_us/serializers.py:43
 msgid "Phone number is required."
@@ -231,7 +234,9 @@ msgstr "رقم الهاتف مطلوب."
 msgid ""
 "Phone number must be a valid Jordanian number. Format: +962(79|78|77) "
 "followed by 7 digits. Example: +962791234567"
-msgstr "يجب أن يكون رقم الهاتف رقمًا أردنيًا صالحًا. التنسيق: +962(79|78|77) متبوعًا بـ 7 أرقام. مثال: +962791234567"
+msgstr ""
+"يجب أن يكون رقم الهاتف رقمًا أردنيًا صالحًا. التنسيق: +962(79|78|77) متبوعًا بـ "
+"7 أرقام. مثال: +962791234567"
 
 #: cms/contact_us/serializers.py:75
 msgid "Working days (English) is required."
@@ -241,13 +246,16 @@ msgstr "أيام العمل (إنجليزي) مطلوبة."
 msgid ""
 "Working days must be in the format 'Day1 - Day2'. Example: 'Sunday - "
 "Thursday'"
-msgstr "يجب أن تكون أيام العمل بالتنسيق 'Day1 - Day2'. مثال: 'Sunday - Thursday'"
+msgstr ""
+"يجب أن تكون أيام العمل بالتنسيق 'Day1 - Day2'. مثال: 'Sunday - Thursday'"
 
 #: cms/contact_us/serializers.py:97
 msgid ""
 "Working days must contain exactly two day names separated by ' - '. Example: "
 "'Sunday - Thursday'"
-msgstr "يجب أن تحتوي أيام العمل على اسمي يومين فقط مفصولين بـ ' - '. مثال: 'الاحد - الخميس'"
+msgstr ""
+"يجب أن تحتوي أيام العمل على اسمي يومين فقط مفصولين بـ ' - '. مثال: 'الاحد - "
+"الخميس'"
 
 #: cms/contact_us/serializers.py:121 cms/contact_us/serializers.py:130
 msgid ""
@@ -267,11 +275,14 @@ msgstr "يجب أن تكون أيام العمل بالتنسيق 'Day1 - Day2'.
 msgid ""
 "Working days must contain exactly two day names separated by ' - '. Example: "
 "'الأحد - الخميس'"
-msgstr "يجب أن تحتوي أيام العمل على اسمي يومين فقط مفصولين بـ ' - '. مثال: 'الأحد - الخميس'"
+msgstr ""
+"يجب أن تحتوي أيام العمل على اسمي يومين فقط مفصولين بـ ' - '. مثال: 'الأحد - "
+"الخميس'"
 
 #: cms/contact_us/serializers.py:194 cms/contact_us/serializers.py:203
 msgid "Valid days: الأحد, الإثنين, الثلاثاء, الأربعاء, الخميس, الجمعة, السبت"
-msgstr "الأيام الصالحة: الأحد, الإثنين, الثلاثاء, الأربعاء, الخميس, الجمعة, السبت"
+msgstr ""
+"الأيام الصالحة: الأحد, الإثنين, الثلاثاء, الأربعاء, الخميس, الجمعة, السبت"
 
 #: cms/contact_us/serializers.py:221
 msgid "Working hours is required."
@@ -281,23 +292,29 @@ msgstr "ساعات العمل مطلوبة."
 msgid ""
 "Working hours must be in the format 'HH:MM - HH:MM' (24-hour format). "
 "Example: '09:00 - 17:00'"
-msgstr "يجب أن تكون ساعات العمل بالتنسيق 'HH:MM - HH:MM' (تنسيق 24 ساعة). مثال: '09:00 - 17:00'"
+msgstr ""
+"يجب أن تكون ساعات العمل بالتنسيق 'HH:MM - HH:MM' (تنسيق 24 ساعة). مثال: "
+"'09:00 - 17:00'"
 
 #: cms/contact_us/serializers.py:243
 msgid ""
 "Working hours must contain exactly two times separated by ' - '. Example: "
 "'09:00 - 17:00'"
-msgstr "يجب أن تحتوي ساعات العمل على وقتين فقط مفصولين بـ ' - '. مثال: '09:00 - 17:00'"
+msgstr ""
+"يجب أن تحتوي ساعات العمل على وقتين فقط مفصولين بـ ' - '. مثال: '09:00 - "
+"17:00'"
 
 #: cms/contact_us/serializers.py:259
 msgid ""
 "Format must be 'HH:MM' in 24-hour format (00:00 - 23:59). Example: '09:00'"
-msgstr "يجب أن يكون التنسيق 'HH:MM' بتنسيق 24 ساعة (00:00 - 23:59). مثال: '09:00'"
+msgstr ""
+"يجب أن يكون التنسيق 'HH:MM' بتنسيق 24 ساعة (00:00 - 23:59). مثال: '09:00'"
 
 #: cms/contact_us/serializers.py:268
 msgid ""
 "Format must be 'HH:MM' in 24-hour format (00:00 - 23:59). Example: '17:00'"
-msgstr "يجب أن يكون التنسيق 'HH:MM' بتنسيق 24 ساعة (00:00 - 23:59). مثال: '17:00'"
+msgstr ""
+"يجب أن يكون التنسيق 'HH:MM' بتنسيق 24 ساعة (00:00 - 23:59). مثال: '17:00'"
 
 #: cms/faq/models.py:14
 msgid "Question (Arabic)"
@@ -530,7 +547,9 @@ msgstr "حق الوصول إلى المعلومات"
 msgid ""
 "Only one Right to Access Information instance is allowed. Please update the "
 "existing instance instead."
-msgstr "يُسمح بنسخة واحدة فقط من 'حق الوصول إلى المعلومات'. يُرجى تحديث النسخة الحالية بدلاً من ذلك."
+msgstr ""
+"يُسمح بنسخة واحدة فقط من 'حق الوصول إلى المعلومات'. يُرجى تحديث النسخة الحالية "
+"بدلاً من ذلك."
 
 #: cms/service_instructions/models.py:16
 msgid "Transfer to Researcher Service"
@@ -581,7 +600,9 @@ msgstr "يُرجى تحديث التعليمات الحالية بدلاً من 
 msgid ""
 "Maximum 2 service instructions allowed (one per service). Please delete an "
 "existing instruction before creating a new one."
-msgstr "يُسمح بحد أقصى تعليمتين للخدمات (واحدة لكل خدمة). يُرجى حذف تعليمات موجودة قبل إنشاء أخرى جديدة."
+msgstr ""
+"يُسمح بحد أقصى تعليمتين للخدمات (واحدة لكل خدمة). يُرجى حذف تعليمات موجودة قبل "
+"إنشاء أخرى جديدة."
 
 #: cms/service_instructions/serializers.py:54
 msgid "An instruction for this service already exists. "
@@ -604,17 +625,21 @@ msgstr "رابط وسائل التواصل الاجتماعي"
 msgid "Social Media"
 msgstr "وسائل التواصل الاجتماعي"
 
-#: cms/social_media/models.py:39
+#: cms/social_media/models.py:39 cms/social_media/serializers.py:49
 msgid ""
 "Maximum 5 social media entries allowed. Please delete an existing entry "
 "before creating a new one."
-msgstr "يُسمح بحد أقصى 5 إدخالات لوسائل التواصل الاجتماعي. يُرجى حذف إدخال موجود قبل إنشاء آخر جديد."
+msgstr ""
+"يُسمح بحد أقصى 5 إدخالات لوسائل التواصل الاجتماعي. يُرجى حذف إدخال موجود قبل "
+"إنشاء آخر جديد."
 
 #: config/models.py:31
 msgid ""
 "Only one PopulationGlobalVariables instance is allowed. Please update the "
 "existing instance instead."
-msgstr "يُسمح بنسخة واحدة فقط من PopulationGlobalVariables. يُرجى تحديث النسخة الحالية بدلاً من ذلك."
+msgstr ""
+"يُسمح بنسخة واحدة فقط من PopulationGlobalVariables. يُرجى تحديث النسخة الحالية "
+"بدلاً من ذلك."
 
 #: content/models.py:18
 msgid "Topic"
@@ -759,7 +784,9 @@ msgstr "أهلية السياق"
 msgid ""
 "Determines which access context this identity provides. Employee context "
 "takes priority if both are enabled."
-msgstr "يحدد سياق الوصول الذي توفره هذه الهوية. سياق الموظف يأخذ الأولوية إذا تم تمكين الاثنين."
+msgstr ""
+"يحدد سياق الوصول الذي توفره هذه الهوية. سياق الموظف يأخذ الأولوية إذا تم "
+"تمكين الاثنين."
 
 #: identity/admin.py:313
 msgid "Role Information"
@@ -786,7 +813,9 @@ msgstr "معلومات الصلاحية"
 msgid ""
 "⚠️ Permissions are defined in code and cannot be created or deleted via "
 "admin. Only descriptions can be edited."
-msgstr "⚠️ الصلاحيات محددة في الكود ولا يمكن إنشاؤها أو حذفها عبر الإدارة. يمكن تعديل الأوصاف فقط."
+msgstr ""
+"⚠️ الصلاحيات محددة في الكود ولا يمكن إنشاؤها أو حذفها عبر الإدارة. يمكن تعديل "
+"الأوصاف فقط."
 
 #: identity/admin.py:463 identity/admin.py:525
 msgid "Assignment"
@@ -801,7 +830,9 @@ msgid ""
 "⚠️ WARNING: Citizen capabilities should be granted via workflows and business "
 "rules, not arbitrarily by admins. This interface is for viewing and "
 "verification status only."
-msgstr "⚠️ تحذير: يجب منح قدرات المواطنين عبر سير العمل والقواعد التجارية، وليس بشكل تعسفي من قبل المشرفين. هذه الواجهة مخصصة لعرض حالة التحقق فقط."
+msgstr ""
+"⚠️ تحذير: يجب منح قدرات المواطنين عبر سير العمل والقواعد التجارية، وليس بشكل "
+"تعسفي من قبل المشرفين. هذه الواجهة مخصصة لعرض حالة التحقق فقط."
 
 #: identity/models.py:43
 msgid "Superuser must have is_staff=True."
@@ -839,7 +870,9 @@ msgstr "نشط"
 msgid ""
 "Designates whether this user should be treated as active. Unselect this "
 "instead of deleting accounts."
-msgstr "يحدد ما إذا كان يجب التعامل مع هذا المستخدم كنشط. قم بإلغاء التحديد بدلاً من حذف الحسابات."
+msgstr ""
+"يحدد ما إذا كان يجب التعامل مع هذا المستخدم كنشط. قم بإلغاء التحديد بدلاً من "
+"حذف الحسابات."
 
 #: identity/models.py:89
 msgid "Staff status"
@@ -1181,7 +1214,9 @@ msgstr "نقاط الاتجاه المخزنة مؤقتًا"
 msgid ""
 "Last 5-10 data points for drawing mock trend line. Format: [{'date': "
 "'2024-01-01', 'value': 1000}, ...]"
-msgstr "آخر 5-10 نقاط بيانات لرسم خط اتجاه تجريبي. التنسيق: [{'date': '2024-01-01', 'value': 1000}, ...]"
+msgstr ""
+"آخر 5-10 نقاط بيانات لرسم خط اتجاه تجريبي. التنسيق: [{'date': '2024-01-01', "
+"'value': 1000}, ...]"
 
 #: kpi/models.py:388
 msgid "Last Cached At"
@@ -1214,7 +1249,9 @@ msgstr "الحد الأقصى لنقاط الاتجاه المخزنة مؤقت�
 #: kpi/models.py:409
 msgid ""
 "Maximum number of trend points to cache (for mock trend line). Default: 10"
-msgstr "الحد الأقصى لعدد نقاط الاتجاه للتخزين المؤقت (لخط الاتجاه التجريبي). الافتراضي: 10"
+msgstr ""
+"الحد الأقصى لعدد نقاط الاتجاه للتخزين المؤقت (لخط الاتجاه التجريبي). "
+"الافتراضي: 10"
 
 #: kpi/models.py:418
 msgid "KPI With Trends"
@@ -1255,7 +1292,9 @@ msgstr "مطلوب تنسيق واحد على الأقل."
 #: kpi/serializers.py:485 kpi/serializers.py:1424
 msgid ""
 "Placements array cannot be empty. Omit the field to keep existing placements."
-msgstr "لا يمكن أن تكون مصفوفة التنسيقات فارغة. احذف الحقل للحفاظ على التنسيقات الحالية."
+msgstr ""
+"لا يمكن أن تكون مصفوفة التنسيقات فارغة. احذف الحقل للحفاظ على التنسيقات "
+"الحالية."
 
 #: kpi/serializers.py:541 kpi/serializers.py:552
 msgid "Failed to fetch initial value for KPI chart"
@@ -1341,13 +1380,16 @@ msgstr "إما place_id أو gov_code مطلوب عندما يكون place='gov'
 #: kpi/views.py:276
 msgid ""
 "Failed to preview KPI, it could be a technical issue or the chart is deleted."
-msgstr "فشل في معاينة مؤشر الأداء الرئيسي، قد تكون هناك مشكلة تقنية أو تم حذف المخطط."
+msgstr ""
+"فشل في معاينة مؤشر الأداء الرئيسي، قد تكون هناك مشكلة تقنية أو تم حذف المخطط."
 
 #: kpi/views.py:352 kpi/views.py:390
 msgid ""
 "Failed to refresh KPI snapshot, it could be a technical issue or the chart "
 "is deleted."
-msgstr "فشل في تحديث لقطة مؤشر الأداء الرئيسي، قد تكون هناك مشكلة تقنية أو تم حذف المخطط."
+msgstr ""
+"فشل في تحديث لقطة مؤشر الأداء الرئيسي، قد تكون هناك مشكلة تقنية أو تم حذف "
+"المخطط."
 
 #: kpi/views.py:1237
 msgid "Must be a valid integer."
@@ -1366,7 +1408,9 @@ msgstr "المخطط غير موجود في Superset أو لا يمكن الوص
 msgid ""
 "Failed to fetch chart data. The chart may be deleted or have invalid query "
 "context."
-msgstr "فشل في جلب بيانات المخطط. قد يكون المخطط محذوفًا أو لديه سياق استعلام غير صالح."
+msgstr ""
+"فشل في جلب بيانات المخطط. قد يكون المخطط محذوفًا أو لديه سياق استعلام غير "
+"صالح."
 
 #: kpi/views.py:1319
 msgid ""
@@ -1499,3 +1543,14 @@ msgstr "الأعمدة التالية غير موجودة في selected_columns 
 #: superset_integration/serializers.py:352
 msgid "Available columns: "
 msgstr "الأعمدة المتاحة: "
+
+#, fuzzy
+#~| msgid ""
+#~| "Maximum 5 social media entries allowed. Please delete an existing entry "
+#~| "before creating a new one."
+#~ msgid ""
+#~ "Maximum 5 social media entries allowed. Please delete an existing entry "
+#~ "before "
+#~ msgstr ""
+#~ "يُسمح بحد أقصى 5 إدخالات لوسائل التواصل الاجتماعي. يُرجى حذف إدخال موجود "
+#~ "قبل إنشاء آخر جديد."
