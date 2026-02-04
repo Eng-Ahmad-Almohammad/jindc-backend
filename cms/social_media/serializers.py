@@ -1,5 +1,6 @@
 """Serializers for CMS social media."""
 
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from cms.social_media.models import SocialMedia
@@ -45,8 +46,10 @@ class SocialMediaAdminSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {
                     "url": [
-                        "Maximum 5 social media entries allowed. Please delete an existing entry before "
-                        "creating a new one.",
+                        _(
+                            "Maximum 5 social media entries allowed. Please delete an existing entry before creating "
+                            "a new one.",
+                        ),
                     ],
                 },
             )
