@@ -1,6 +1,19 @@
 """Django Rest Framework settings file for the core django project."""
 
+import os
 from datetime import timedelta
+from pathlib import Path
+
+import environ
+
+# Build paths - rest_framework.py is in core/settings/components/, so 4 levels up to reach project root
+BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent
+
+environ.Env.read_env(os.path.join(BASE_DIR, ".env"))
+env = environ.Env(
+    JWT_ACCESS_TOKEN_LIFETIME_HOURS=(int, 1),  # Access token lifetime in hours (default: 1 hour)
+    JWT_REFRESH_TOKEN_LIFETIME_HOURS=(int, 168),  # Refresh token lifetime in hours (default: 7 days = 168 hours)
+)
 
 REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "drf_standardized_errors.handler.exception_handler",
@@ -20,8 +33,8 @@ REST_FRAMEWORK = {
 # JWT Settings
 # Only override what we need - defaults are fine for everything else
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(hours=1),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ACCESS_TOKEN_LIFETIME": timedelta(hours=env("JWT_ACCESS_TOKEN_LIFETIME_HOURS")),
+    "REFRESH_TOKEN_LIFETIME": timedelta(hours=env("JWT_REFRESH_TOKEN_LIFETIME_HOURS")),
     # ROTATE_REFRESH_TOKENS: When True, each refresh generates a new refresh token.
     # This is a security best practice - if a refresh token is stolen, it can only be used once.
     "ROTATE_REFRESH_TOKENS": True,
