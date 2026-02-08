@@ -2,17 +2,22 @@
 
 import os
 from datetime import timedelta
-from pathlib import Path
 
 import environ
 
 # Build paths - rest_framework.py is in core/settings/components/, so 4 levels up to reach project root
-BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent
+from core.settings.common import BASE_DIR
 
 environ.Env.read_env(os.path.join(BASE_DIR, ".env"))
 env = environ.Env(
-    JWT_ACCESS_TOKEN_LIFETIME_HOURS=(int, 1),  # Access token lifetime in hours (default: 1 hour)
-    JWT_REFRESH_TOKEN_LIFETIME_HOURS=(int, 168),  # Refresh token lifetime in hours (default: 7 days = 168 hours)
+    JWT_ACCESS_TOKEN_LIFETIME_HOURS=(
+        int,
+        1,
+    ),  # Access token lifetime in hours (default: 1 hour)
+    JWT_REFRESH_TOKEN_LIFETIME_HOURS=(
+        int,
+        168,
+    ),  # Refresh token lifetime in hours (default: 7 days = 168 hours)
 )
 
 REST_FRAMEWORK = {
