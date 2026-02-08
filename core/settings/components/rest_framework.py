@@ -10,14 +10,14 @@ from core.settings.common import BASE_DIR
 
 environ.Env.read_env(os.path.join(BASE_DIR, ".env"))
 env = environ.Env(
-    JWT_ACCESS_TOKEN_LIFETIME_HOURS=(
+    JWT_ACCESS_TOKEN_LIFETIME_MINUTES=(
         int,
-        1,
-    ),  # Access token lifetime in hours (default: 1 hour)
-    JWT_REFRESH_TOKEN_LIFETIME_HOURS=(
+        60,
+    ),  # Access token lifetime in minutes (default: 60 minutes = 1 hour)
+    JWT_REFRESH_TOKEN_LIFETIME_MINUTES=(
         int,
-        168,
-    ),  # Refresh token lifetime in hours (default: 7 days = 168 hours)
+        10080,
+    ),  # Refresh token lifetime in minutes (default: 10080 minutes = 7 days)
 )
 
 REST_FRAMEWORK = {
@@ -38,8 +38,12 @@ REST_FRAMEWORK = {
 # JWT Settings
 # Only override what we need - defaults are fine for everything else
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(hours=env("JWT_ACCESS_TOKEN_LIFETIME_HOURS")),
-    "REFRESH_TOKEN_LIFETIME": timedelta(hours=env("JWT_REFRESH_TOKEN_LIFETIME_HOURS")),
+    "ACCESS_TOKEN_LIFETIME": timedelta(
+        minutes=env("JWT_ACCESS_TOKEN_LIFETIME_MINUTES")
+    ),
+    "REFRESH_TOKEN_LIFETIME": timedelta(
+        minutes=env("JWT_REFRESH_TOKEN_LIFETIME_MINUTES")
+    ),
     # ROTATE_REFRESH_TOKENS: When True, each refresh generates a new refresh token.
     # This is a security best practice - if a refresh token is stolen, it can only be used once.
     "ROTATE_REFRESH_TOKENS": True,
