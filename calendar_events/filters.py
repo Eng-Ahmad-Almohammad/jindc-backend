@@ -19,6 +19,7 @@ class CalendarEventFilter(django_filters.FilterSet):
     - topic: string (optional) - Filter by topic ID
     - section: string (optional) - Filter by section ID
     - recurrence: string (optional) - Filter by recurrence type: 'no_repeat', 'yearly', 'quarterly', 'monthly'
+    - search: string (optional) - Search in event names (Arabic and English)
     """
 
     from_date = django_filters.DateTimeFilter(method="filter_from_date")
@@ -29,6 +30,7 @@ class CalendarEventFilter(django_filters.FilterSet):
         field_name="recurrence",
         choices=RecurrenceChoices.choices,
     )
+    search = django_filters.CharFilter(method="filter_by_search")
 
     class Meta:
         """Meta options."""
@@ -53,6 +55,30 @@ class CalendarEventFilter(django_filters.FilterSet):
     ) -> QuerySet[CalendarEvent]:
         """No-op: date filtering is handled in filter_queryset."""
         return queryset
+
+    def filter_by_search(
+        self: "CalendarEventFilter",
+        queryset: QuerySet[CalendarEvent],
+        name: str,
+        value: str,
+    ) -> QuerySet[CalendarEvent]:
+        """Filter events by searching in event names (Arabic and English).
+
+        Args:
+            queryset: The queryset to filter.
+            name: The filter field name (unused).
+            value: The search term.
+
+        Returns:
+            Filtered queryset matching the search term in name_ar or name_en.
+        """
+        if not value:
+            return queryset
+
+        # Case-insensitive search in both Arabic and English names
+        return queryset.filter(
+            Q(name_ar__icontains=value) | Q(name_en__icontains=value),
+        )
 
     def filter_queryset(
         self: "CalendarEventFilter",
