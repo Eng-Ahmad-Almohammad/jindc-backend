@@ -1,0 +1,104 @@
+"""URL configuration for workflow app."""
+
+from django.urls import path
+
+from workflow.views import (
+    ActionDetailView,
+    ActionListCreateView,
+    ContentWorkflowMappingDetailView,
+    ContentWorkflowMappingListCreateView,
+    StepDetailView,
+    StepListCreateView,
+    WorkflowActionView,
+    WorkflowAssignedDetailView,
+    WorkflowAssignedListView,
+    WorkflowClaimView,
+    WorkflowDetailView,
+    WorkflowListCreateView,
+    WorkflowReviewDetailView,
+    WorkflowReviewPoolView,
+    WorkflowUnclaimView,
+)
+
+urlpatterns = [
+    # Workflow endpoints
+    path(
+        "workflows/",
+        WorkflowListCreateView.as_view(),
+        name="workflow-list-create",
+    ),
+    path(
+        "workflows/<str:pk>/",
+        WorkflowDetailView.as_view(),
+        name="workflow-detail",
+    ),
+    # Step endpoints
+    path(
+        "steps/",
+        StepListCreateView.as_view(),
+        name="step-list-create",
+    ),
+    path(
+        "steps/<str:pk>/",
+        StepDetailView.as_view(),
+        name="step-detail",
+    ),
+    # Action endpoints
+    path(
+        "actions/",
+        ActionListCreateView.as_view(),
+        name="action-list-create",
+    ),
+    path(
+        "actions/<str:pk>/",
+        ActionDetailView.as_view(),
+        name="action-detail",
+    ),
+    # Content workflow mapping endpoints
+    path(
+        "mappings/",
+        ContentWorkflowMappingListCreateView.as_view(),
+        name="content-workflow-mapping-list-create",
+    ),
+    path(
+        "mappings/<str:pk>/",
+        ContentWorkflowMappingDetailView.as_view(),
+        name="content-workflow-mapping-detail",
+    ),
+    # Workflow execution endpoints
+    path(
+        "review-pool/",
+        WorkflowReviewPoolView.as_view(),
+        name="workflow-review-pool",
+    ),
+    path(
+        "review-pool/<str:pk>/",
+        WorkflowReviewDetailView.as_view(),
+        name="workflow-review-detail",
+    ),
+    path(
+        "review-pool/<str:pk>/claim/",
+        WorkflowClaimView.as_view(),
+        name="workflow-instance-claim",
+    ),
+    path(
+        "assigned/",
+        WorkflowAssignedListView.as_view(),
+        name="workflow-assigned-list",
+    ),
+    path(
+        "assigned/<str:pk>/unclaim/",
+        WorkflowUnclaimView.as_view(),
+        name="workflow-instance-unclaim",
+    ),
+    path(
+        "assigned/<str:pk>/action/",
+        WorkflowActionView.as_view(),
+        name="workflow-instance-action",
+    ),
+    path(
+        "assigned/<str:pk>/",
+        WorkflowAssignedDetailView.as_view(),
+        name="workflow-assigned-detail",
+    ),
+]

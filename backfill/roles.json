@@ -10,5 +10,41 @@
       "created_at": "2025-12-17T12:00:00Z",
       "updated_at": "2025-12-17T12:00:00Z"
     }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000003",
+    "fields": {
+      "name": "Directorate Manager",
+      "description": "Directorate Manager role with management and oversight permissions",
+      "is_protected": true,
+      "is_active": true,
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000004",
+    "fields": {
+      "name": "Quality Officer",
+      "description": "Quality Officer role with quality assurance and review permissions",
+      "is_protected": true,
+      "is_active": true,
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000005",
+    "fields": {
+      "name": "Technical Assistant",
+      "description": "Technical Assistant role with technical support and assistance permissions",
+      "is_protected": true,
+      "is_active": true,
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
   }
 ]

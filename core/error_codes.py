@@ -105,4 +105,15 @@ ERROR_CODES = {
     "chart_could_be_deleted": "The chart could be deleted, it could be a technical issue or the chart is deleted.",
     "max_service_instructions_allowed": "Maximum 2 service instructions allowed (one per service). Please delete "
     "an existing instruction before creating a new one.",
+    "workflow_exists": "Workflow already exists.",
+    "workflow_active": "Workflow is active.",
+    "workflow_completed": "Workflow is completed.",
+    "workflow_not_configured": "No workflow mapping found for content type.",
+    "workflow_inactive": "Workflow is inactive.",
+    "duplicate_workflow_instance": "Workflow instance already exists for this content.",
+    "no_initial_step": "Workflow has no initial step.",
+    "already_assigned": "Workflow instance is already assigned.",
+    "insufficient_role": "User does not have the required role for this step.",
+    "action_not_found": "Action not found for current step.",
+    "step_execution_not_found": "Step execution not found.",
 }

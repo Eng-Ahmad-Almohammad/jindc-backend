@@ -48,8 +48,8 @@ This API uses **JWT (JSON Web Tokens)** for authentication. All endpoints requir
 - **Access Token**: Short-lived token (1 hour) used for API requests
 - **Access Context**: Must be `EMPLOYEE` context
 - **Permissions**:
-  - `kpi.kpi.list_kpis` for GET requests
-  - `kpi.kpi.create_kpi` for POST requests
+  - `kpi.kpi.read_kpi` for GET requests
+  - `kpi.kpi.write_kpi` for POST requests
 
 ### Authentication Header
 
@@ -69,7 +69,7 @@ Authorization: Bearer <access_token>
 
 **Authentication:** Required (EMPLOYEE context)
 
-**Permission:** `kpi.kpi.list_kpis` with `EMPLOYEE` access context
+**Permission:** `kpi.kpi.read_kpi` with `EMPLOYEE` access context
 
 List all KPIs with pagination, filtering, and search capabilities. Uses cached DB values for fast response.
 
@@ -112,6 +112,18 @@ List all KPIs with pagination, filtering, and search capabilities. Uses cached D
   - Exact match filter
   - No error codes (optional field)
 
+- `workflow_status` (String)
+
+  - Filter by workflow status from KPI perspective
+  - Optional
+  - Valid values:
+    - `"published"`: completed workflow
+    - `"draft"`: no workflow instance yet OR returned to submitter
+    - `"submitted"`: submitted and waiting to be claimed
+    - `"under_review"`: active or paused workflow
+    - `"rejected"`: cancelled workflow
+  - Example: `?workflow_status=draft`
+
 - `place` (String)
 
   - Filter by placement type
@@ -142,6 +154,7 @@ List all KPIs with pagination, filtering, and search capabilities. Uses cached D
 
 3. **Filter Validation**:
    - `refresh_period`: Must be one of: `"year"`, `"quarter"` (if provided)
+   - `workflow_status`: Must be one of: `"published"`, `"draft"`, `"submitted"`, `"under_review"`, `"rejected"` (if provided)
    - `place`: Must be one of: `"main"`, `"gov"`, `"topic"`, `"section"` (if provided)
    - `id`: Required when `place` is `"gov"`, `"topic"`, or `"section"`
 
@@ -154,12 +167,20 @@ List all KPIs with pagination, filtering, and search capabilities. Uses cached D
    - `place="topic"`: Returns KPIs placed on a specific topic (requires `id`)
    - `place="section"`: Returns KPIs placed on a specific section (requires `id`)
 
-2. **Search**:
+2. **Workflow Status Filtering**:
+
+   - `published`: includes latest published KPI versions only
+   - `draft`: includes KPIs with no workflow instance and returned-to-submitter KPIs (workflow status=`draft`)
+   - `submitted`: includes KPIs with workflow status=`submitted`
+   - `under_review`: includes KPIs with workflow status in `active`, `paused`
+   - `rejected`: includes KPIs with workflow status=`cancelled`
+
+3. **Search**:
 
    - Searches across multiple fields using OR logic
    - Case-insensitive partial matching
 
-3. **Pagination**:
+4. **Pagination**:
    - Uses limit/offset pagination
    - Response includes `count`, `next`, `previous`, and `results`
 
@@ -190,6 +211,7 @@ List all KPIs with pagination, filtering, and search capabilities. Uses cached D
         "icon_color": "#10b981",
         "unit_en": "people",
         "unit_ar": "أشخاص",
+        "status": "draft",
         "placements_count": 2,
         "placements": [
           {
@@ -247,6 +269,12 @@ List all KPIs with pagination, filtering, and search capabilities. Uses cached D
   - `icon_color`: String - Hex color code for the icon (e.g., `"#10b981"`)
   - `unit_en`: String - Unit of measurement in English
   - `unit_ar`: String - Unit of measurement in Arabic
+  - `status`: String - KPI workflow status from list perspective:
+    - `"draft"` when KPI has no workflow instance or was returned to submitter
+    - `"submitted"` when waiting for claim
+    - `"active"` / `"paused"` during review
+    - `"completed"` when published
+    - `"cancelled"` when rejected
   - `placements_count`: Integer - Number of placements for this KPI
   - `placements`: Array - List of placement objects
     - `id`: String (ULID) - Placement identifier
@@ -266,7 +294,7 @@ List all KPIs with pagination, filtering, and search capabilities. Uses cached D
 
 **Authentication:** Required (EMPLOYEE context)
 
-**Permission:** `kpi.kpi.create_kpi` with `EMPLOYEE` access context
+**Permission:** `kpi.kpi.write_kpi` with `EMPLOYEE` access context
 
 Create a new KPI with one or more placements. The system will automatically fetch the initial value from Superset upon creation.
 
@@ -771,14 +799,20 @@ fetch("/api/v1/kpis/admin/", {
 2. KPI IDs are ULIDs (Universally Unique Lexicographically Sortable Identifiers)
 3. The endpoint requires `EMPLOYEE` access context
 4. Permissions required:
-   - `kpi.kpi.list_kpis` for GET requests
-   - `kpi.kpi.create_kpi` for POST requests
+   - `kpi.kpi.read_kpi` for GET requests
+   - `kpi.kpi.write_kpi` for POST requests
 5. Response format uses limit/offset pagination
 6. Search is case-insensitive and performs partial matching across multiple fields
 7. Chart validation ensures the chart exists in Superset and is of type "big"
 8. Maximum 12 KPIs allowed per placement entity
 9. Initial value is automatically fetched from Superset upon KPI creation
-10. All responses are wrapped by middleware:
+10. `workflow_status` filter values:
+   - `published`: completed workflow
+   - `draft`: no workflow instance OR returned to submitter
+   - `submitted`: submitted and waiting to be claimed
+   - `under_review`: active or paused workflow
+   - `rejected`: cancelled workflow
+11. All responses are wrapped by middleware:
     - Success responses: `{success: true, data: ...}`
     - Error responses: `{success: false, error: ...}`
-11. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
+12. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error

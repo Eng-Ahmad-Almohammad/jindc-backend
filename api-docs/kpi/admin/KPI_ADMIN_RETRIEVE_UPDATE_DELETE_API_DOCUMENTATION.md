@@ -48,9 +48,9 @@ This API uses **JWT (JSON Web Tokens)** for authentication. All endpoints requir
 - **Access Token**: Short-lived token (1 hour) used for API requests
 - **Access Context**: Must be `EMPLOYEE` context
 - **Permissions**: 
-  - `kpi.kpi.view_kpi` for GET requests
-  - `kpi.kpi.update_kpi` for PUT/PATCH requests
-  - `kpi.kpi.delete_kpi` for DELETE requests
+  - `kpi.kpi.read_kpi` for GET requests
+  - `kpi.kpi.write_kpi` for PUT/PATCH requests
+  - `kpi.kpi.write_kpi` for DELETE requests
 
 ### Authentication Header
 
@@ -70,7 +70,7 @@ Authorization: Bearer <access_token>
 
 **Authentication:** Required (EMPLOYEE context)
 
-**Permission:** `kpi.kpi.view_kpi` with `EMPLOYEE` access context
+**Permission:** `kpi.kpi.read_kpi` with `EMPLOYEE` access context
 
 Retrieve a specific KPI by its ID. Uses cached DB values for fast response.
 
@@ -224,9 +224,11 @@ Retrieve a specific KPI by its ID. Uses cached DB values for fast response.
 
 **Authentication:** Required (EMPLOYEE context)
 
-**Permission:** `kpi.kpi.update_kpi` with `EMPLOYEE` access context
+**Permission:** `kpi.kpi.write_kpi` with `EMPLOYEE` access context
 
 Update a specific KPI. PUT requires all fields, PATCH allows partial updates.
+
+**Workflow rule:** KPI cannot be updated while workflow status is `submitted`, `active`, or `paused`.
 
 **Path Parameters:**
 
@@ -540,9 +542,11 @@ Same as create endpoint. See [KPI Admin List & Create API Documentation](./KPI_A
 
 **Authentication:** Required (EMPLOYEE context)
 
-**Permission:** `kpi.kpi.delete_kpi` with `EMPLOYEE` access context
+**Permission:** `kpi.kpi.write_kpi` with `EMPLOYEE` access context
 
 Delete a specific KPI. This will also delete all associated placements.
+
+**Workflow rule:** KPI cannot be deleted while workflow status is `submitted`, `active`, or `paused`.
 
 **Path Parameters:**
 
@@ -762,9 +766,9 @@ fetch(`/api/v1/kpis/admin/${kpiId}/`, {
 2. KPI IDs are ULIDs (Universally Unique Lexicographically Sortable Identifiers)
 3. The endpoint requires `EMPLOYEE` access context
 4. Permissions required:
-   - `kpi.kpi.view_kpi` for GET requests
-   - `kpi.kpi.update_kpi` for PUT/PATCH requests
-   - `kpi.kpi.delete_kpi` for DELETE requests
+   - `kpi.kpi.read_kpi` for GET requests
+   - `kpi.kpi.write_kpi` for PUT/PATCH requests
+   - `kpi.kpi.write_kpi` for DELETE requests
 5. **PUT vs PATCH**:
    - PUT requires all fields (full update)
    - PATCH allows partial updates (only provided fields are updated)
@@ -774,8 +778,9 @@ fetch(`/api/v1/kpis/admin/${kpiId}/`, {
 8. Chart validation ensures the chart exists in Superset and is of type "big" (if `superset_chart_id` is provided)
 9. Maximum 12 KPIs allowed per placement entity
 10. Deleting a KPI also deletes all associated placements
-11. All responses are wrapped by middleware:
+11. KPIs cannot be updated/deleted while they are in active workflow review (`submitted`, `active`, or `paused`)
+12. All responses are wrapped by middleware:
     - Success responses: `{success: true, data: ...}`
     - Error responses: `{success: false, error: ...}`
-12. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
+13. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
 

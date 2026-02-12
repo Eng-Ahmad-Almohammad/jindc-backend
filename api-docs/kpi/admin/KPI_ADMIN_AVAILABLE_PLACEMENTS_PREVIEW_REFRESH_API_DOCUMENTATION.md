@@ -1,6 +1,6 @@
-# KPI Admin Available Placements, Preview & Refresh API Documentation
+# KPI Admin Available Placements, Preview, Refresh & Submit to Workflow API Documentation
 
-This document describes the admin KPI available placements, preview, and refresh endpoints and their validation rules. Use this as a reference for frontend validation implementation.
+This document describes the admin KPI available placements, preview, refresh, and submit-to-workflow endpoints and their validation rules. Use this as a reference for frontend validation implementation.
 
 ## Base URL
 
@@ -48,9 +48,10 @@ This API uses **JWT (JSON Web Tokens)** for authentication. All endpoints requir
 - **Access Token**: Short-lived token (1 hour) used for API requests
 - **Access Context**: Must be `EMPLOYEE` context
 - **Permissions**:
-  - `kpi.kpi.create_kpi` for available placements endpoint
-  - `kpi.kpi.view_kpi` for preview endpoint
-  - `kpi.kpi.update_kpi` for refresh endpoint
+  - `kpi.kpi.write_kpi` for available placements endpoint
+  - `kpi.kpi.read_kpi` for preview endpoint
+  - `kpi.kpi.write_kpi` for refresh endpoint
+  - `kpi.kpi.write_kpi` for submit-to-workflow endpoint
 
 ### Authentication Header
 
@@ -70,7 +71,7 @@ Authorization: Bearer <access_token>
 
 **Authentication:** Required (EMPLOYEE context)
 
-**Permission:** `kpi.kpi.create_kpi` with `EMPLOYEE` access context
+**Permission:** `kpi.kpi.write_kpi` with `EMPLOYEE` access context
 
 Returns all placements that have less than 12 KPIs, grouped by type. This allows the frontend to show only available options in the KPI creation wizard, preventing users from selecting placements that are already full.
 
@@ -222,7 +223,7 @@ Returns all placements that have less than 12 KPIs, grouped by type. This allows
 
 **Authentication:** Required (EMPLOYEE context)
 
-**Permission:** `kpi.kpi.view_kpi` with `EMPLOYEE` access context
+**Permission:** `kpi.kpi.read_kpi` with `EMPLOYEE` access context
 
 Fetches the real-time value from Superset for preview purposes. This does **not** update the KPI snapshot in the database. Use this endpoint to see what the current value would be if you refreshed the KPI, without actually performing the refresh.
 
@@ -359,7 +360,7 @@ This error occurs when:
 
 **Authentication:** Required (EMPLOYEE context)
 
-**Permission:** `kpi.kpi.update_kpi` with `EMPLOYEE` access context
+**Permission:** `kpi.kpi.write_kpi` with `EMPLOYEE` access context
 
 Refreshes the KPI snapshot by fetching the current value from Superset and updating the database. This endpoint allows you to control whether the current value should be saved as the previous value before fetching the new value.
 
@@ -597,6 +598,98 @@ This endpoint only accepts `PUT` requests. `PATCH` and other methods are not all
 
 ---
 
+### 4. Submit KPI to Workflow
+
+**POST** `/admin/<id>/submit-to-workflow/`
+
+**Authentication:** Required (EMPLOYEE context)
+
+**Permission:** `kpi.kpi.write_kpi` with `EMPLOYEE` access context
+
+Submit a KPI to workflow. This endpoint handles both:
+
+- Initial submission of a draft KPI
+- Resubmission when the KPI was returned to the submitter
+
+**Path Parameters:**
+
+- `id` (String, required)
+  - KPI ID (ULID format)
+  - Must be a valid KPI ID that exists in the system
+
+**Request Body:**
+
+No request body is required.
+
+**Response (201 Created):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "detail": "KPI submitted to workflow successfully."
+  }
+}
+```
+
+**Error Responses:**
+
+#### 404 Not Found - KPI does not exist:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": "id",
+        "code": "not_found",
+        "detail": "KPI not found."
+      }
+    ]
+  }
+}
+```
+
+#### 400 Bad Request - KPI already in active workflow state:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "workflow_active",
+        "detail": "KPI is already in workflow review."
+      }
+    ]
+  }
+}
+```
+
+#### 403 Forbidden - Not owner or missing permission:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "permission_denied",
+        "detail": "You do not have permission to perform this action."
+      }
+    ]
+  }
+}
+```
+
+---
+
 ## Example Use Cases
 
 ### 1. Get Available Placements for KPI Creation Wizard
@@ -730,6 +823,28 @@ fetch(`/api/v1/kpis/admin/${kpiId}/refresh/`, {
   });
 ```
 
+### 6. Submit KPI to Workflow
+
+```javascript
+const kpiId = "01JDQKKPI000000000001";
+
+fetch(`/api/v1/kpis/admin/${kpiId}/submit-to-workflow/`, {
+  method: "POST",
+  headers: {
+    Authorization: "Bearer <access_token>",
+    "Content-Type": "application/json",
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log(data.data.detail);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
 ---
 
 ## Notes
@@ -760,7 +875,12 @@ fetch(`/api/v1/kpis/admin/${kpiId}/refresh/`, {
 8. **Error Handling**:
    - Both preview and refresh endpoints return the same error code (`chart_could_be_deleted`) when Superset access fails
    - This error indicates either a technical issue or that the chart has been deleted
-9. All responses are wrapped by middleware:
+9. **Submit to Workflow**:
+   - Endpoint: `POST /admin/<id>/submit-to-workflow/`
+   - Handles both initial submission and resubmission
+   - Requires KPI ownership (`IsOwnerOrReadOnly`)
+   - Returns 201 with success detail message
+10. All responses are wrapped by middleware:
    - Success responses: `{success: true, data: ...}`
    - Error responses: `{success: false, error: ...}`
-10. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
+11. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error

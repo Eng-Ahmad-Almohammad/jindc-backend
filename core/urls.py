@@ -38,6 +38,7 @@ urlpatterns = [
         DatasetConfigurationRetrieveView.as_view(),
         name="dataset-configuration-retrieve",
     ),
+    path("api/v1/workflow/", include("workflow.urls")),
     # Storage proxy for MinIO files
     path("", include("storage_utils.urls")),
     path("health/", views.health_check, name="health_check"),

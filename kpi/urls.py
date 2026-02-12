@@ -9,6 +9,7 @@ from kpi.views import (
     KPIAdminRefreshView,
     KPIAdminRetrieveUpdateDestroyView,
     KPIListView,
+    KPISubmitToWorkflowView,
     KPIWithTrendsAdminAvailablePlacementsView,
     KPIWithTrendsAdminAvailableTopicsView,
     KPIWithTrendsAdminListCreateView,
@@ -63,6 +64,11 @@ urlpatterns = [
         "admin/<str:id>/refresh/",
         KPIAdminRefreshView.as_view(),
         name="kpi-admin-refresh",
+    ),
+    path(
+        "admin/<str:id>/submit-to-workflow/",
+        KPISubmitToWorkflowView.as_view(),
+        name="kpi-admin-submit-to-workflow",
     ),
     path(
         "admin/<str:id>/",
