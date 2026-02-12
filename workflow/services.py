@@ -1,0 +1,699 @@
+"""Service layer for workflow execution and content versioning."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from django.contrib.contenttypes.models import ContentType
+from django.db import models, transaction
+from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
+from rest_framework.exceptions import ValidationError
+
+from content.models import ContentNode, Governorate, MainPage
+from kpi.models import KPI, KPIPlacement, KPIWithTrends
+from superset_integration.models import Dashboard, Dataset
+from workflow.models import (
+    Action,
+    ActionAuditTypeChoices,
+    ActionExecution,
+    ActionStatusChoices,
+    ActionTypeChoices,
+    Step,
+    StepExecution,
+    StepExecutionStatusChoices,
+    WorkflowAudit,
+    WorkflowExecutionStatusChoices,
+    WorkflowInstance,
+)
+from workflow.utils import get_workflow_for_content_node, get_workflow_for_model, get_workflow_instance_for_content
+
+
+def _get_content_object_by_choice(
+    content_type_choice: str,
+    object_id: str,
+) -> Any | None:
+    """Resolve a content object by content type choice and object_id."""
+    model_map: dict[str, type[Any]] = {
+        "kpi": KPI,
+        "kpiwithtrends": KPIWithTrends,
+        "dataset": Dataset,
+        "dashboard": Dashboard,
+        "topic": ContentNode,
+        "section": ContentNode,
+        "folder": ContentNode,
+    }
+
+    model_class = model_map.get(content_type_choice)
+    if not model_class:
+        return None
+
+    if model_class is ContentNode:
+        return ContentNode.objects.filter(
+            id=object_id,
+            type=content_type_choice,
+        ).first()
+
+    return model_class.objects.filter(id=object_id).first()
+
+
+def _get_workflow_for_content_object(content_object: Any) -> Any | None:
+    """Resolve workflow for a content object based on its type."""
+    if isinstance(content_object, ContentNode):
+        return get_workflow_for_content_node(content_object)
+    return get_workflow_for_model(content_object.__class__)
+
+
+@transaction.atomic
+def submit_content_to_workflow(  # noqa: C901
+    content_object: Any,
+    user: Any,
+) -> WorkflowInstance:
+    """Submit content object to workflow and create execution records.
+
+    If content is in submitter step (returned), resubmits it.
+    Otherwise, creates a new workflow instance.
+    """
+    workflow = _get_workflow_for_content_object(content_object)
+    if not workflow:
+        raise ValidationError(
+            _("No workflow mapping found for content type."),
+            code="workflow_not_configured",
+        )
+    if not workflow.active:
+        raise ValidationError(
+            _("Workflow is inactive."),
+            code="workflow_inactive",
+        )
+    existing_instance = get_workflow_instance_for_content(
+        content_object.__class__,
+        str(content_object.id),
+    )
+    content_type = ContentType.objects.get_for_model(content_object.__class__)
+
+    # Check if existing instance is in submitter step (can be resubmitted)
+    if existing_instance:
+        if (
+            existing_instance.current_step
+            and existing_instance.current_step.is_submitter_step
+            and existing_instance.submitted_by_id == user.id
+        ):
+            # Resubmit: reset to initial step
+            return resubmit_from_submitter(existing_instance, user)
+        else:
+            # Existing instance in other state - cannot submit
+            raise ValidationError(
+                _("Workflow instance already exists for this content."),
+                code="duplicate_workflow_instance",
+            )
+
+    initial_step = workflow.steps.filter(is_initial=True).first()
+    if not initial_step:
+        raise ValidationError(
+            _("Workflow has no initial step."),
+            code="no_initial_step",
+        )
+
+    workflow_instance = WorkflowInstance.objects.create(
+        content_type=content_type,
+        object_id=str(content_object.id),
+        workflow=workflow,
+        workflow_version=workflow.version,
+        status=WorkflowExecutionStatusChoices.SUBMITTED,
+        submitted_by=user,
+        submitted_at=timezone.now(),
+    )
+
+    ordered_steps = list(
+        workflow.steps.order_by("-is_initial", "id"),
+    )
+    initial_step_execution = None
+    step_execution_map = (
+        {}
+    )  # Map step -> step_execution for finding next_step_execution
+
+    # Create StepExecution records
+    for index, step in enumerate(ordered_steps, start=1):
+        step_execution = StepExecution.objects.create(
+            workflow_instance=workflow_instance,
+            step=step,
+            step_name_ar=step.name_ar,
+            step_name_en=step.name_en,
+            role=step.role,
+            is_initial=step.is_initial,
+            step_order=index,
+            status=(
+                StepExecutionStatusChoices.IN_PROGRESS
+                if step.is_initial
+                else StepExecutionStatusChoices.PENDING
+            ),
+            started_at=timezone.now() if step.is_initial else None,
+        )
+        step_execution_map[step] = step_execution
+        if step.is_initial:
+            initial_step_execution = step_execution
+
+    # Create ActionExecution records (frozen snapshots of actions)
+    for step, step_execution in step_execution_map.items():
+        actions = Action.objects.filter(step=step)
+        for action in actions:
+            # Find the next_step_execution if action has a next_step
+            next_step_execution = None
+            if action.next_step:
+                next_step_execution = step_execution_map.get(action.next_step)
+
+            ActionExecution.objects.create(
+                workflow=workflow_instance,
+                step=step_execution,
+                action=action,
+                action_name_en=action.name_en,
+                action_name_ar=action.name_ar,
+                action_type=action.action_type,
+                action_status=action.status,
+                next_step=next_step_execution,
+            )
+
+    # Set current_step to the initial StepExecution
+    workflow_instance.current_step = initial_step_execution
+    workflow_instance.save()
+
+    WorkflowAudit.objects.create(
+        workflow_instance=workflow_instance,
+        action_type=ActionAuditTypeChoices.WORKFLOW_STARTED,
+        target_step=initial_step_execution,
+        actor=user,
+        additional_data={
+            "content_type": content_type.model,
+            "object_id": str(content_object.id),
+        },
+    )
+
+    return workflow_instance
+
+
+def get_review_pool(user: Any, step: Step | None = None) -> Any:
+    """Get review pool for a user based on their roles and step assignments.
+
+    Uses StepExecution (frozen snapshots) instead of Step to ensure
+    workflow versioning is respected - users see applications based on
+    the role that was assigned to the step at submission time, not the
+    current step definition.
+    """
+    role_ids = list(
+        user.user_roles.values_list("role_id", flat=True),
+    )
+    if not role_ids:
+        return WorkflowInstance.objects.none()
+
+    # Filter StepExecution by frozen role (not current Step definition)
+    # This ensures workflow versioning is respected
+    # Note: Submitter steps are already assigned, so they won't appear in the pool
+    step_execution_queryset = StepExecution.objects.filter(
+        role_id__in=role_ids,
+        status=StepExecutionStatusChoices.IN_PROGRESS,  # Current step
+        is_submitter_step=False,  # Exclude submitter steps (they're already assigned)
+    )
+
+    if step:
+        step_execution_queryset = step_execution_queryset.filter(step=step)
+
+    # Get WorkflowInstances from StepExecutions
+    workflow_instance_ids = step_execution_queryset.values_list(
+        "workflow_instance_id",
+        flat=True,
+    )
+
+    return (
+        WorkflowInstance.objects.filter(
+            id__in=workflow_instance_ids,
+            status__in=[
+                WorkflowExecutionStatusChoices.SUBMITTED,
+                WorkflowExecutionStatusChoices.ACTIVE,
+            ],
+        )
+        .filter(
+            models.Q(assigned_to__isnull=True),
+        )
+        .order_by("priority", "-last_activity")
+    )
+
+
+def get_assigned_applications(user: Any) -> Any:
+    """Get applications assigned to the current user."""
+    return WorkflowInstance.objects.filter(
+        assigned_to=user,
+        assignment_status="assigned",
+        status__in=[
+            WorkflowExecutionStatusChoices.SUBMITTED,
+            WorkflowExecutionStatusChoices.ACTIVE,
+        ],
+    ).order_by("priority", "-last_activity")
+
+
+def get_available_actions(workflow_instance: WorkflowInstance) -> Any:
+    """Get available actions for the current step of a workflow instance.
+
+    Returns frozen ActionExecution snapshots, not live Action objects.
+    For submitter steps, returns empty queryset (submitter can resubmit via separate endpoint).
+    """
+    if not workflow_instance.current_step_id:
+        return ActionExecution.objects.none()
+
+    # Submitter steps don't have ActionExecution records (they're special)
+    if (
+        workflow_instance.current_step
+        and workflow_instance.current_step.is_submitter_step
+    ):
+        return ActionExecution.objects.none()
+
+    return ActionExecution.objects.filter(
+        workflow=workflow_instance,
+        step=workflow_instance.current_step,
+    ).order_by("created_at")
+
+
+@transaction.atomic
+def unclaim_workflow_item(
+    workflow_instance: WorkflowInstance,
+    user: Any,
+) -> WorkflowInstance:
+    """Unclaim a workflow instance, returning it to the pool."""
+    if workflow_instance.assignment_status != "assigned":
+        raise ValidationError(
+            _("Workflow instance is not assigned."),
+            code="not_assigned",
+        )
+
+    if workflow_instance.assigned_to_id != user.id:
+        raise ValidationError(
+            _("Only the assigned reviewer can unclaim."),
+            code="not_assigned_reviewer",
+        )
+
+    if workflow_instance.status not in [
+        WorkflowExecutionStatusChoices.SUBMITTED,
+        WorkflowExecutionStatusChoices.ACTIVE,
+    ]:
+        raise ValidationError(
+            _("Cannot unclaim a completed workflow instance."),
+            code="cannot_unclaim",
+        )
+
+    workflow_instance.reset_assignment()
+
+    StepExecution.objects.filter(
+        workflow_instance=workflow_instance,
+        id=workflow_instance.current_step_id,
+    ).update(assigned_to=None)
+
+    WorkflowAudit.objects.create(
+        workflow_instance=workflow_instance,
+        action_type=ActionAuditTypeChoices.RELEASED,
+        target_step=workflow_instance.current_step,
+        actor=user,
+        additional_data={"released_by": str(user.id)},
+    )
+
+    return workflow_instance
+
+
+@transaction.atomic
+def claim_workflow_item(
+    workflow_instance: WorkflowInstance,
+    user: Any,
+) -> WorkflowInstance:
+    """Claim a workflow instance for review."""
+    if workflow_instance.assignment_status != "unassigned":
+        raise ValidationError(
+            _("Workflow instance is already assigned."),
+            code="already_assigned",
+        )
+
+    # Check if user can claim this step
+    # For submitter steps, check if user is the submitter
+    # For regular steps, check if user has the required role
+    if (
+        workflow_instance.current_step
+        and workflow_instance.current_step.is_submitter_step
+    ):
+        if workflow_instance.submitted_by_id != user.id:
+            raise ValidationError(
+                _("Only the submitter can claim this item."),
+                code="not_submitter",
+            )
+    else:
+        role_ids = list(
+            user.user_roles.values_list("role_id", flat=True),
+        )
+        if (
+            not workflow_instance.current_step
+            or workflow_instance.current_step.role_id not in role_ids
+        ):
+            raise ValidationError(
+                _("User does not have the required role for this step."),
+                code="insufficient_role",
+            )
+
+    workflow_instance.assigned_to = user
+    workflow_instance.assigned_at = timezone.now()
+    workflow_instance.assignment_status = "assigned"
+    if workflow_instance.status == WorkflowExecutionStatusChoices.SUBMITTED:
+        workflow_instance.status = WorkflowExecutionStatusChoices.ACTIVE
+    workflow_instance.save()
+
+    StepExecution.objects.filter(
+        workflow_instance=workflow_instance,
+        id=workflow_instance.current_step_id,
+    ).update(assigned_to=user)
+
+    WorkflowAudit.objects.create(
+        workflow_instance=workflow_instance,
+        action_type=ActionAuditTypeChoices.ASSIGNED,
+        target_step=workflow_instance.current_step,
+        actor=user,
+        additional_data={"assigned_to": str(user.id)},
+    )
+
+    return workflow_instance
+
+
+def _handle_return_to_submitter(
+    workflow_instance: WorkflowInstance,
+    current_execution: StepExecution,
+    user: Any,
+    notes: str | None,
+) -> None:
+    """Handle returning workflow to submitter with notes.
+
+    Marks workflow as draft so submitter can see it in their content list.
+    Does NOT assign to submitter (no pool/assigned view needed).
+    """
+    # Mark current step as completed
+    current_execution.status = StepExecutionStatusChoices.COMPLETED
+    current_execution.completed_at = timezone.now()
+    current_execution.save()
+
+    # Create or get submitter StepExecution
+    submitter_execution, created = StepExecution.objects.get_or_create(
+        workflow_instance=workflow_instance,
+        step=None,
+        is_submitter_step=True,
+        defaults={
+            "step_name_en": "Returned to Submitter",
+            "step_name_ar": "تم إرجاعه إلى المقدم",
+            "role": None,
+            "is_initial": False,
+            "step_order": 999,  # High order to place it after regular steps
+            "status": StepExecutionStatusChoices.COMPLETED,  # Completed, not IN_PROGRESS
+            "started_at": timezone.now(),
+            "completed_at": timezone.now(),  # Mark as completed immediately
+            "assigned_to": None,  # Don't assign
+        },
+    )
+
+    if not created:
+        # Update existing submitter step
+        submitter_execution.status = StepExecutionStatusChoices.COMPLETED
+        submitter_execution.completed_at = timezone.now()
+        submitter_execution.assigned_to = None  # Don't assign
+        submitter_execution.save()
+
+    # Set workflow to draft status (not assigned)
+    workflow_instance.current_step = submitter_execution
+    workflow_instance.status = WorkflowExecutionStatusChoices.DRAFT  # Draft, not ACTIVE
+    workflow_instance.reset_assignment()  # Unassign
+    workflow_instance.save()
+
+
+@transaction.atomic
+def resubmit_from_submitter(
+    workflow_instance: WorkflowInstance,
+    user: Any,
+) -> WorkflowInstance:
+    """Resubmit workflow from submitter step, restarting from initial step.
+
+    This is called when submitter fixes issues and wants to resubmit.
+    """
+    if (
+        not workflow_instance.current_step
+        or not workflow_instance.current_step.is_submitter_step
+    ):
+        raise ValidationError(
+            _("Workflow is not in submitter step. Cannot resubmit."),
+            code="not_in_submitter_step",
+        )
+
+    if workflow_instance.submitted_by_id != user.id:
+        raise ValidationError(
+            _("Only the submitter can resubmit this workflow."),
+            code="not_submitter",
+        )
+
+    # Mark submitter step as completed
+    submitter_execution = workflow_instance.current_step
+    submitter_execution.status = StepExecutionStatusChoices.COMPLETED
+    submitter_execution.completed_at = timezone.now()
+    submitter_execution.save()
+
+    # Find initial step execution
+    initial_step_execution = StepExecution.objects.filter(
+        workflow_instance=workflow_instance,
+        is_initial=True,
+    ).first()
+
+    if not initial_step_execution:
+        raise ValidationError(
+            _("Initial step execution not found. Cannot resubmit."),
+            code="initial_step_not_found",
+        )
+
+    # Reset to initial step
+    initial_step_execution.status = StepExecutionStatusChoices.IN_PROGRESS
+    initial_step_execution.started_at = timezone.now()
+    initial_step_execution.completed_at = None
+    initial_step_execution.assigned_to = None
+    initial_step_execution.save()
+
+    # Reset workflow instance
+    workflow_instance.current_step = initial_step_execution
+    workflow_instance.status = WorkflowExecutionStatusChoices.SUBMITTED
+    workflow_instance.reset_assignment()
+    workflow_instance.save()
+
+    # Create audit log
+    WorkflowAudit.objects.create(
+        workflow_instance=workflow_instance,
+        action_type=ActionAuditTypeChoices.STEP_COMPLETED,
+        target_step=initial_step_execution,
+        actor=user,
+        additional_data={
+            "action": "resubmitted",
+            "from_step": "submitter",
+            "to_step": "initial",
+        },
+    )
+
+    return workflow_instance
+
+
+@transaction.atomic
+def take_workflow_action(
+    workflow_instance: WorkflowInstance,
+    action_id: str,
+    user: Any,
+    notes: str | None = None,
+) -> WorkflowInstance:
+    """Execute an action for a workflow instance.
+
+    Args:
+        workflow_instance: The workflow instance to execute action on
+        action_id: ActionExecution ID (frozen snapshot), not Action ID
+        user: User taking the action
+        notes: Optional notes for the action
+
+    Returns:
+        Updated workflow instance
+    """
+    if workflow_instance.assigned_to_id != user.id:
+        raise ValidationError(
+            _("Only the assigned reviewer can take action."),
+            code="not_assigned_reviewer",
+        )
+
+    # Get ActionExecution (frozen snapshot)
+    action_execution = (
+        ActionExecution.objects.filter(
+            id=action_id,
+            workflow=workflow_instance,
+            step=workflow_instance.current_step,
+        )
+        .select_related("next_step")
+        .first()
+    )
+
+    if not action_execution:
+        raise ValidationError(
+            _("Action not found for current step."),
+            code="action_not_found",
+        )
+
+    current_execution = workflow_instance.current_step
+    if not current_execution:
+        raise ValidationError(
+            _("Current step execution not found."),
+            code="step_execution_not_found",
+        )
+
+    if (
+        action_execution.action_type == ActionTypeChoices.STEP
+        and action_execution.next_step
+    ):
+        next_execution = action_execution.next_step
+
+        current_execution.status = StepExecutionStatusChoices.COMPLETED
+        current_execution.completed_at = timezone.now()
+        current_execution.save()
+
+        next_execution.status = StepExecutionStatusChoices.IN_PROGRESS
+        next_execution.started_at = timezone.now()
+        next_execution.save()
+
+        workflow_instance.current_step = next_execution
+        workflow_instance.status = WorkflowExecutionStatusChoices.ACTIVE
+        workflow_instance.reset_assignment()
+        workflow_instance.save()
+
+    elif action_execution.action_type == ActionTypeChoices.RETURN_TO_SUBMITTER:
+        _handle_return_to_submitter(workflow_instance, current_execution, user, notes)
+
+    elif action_execution.action_type == ActionTypeChoices.COMPLETE_APPLICATION:
+        current_execution.status = StepExecutionStatusChoices.COMPLETED
+        current_execution.completed_at = timezone.now()
+        current_execution.save()
+
+        if action_execution.action_status == ActionStatusChoices.APPROVED:
+            workflow_instance.status = WorkflowExecutionStatusChoices.COMPLETED
+            workflow_instance.completed_at = timezone.now()
+            workflow_instance.published_at = timezone.now()
+            workflow_instance.reset_assignment()
+            workflow_instance.save()
+            publish_content_version(workflow_instance.content_object)
+        elif action_execution.action_status == ActionStatusChoices.REJECTED:
+            workflow_instance.status = WorkflowExecutionStatusChoices.REJECTED
+            workflow_instance.completed_at = timezone.now()
+            workflow_instance.reset_assignment()
+            workflow_instance.save()
+        else:
+            workflow_instance.status = WorkflowExecutionStatusChoices.CANCELLED
+            workflow_instance.completed_at = timezone.now()
+            workflow_instance.reset_assignment()
+            workflow_instance.save()
+    else:
+        raise ValidationError(
+            _("Unsupported action type."),
+            code="unsupported_action_type",
+        )
+
+    WorkflowAudit.objects.create(
+        workflow_instance=workflow_instance,
+        action_type=ActionAuditTypeChoices.STEP_COMPLETED,
+        target_step=workflow_instance.current_step,
+        actor=user,
+        action_execution=action_execution,
+        notes=notes or "",
+        additional_data={
+            "action_id": (
+                str(action_execution.action.id) if action_execution.action else None
+            ),
+        },
+    )
+
+    return workflow_instance
+
+
+def _build_kpi_payload_from_instance(instance: KPI) -> dict[str, Any]:
+    """Build a KPI payload from an existing instance."""
+    from kpi.serializers import KPICreateUpdateSerializer
+
+    payload: dict[str, Any] = {}
+    for field_name in KPICreateUpdateSerializer.Meta.fields:
+        if field_name == "placements":
+            continue
+        payload[field_name] = getattr(instance, field_name)
+    return payload
+
+
+def _build_kpi_placements_from_instance(instance: KPI) -> list[dict[str, Any]]:
+    """Build placements payload from existing KPI placements."""
+    placements_data: list[dict[str, Any]] = []
+    main_ct = ContentType.objects.get_for_model(MainPage)
+    gov_ct = ContentType.objects.get_for_model(Governorate)
+    contentnode_ct = ContentType.objects.get_for_model(ContentNode)
+
+    for placement in KPIPlacement.objects.filter(kpi=instance):
+        if placement.content_type_id == main_ct.id:
+            placements_data.append({"place": "main"})
+        elif placement.content_type_id == gov_ct.id:
+            placements_data.append({"place": "gov", "id": placement.object_id})
+        elif placement.content_type_id == contentnode_ct.id:
+            content_node = ContentNode.objects.filter(id=placement.object_id).first()
+            if not content_node:
+                continue
+            placements_data.append(
+                {"place": content_node.type, "id": placement.object_id},
+            )
+    return placements_data
+
+
+@transaction.atomic
+def create_kpi_version_for_update(
+    instance: KPI,
+    user: Any,
+    validated_data: dict[str, Any],
+    request: Any | None = None,
+) -> KPI:
+    """Create a new KPI version for updates to published content."""
+    from kpi.serializers import KPICreateUpdateSerializer
+
+    payload = _build_kpi_payload_from_instance(instance)
+    payload.update(validated_data)
+
+    if "placements" not in validated_data:
+        payload["placements"] = _build_kpi_placements_from_instance(instance)
+
+    # Ensure request has user for serializer context
+    if request is None:
+        # Create a mock request-like object with user attribute
+        class MockRequest:
+            def __init__(self: "MockRequest", user: Any) -> None:
+                self.user = user
+
+        request = MockRequest(user)
+
+    serializer = KPICreateUpdateSerializer(
+        data=payload,
+        context={"request": request},
+    )
+    serializer.is_valid(raise_exception=True)
+    new_kpi = serializer.save()
+
+    new_kpi.previous_version = instance
+    new_kpi.version_number = instance.version_number + 1
+    new_kpi.is_archived = False
+    new_kpi.save(update_fields=["previous_version", "version_number", "is_archived"])
+
+    submit_content_to_workflow(new_kpi, user)
+    return new_kpi
+
+
+def publish_content_version(content_object: Any) -> None:
+    """Archive previous version when a new version is approved."""
+    if not isinstance(content_object, KPI):
+        return
+
+    previous_version = content_object.previous_version
+    if not previous_version:
+        return
+
+    previous_version.is_archived = True
+    previous_version.save(update_fields=["is_archived"])

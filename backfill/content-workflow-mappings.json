@@ -1,0 +1,72 @@
+[
+    {
+        "model": "workflow.contentworkflowmapping",
+        "pk": "01JDQKMP0000000001",
+        "fields": {
+            "content_type": "kpi",
+            "workflow": "01JDQKWF000000000001",
+            "created_at": "2024-01-01T00:00:00Z",
+            "updated_at": "2024-01-01T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.contentworkflowmapping",
+        "pk": "01JDQKMP0000000002",
+        "fields": {
+            "content_type": "kpiwithtrends",
+            "workflow": "01JDQKWF000000000001",
+            "created_at": "2024-01-01T00:00:00Z",
+            "updated_at": "2024-01-01T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.contentworkflowmapping",
+        "pk": "01JDQKMP0000000003",
+        "fields": {
+            "content_type": "dataset",
+            "workflow": "01JDQKWF000000000001",
+            "created_at": "2024-01-01T00:00:00Z",
+            "updated_at": "2024-01-01T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.contentworkflowmapping",
+        "pk": "01JDQKMP0000000004",
+        "fields": {
+            "content_type": "dashboard",
+            "workflow": "01JDQKWF000000000001",
+            "created_at": "2024-01-01T00:00:00Z",
+            "updated_at": "2024-01-01T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.contentworkflowmapping",
+        "pk": "01JDQKMP0000000005",
+        "fields": {
+            "content_type": "topic",
+            "workflow": "01JDQKWF000000000001",
+            "created_at": "2024-01-01T00:00:00Z",
+            "updated_at": "2024-01-01T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.contentworkflowmapping",
+        "pk": "01JDQKMP0000000006",
+        "fields": {
+            "content_type": "section",
+            "workflow": "01JDQKWF000000000001",
+            "created_at": "2024-01-01T00:00:00Z",
+            "updated_at": "2024-01-01T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.contentworkflowmapping",
+        "pk": "01JDQKMP0000000007",
+        "fields": {
+            "content_type": "folder",
+            "workflow": "01JDQKWF000000000001",
+            "created_at": "2024-01-01T00:00:00Z",
+            "updated_at": "2024-01-01T00:00:00Z"
+        }
+    }
+]

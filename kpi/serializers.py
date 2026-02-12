@@ -10,11 +10,24 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from content.models import ContentNode, Governorate, MainPage
+from identity.models import User
 from kpi.models import KPI, KPIPlacement, KPIWithTrends, KPIWithTrendsPlacement
 from kpi.utils import extract_kpi_value_from_chart
 from superset_integration.superset_client import SupersetClientManager
+from workflow.models import WorkflowExecutionStatusChoices
 
 logger = logging.getLogger(__name__)
+
+
+class UserSerializer(serializers.ModelSerializer):
+    """Serializer for User model."""
+
+    class Meta:
+        """Meta options."""
+
+        model = User
+        fields = ["email", "full_name"]
+        read_only_fields = ["id"]
 
 
 class KPIPlacementSerializer(serializers.ModelSerializer):
@@ -128,6 +141,8 @@ class KPIAdminListSerializer(serializers.ModelSerializer):
 
     placements = KPIPlacementSerializer(many=True, read_only=True)
     placements_count = serializers.SerializerMethodField()
+    created_by = UserSerializer(read_only=True)
+    status = serializers.SerializerMethodField()
 
     class Meta:
         """Meta options."""
@@ -152,14 +167,20 @@ class KPIAdminListSerializer(serializers.ModelSerializer):
             "unit_ar",
             "placements_count",
             "placements",
+            "status",
             "created_at",
             "updated_at",
+            "created_by",
         ]
         read_only_fields = ["id", "created_at", "updated_at", "current_value"]
 
     def get_placements_count(self: "KPIAdminListSerializer", obj: KPI) -> int:
         """Get count of placements for this KPI."""
         return obj.placements.count()
+
+    def get_status(self: "KPIAdminListSerializer", obj: KPI) -> str | None:
+        """Get workflow status of the KPI."""
+        return obj.workflow_status or WorkflowExecutionStatusChoices.DRAFT
 
 
 class KPIDetailSerializer(serializers.ModelSerializer):
@@ -207,6 +228,8 @@ class KPIAdminDetailSerializer(serializers.ModelSerializer):
     """Admin detailed serializer for KPIs (uses cached DB values for fast response)."""
 
     placements = KPIPlacementSerializer(many=True, read_only=True)
+    created_by = UserSerializer(read_only=True)
+    status = serializers.SerializerMethodField()
 
     class Meta:
         """Meta options."""
@@ -232,6 +255,8 @@ class KPIAdminDetailSerializer(serializers.ModelSerializer):
             "placements",
             "created_at",
             "updated_at",
+            "created_by",
+            "status",
         ]
         read_only_fields = [
             "id",
@@ -239,7 +264,12 @@ class KPIAdminDetailSerializer(serializers.ModelSerializer):
             "updated_at",
             "current_value",
             "last_snapshot_date",
+            "status",
         ]
+
+    def get_status(self: "KPIAdminDetailSerializer", obj: KPI) -> str | None:
+        """Get workflow status of the KPI."""
+        return obj.workflow_status or WorkflowExecutionStatusChoices.DRAFT
 
 
 class PlacementDataSerializer(serializers.Serializer):
@@ -351,6 +381,7 @@ class KPICreateUpdateSerializer(serializers.ModelSerializer):
     """
 
     placements = PlacementDataSerializer(many=True, required=False, allow_empty=False)
+    created_by = UserSerializer(read_only=True)
 
     class Meta:
         """Meta options."""
@@ -371,6 +402,7 @@ class KPICreateUpdateSerializer(serializers.ModelSerializer):
             "unit_en",
             "unit_ar",
             "placements",
+            "created_by",
         ]
 
     def __init__(
@@ -552,6 +584,11 @@ class KPICreateUpdateSerializer(serializers.ModelSerializer):
                     [_("Failed to fetch initial value for KPI chart")],
                     code="invalid",
                 )
+
+        # Set created_by from request user if available
+        request = self.context.get("request")
+        if request and hasattr(request, "user") and request.user.is_authenticated:
+            validated_data["created_by"] = request.user
 
         # Create the KPI
         kpi = KPI.objects.create(**validated_data)

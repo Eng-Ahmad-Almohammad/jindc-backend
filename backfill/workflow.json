@@ -1,0 +1,143 @@
+[
+    {
+        "model": "workflow.workflow",
+        "pk": "01JDQKWF000000000001",
+        "fields": {
+            "name_en": "Content Publishing Workflow",
+            "name_ar": "سير عمل نشر المحتوى",
+            "active": true,
+            "version": 1,
+            "created_at": "2025-12-17T12:00:00Z",
+            "updated_at": "2025-12-17T12:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.step",
+        "pk": "01JDQKSTEP0000000001",
+        "fields": {
+            "workflow": "01JDQKWF000000000001",
+            "name_en": "Directorate Manager Review",
+            "name_ar": "مراجعة مدير المديرية",
+            "is_initial": true,
+            "role": "01JDQKROLE000000000003",
+            "x_position": 100.0,
+            "y_position": 100.0,
+            "created_at": "2025-12-17T12:00:00Z",
+            "updated_at": "2025-12-17T12:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.step",
+        "pk": "01JDQKSTEP0000000002",
+        "fields": {
+            "workflow": "01JDQKWF000000000001",
+            "name_en": "Quality Officer Review",
+            "name_ar": "مراجعة موظف الجودة",
+            "is_initial": false,
+            "role": "01JDQKROLE000000000004",
+            "x_position": 300.0,
+            "y_position": 100.0,
+            "created_at": "2025-12-17T12:00:00Z",
+            "updated_at": "2025-12-17T12:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.step",
+        "pk": "01JDQKSTEP0000000003",
+        "fields": {
+            "workflow": "01JDQKWF000000000001",
+            "name_en": "Technical Assistant Review",
+            "name_ar": "مراجعة المساعد الفني",
+            "is_initial": false,
+            "role": "01JDQKROLE000000000005",
+            "x_position": 500.0,
+            "y_position": 100.0,
+            "created_at": "2025-12-17T12:00:00Z",
+            "updated_at": "2025-12-17T12:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000001",
+        "fields": {
+            "name_en": "Approve",
+            "name_ar": "موافقة",
+            "action_type": "step",
+            "status": "approved",
+            "step": "01JDQKSTEP0000000001",
+            "next_step": "01JDQKSTEP0000000002",
+            "created_at": "2025-12-17T12:00:00Z",
+            "updated_at": "2025-12-17T12:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000002",
+        "fields": {
+            "name_en": "Return to Submitter",
+            "name_ar": "إرجاع إلى المقدم",
+            "action_type": "return_to_submitter",
+            "status": "approved",
+            "step": "01JDQKSTEP0000000001",
+            "next_step": null,
+            "created_at": "2025-12-17T12:00:00Z",
+            "updated_at": "2025-12-17T12:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000003",
+        "fields": {
+            "name_en": "Approve",
+            "name_ar": "موافقة",
+            "action_type": "step",
+            "status": "approved",
+            "step": "01JDQKSTEP0000000002",
+            "next_step": "01JDQKSTEP0000000003",
+            "created_at": "2025-12-17T12:00:00Z",
+            "updated_at": "2025-12-17T12:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000004",
+        "fields": {
+            "name_en": "Return to Submitter",
+            "name_ar": "إرجاع إلى المقدم",
+            "action_type": "return_to_submitter",
+            "status": "approved",
+            "step": "01JDQKSTEP0000000002",
+            "next_step": null,
+            "created_at": "2025-12-17T12:00:00Z",
+            "updated_at": "2025-12-17T12:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000005",
+        "fields": {
+            "name_en": "Approve",
+            "name_ar": "موافقة",
+            "action_type": "complete_application",
+            "status": "approved",
+            "step": "01JDQKSTEP0000000003",
+            "next_step": null,
+            "created_at": "2025-12-17T12:00:00Z",
+            "updated_at": "2025-12-17T12:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000006",
+        "fields": {
+            "name_en": "Return to Submitter",
+            "name_ar": "إرجاع إلى المقدم",
+            "action_type": "return_to_submitter",
+            "status": "approved",
+            "step": "01JDQKSTEP0000000003",
+            "next_step": null,
+            "created_at": "2025-12-17T12:00:00Z",
+            "updated_at": "2025-12-17T12:00:00Z"
+        }
+    }
+]

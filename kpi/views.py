@@ -27,8 +27,12 @@ from rest_framework.views import APIView
 from content.models import ContentNode, Governorate, MainPage
 from identity.permissions import HasPermissionWithContext
 from kpi.models import KPI, KPIPlacement, KPIWithTrends, KPIWithTrendsPlacement
+from workflow.models import WorkflowExecutionStatusChoices
+from workflow.services import create_kpi_version_for_update, submit_content_to_workflow
+from workflow.utils import get_latest_published_versions, get_workflow_instance_for_content
 
-from .filters import KPIFilter, KPIWithTrendsFilter
+from .filters import KPIAdminFilter, KPIFilter, KPIWithTrendsFilter
+from .permissions import IsOwnerOrReadOnly
 from .serializers import KPIWithTrendsPublicSerializer  # noqa: F401
 from .serializers import TopicsPublicResponseSerializer  # noqa: F401
 from .serializers import (  # noqa: F401
@@ -61,15 +65,17 @@ class KPIListView(ListAPIView):
     Uses cached DB values for fast response.
     """
 
-    queryset = (
-        KPI.objects.all()
-        .prefetch_related("placements__content_type")
-        .order_by("-created_at")
-    )
     serializer_class = KPIListSerializer
     filter_backends = [DjangoFilterBackend]
     filterset_class = KPIFilter
     permission_classes = [AllowAny]
+
+    def get_queryset(self: "KPIListView") -> Any:
+        """Return only latest published KPI versions."""
+        queryset = get_latest_published_versions(KPI)
+        return queryset.prefetch_related("placements__content_type").order_by(
+            "-created_at",
+        )
 
 
 # ============================================================
@@ -90,14 +96,14 @@ class KPIAdminListCreateView(ListCreateAPIView):
     """
 
     queryset = (
-        KPI.objects.all()
+        KPI.objects.filter(is_archived=False)
         .prefetch_related("placements__content_type")
         .order_by("-created_at")
     )
     serializer_class = KPIAdminListSerializer
     pagination_class = LimitOffsetPagination
     filter_backends = [DjangoFilterBackend]
-    filterset_class = KPIFilter
+    filterset_class = KPIAdminFilter
 
     def get_permissions(
         self: "KPIAdminListCreateView",
@@ -176,6 +182,7 @@ class KPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                     "kpi.kpi.write_kpi",
                     access_context="EMPLOYEE",
                 ),
+                IsOwnerOrReadOnly(),
             ]
         # For any other action (including destroy), deny access
         return super().get_permissions()
@@ -197,6 +204,43 @@ class KPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
         """Update a KPI."""
         partial = kwargs.pop("partial", False)
         instance = self.get_object()
+
+        workflow_instance = get_workflow_instance_for_content(KPI, str(instance.id))
+
+        if workflow_instance:
+            if workflow_instance.status == WorkflowExecutionStatusChoices.COMPLETED:
+                serializer = self.get_serializer(
+                    instance,
+                    data=request.data,
+                    partial=partial,
+                    context={"request": request},
+                )
+                serializer.is_valid(raise_exception=True)
+
+                new_kpi = create_kpi_version_for_update(
+                    instance,
+                    request.user,
+                    serializer.validated_data,
+                    request=request,
+                )
+                detail_serializer = KPIAdminDetailSerializer(new_kpi)
+                return Response(detail_serializer.data, status=status.HTTP_200_OK)
+
+            if workflow_instance.status in [
+                WorkflowExecutionStatusChoices.SUBMITTED,
+                WorkflowExecutionStatusChoices.ACTIVE,
+                WorkflowExecutionStatusChoices.PAUSED,
+            ]:
+                raise ValidationError(
+                    {
+                        "detail": _(
+                            "Cannot update KPI while it is in workflow review. "
+                            "Withdraw or cancel the workflow first.",
+                        ),
+                    },
+                    code="workflow_active",
+                )
+
         serializer = self.get_serializer(
             instance,
             data=request.data,
@@ -209,6 +253,72 @@ class KPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
         # Use admin detail serializer for response
         detail_serializer = KPIAdminDetailSerializer(updated_instance)
         return Response(detail_serializer.data)
+
+    def destroy(
+        self: "KPIAdminRetrieveUpdateDestroyView",
+        request: Request,
+        *args: object,
+        **kwargs: object,
+    ) -> Response:
+        """Delete KPI only when workflow is in draft or not created."""
+        instance = self.get_object()
+        workflow_instance = get_workflow_instance_for_content(KPI, str(instance.id))
+
+        if workflow_instance and workflow_instance.status in [
+            WorkflowExecutionStatusChoices.SUBMITTED,
+            WorkflowExecutionStatusChoices.ACTIVE,
+            WorkflowExecutionStatusChoices.PAUSED,
+        ]:
+
+            raise ValidationError(
+                _(
+                    "Cannot delete KPI while it is in workflow review. "
+                    "Cancel or withdraw the workflow first.",
+                ),
+                code="workflow_active",
+            )
+            # if workflow_instance.status == WorkflowExecutionStatusChoices.COMPLETED:
+            #     raise ValidationError(
+            #         _(
+            #             "Cannot delete published KPI. Archive it or create a new version instead.",
+            #         ),
+            #         code="workflow_completed",
+            #     )
+
+        return super().destroy(request, *args, **kwargs)
+
+
+class KPISubmitToWorkflowView(APIView):
+    """Submit KPI to workflow."""
+
+    def get_permissions(self: "KPISubmitToWorkflowView") -> list[BasePermission]:
+        """Require KPI write permission."""
+        return [
+            HasPermissionWithContext(
+                "kpi.kpi.write_kpi",
+                access_context="EMPLOYEE",
+            ),
+            IsOwnerOrReadOnly(),
+        ]
+
+    def post(self: "KPISubmitToWorkflowView", request: Request, id: str) -> Response:
+        """Submit a KPI to workflow."""
+        kpi = KPI.objects.filter(id=id).first()
+        if not kpi:
+            raise ValidationError(
+                {"id": [_("KPI not found.")]},
+                code="not_found",
+            )
+
+        # Check object-level permissions (e.g., IsOwnerOrReadOnly)
+        self.check_object_permissions(request, kpi)
+
+        # submit_content_to_workflow handles both initial submission and resubmission
+        submit_content_to_workflow(kpi, request.user)
+        return Response(
+            {"detail": _("KPI submitted to workflow successfully.")},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class KPIAdminPreviewView(RetrieveAPIView):
