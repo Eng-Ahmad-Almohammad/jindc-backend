@@ -28,10 +28,14 @@ from content.models import ContentNode, Governorate, MainPage
 from identity.permissions import HasPermissionWithContext
 from kpi.models import KPI, KPIPlacement, KPIWithTrends, KPIWithTrendsPlacement
 from workflow.models import WorkflowExecutionStatusChoices
-from workflow.services import create_kpi_version_for_update, submit_content_to_workflow
+from workflow.services import (
+    create_kpi_version_for_update,
+    create_kpi_with_trends_version_for_update,
+    submit_content_to_workflow,
+)
 from workflow.utils import get_latest_published_versions, get_workflow_instance_for_content
 
-from .filters import KPIAdminFilter, KPIFilter, KPIWithTrendsFilter
+from .filters import KPIAdminFilter, KPIFilter, KPIWithTrendsAdminFilter
 from .permissions import IsOwnerOrReadOnly
 from .serializers import KPIWithTrendsPublicSerializer  # noqa: F401
 from .serializers import TopicsPublicResponseSerializer  # noqa: F401
@@ -317,6 +321,45 @@ class KPISubmitToWorkflowView(APIView):
         submit_content_to_workflow(kpi, request.user)
         return Response(
             {"detail": _("KPI submitted to workflow successfully.")},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class KPIWithTrendsSubmitToWorkflowView(APIView):
+    """Submit KPI With Trends to workflow."""
+
+    def get_permissions(
+        self: "KPIWithTrendsSubmitToWorkflowView",
+    ) -> list[BasePermission]:
+        """Require KPI With Trends write permission."""
+        return [
+            HasPermissionWithContext(
+                "kpi.kpiwithtrends.write_kpiwithtrends",
+                access_context="EMPLOYEE",
+            ),
+            IsOwnerOrReadOnly(),
+        ]
+
+    def post(
+        self: "KPIWithTrendsSubmitToWorkflowView",
+        request: Request,
+        id: str,
+    ) -> Response:
+        """Submit a KPI With Trends to workflow."""
+        kpi_with_trends = KPIWithTrends.objects.filter(id=id).first()
+        if not kpi_with_trends:
+            raise ValidationError(
+                {"id": [_("KPI With Trends not found.")]},
+                code="not_found",
+            )
+
+        # Check object-level permissions (e.g., IsOwnerOrReadOnly)
+        self.check_object_permissions(request, kpi_with_trends)
+
+        # submit_content_to_workflow handles both initial submission and resubmission
+        submit_content_to_workflow(kpi_with_trends, request.user)
+        return Response(
+            {"detail": _("KPI With Trends submitted to workflow successfully.")},
             status=status.HTTP_201_CREATED,
         )
 
@@ -693,14 +736,15 @@ class KPIWithTrendsAdminListCreateView(ListCreateAPIView):
     """
 
     queryset = (
-        KPIWithTrends.objects.all()
+        KPIWithTrends.objects.filter(is_archived=False)
         .prefetch_related("placements__content_type", "placements__topic")
         .order_by("-created_at")
     )
     serializer_class = KPIWithTrendsListSerializer
     pagination_class = LimitOffsetPagination
     filter_backends = [DjangoFilterBackend]
-    filterset_class = KPIWithTrendsFilter
+    filterset_class = KPIWithTrendsAdminFilter
+    throttle_classes = []
 
     def get_permissions(
         self: "KPIWithTrendsAdminListCreateView",
@@ -772,6 +816,7 @@ class KPIWithTrendsAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
     )
     serializer_class = KPIWithTrendsDetailSerializer
     lookup_field = "id"
+    throttle_classes = []
 
     def get_permissions(
         self: "KPIWithTrendsAdminRetrieveUpdateDestroyView",
@@ -790,6 +835,7 @@ class KPIWithTrendsAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                     "kpi.kpiwithtrends.write_kpiwithtrends",
                     access_context="EMPLOYEE",
                 ),
+                IsOwnerOrReadOnly(),
             ]
         # For any other action, deny access
         return super().get_permissions()
@@ -811,6 +857,51 @@ class KPIWithTrendsAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
         """Update a KPI With Trends."""
         partial = kwargs.pop("partial", False)
         instance = self.get_object()
+
+        workflow_instance = get_workflow_instance_for_content(
+            KPIWithTrends,
+            str(instance.id),
+        )
+
+        if workflow_instance:
+            if workflow_instance.status == WorkflowExecutionStatusChoices.COMPLETED:
+                serializer = self.get_serializer(
+                    instance,
+                    data=request.data,
+                    partial=partial,
+                    context={"request": request},
+                )
+                serializer.is_valid(raise_exception=True)
+
+                new_kpi_with_trends = create_kpi_with_trends_version_for_update(
+                    instance,
+                    request.user,
+                    serializer.validated_data,
+                    request=request,
+                )
+                detail_serializer = KPIWithTrendsDetailSerializer(
+                    new_kpi_with_trends,
+                )
+                return Response(
+                    detail_serializer.data,
+                    status=status.HTTP_200_OK,
+                )
+
+            if workflow_instance.status in [
+                WorkflowExecutionStatusChoices.SUBMITTED,
+                WorkflowExecutionStatusChoices.ACTIVE,
+                WorkflowExecutionStatusChoices.PAUSED,
+            ]:
+                raise ValidationError(
+                    {
+                        "detail": _(
+                            "Cannot update KPI With Trends while it is in workflow review. "
+                            "Withdraw or cancel the workflow first.",
+                        ),
+                    },
+                    code="workflow_active",
+                )
+
         serializer = self.get_serializer(
             instance,
             data=request.data,
@@ -824,6 +915,34 @@ class KPIWithTrendsAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
         detail_serializer = KPIWithTrendsDetailSerializer(updated_instance)
         return Response(detail_serializer.data)
 
+    def destroy(
+        self: "KPIWithTrendsAdminRetrieveUpdateDestroyView",
+        request: Request,
+        *args: object,
+        **kwargs: object,
+    ) -> Response:
+        """Delete KPI With Trends only when workflow is in draft or not created."""
+        instance = self.get_object()
+        workflow_instance = get_workflow_instance_for_content(
+            KPIWithTrends,
+            str(instance.id),
+        )
+
+        if workflow_instance and workflow_instance.status in [
+            WorkflowExecutionStatusChoices.SUBMITTED,
+            WorkflowExecutionStatusChoices.ACTIVE,
+            WorkflowExecutionStatusChoices.PAUSED,
+        ]:
+            raise ValidationError(
+                _(
+                    "Cannot delete KPI With Trends while it is in workflow review. "
+                    "Cancel or withdraw the workflow first.",
+                ),
+                code="workflow_active",
+            )
+
+        return super().destroy(request, *args, **kwargs)
+
 
 class KPIWithTrendsAdminAvailableTopicsView(APIView):
     """Admin view for listing topics that have at least one KPI With Trends placement.
@@ -834,13 +953,15 @@ class KPIWithTrendsAdminAvailableTopicsView(APIView):
     Requires EMPLOYEE context with appropriate permissions.
     """
 
+    throttle_classes = []
+
     def get_permissions(
         self: "KPIWithTrendsAdminAvailableTopicsView",
     ) -> list[BasePermission]:
         """Return permission classes."""
         return [
             HasPermissionWithContext(
-                "kpi.kpiwithtrends.create_kpiwithtrends",
+                "kpi.kpiwithtrends.read_kpiwithtrends",
                 access_context="EMPLOYEE",
             ),
         ]
@@ -849,12 +970,31 @@ class KPIWithTrendsAdminAvailableTopicsView(APIView):
         self: "KPIWithTrendsAdminAvailableTopicsView",
         request: Request,
     ) -> Response:
-        """Return list of topics and sections that have KPI With Trends placements."""
-        # Get all unique topic/section IDs from placements
-        topic_ids = KPIWithTrendsPlacement.objects.values_list(
-            "topic_id",
-            flat=True,
-        ).distinct()
+        """Return list of topics and sections that have published KPI With Trends placements."""
+        # Get only published KPI With Trends IDs
+        published_kpi_with_trends = get_latest_published_versions(KPIWithTrends)
+        published_ids = list(published_kpi_with_trends.values_list("id", flat=True))
+
+        if not published_ids:
+            return Response(
+                {
+                    "topics": [],
+                    "sections": [],
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        # Get all unique topic/section IDs from placements with published KPI With Trends
+        topic_ids = (
+            KPIWithTrendsPlacement.objects.filter(
+                kpi_with_trends_id__in=published_ids,
+            )
+            .values_list(
+                "topic_id",
+                flat=True,
+            )
+            .distinct()
+        )
 
         # Get topics and sections separately
         topics = ContentNode.objects.filter(
@@ -915,13 +1055,15 @@ class KPIWithTrendsAdminAvailablePlacementsView(APIView):
     Requires EMPLOYEE context with appropriate permissions.
     """
 
+    throttle_classes = []
+
     def get_permissions(
         self: "KPIWithTrendsAdminAvailablePlacementsView",
     ) -> list[BasePermission]:
         """Return permission classes."""
         return [
             HasPermissionWithContext(
-                "kpi.kpiwithtrends.create_kpiwithtrends",
+                "kpi.kpiwithtrends.read_kpiwithtrends",
                 access_context="EMPLOYEE",
             ),
         ]
@@ -1312,6 +1454,8 @@ class KPIWithTrendsAdminPreviewChartView(APIView):
     Requires EMPLOYEE context with appropriate permissions.
     """
 
+    throttle_classes = []
+
     def get_permissions(
         self: "KPIWithTrendsAdminPreviewChartView",
     ) -> list[BasePermission]:
@@ -1474,11 +1618,13 @@ class KPIWithTrendsPublicDetailView(RetrieveAPIView):
     - Returns all public-safe fields (excludes superset_chart_id and admin-only fields)
     - Does not require authentication
     - Used when user clicks on a KPI card to see the full trend line
+    - Only returns published latest versions of KPI With Trends
     """
 
-    queryset = KPIWithTrends.objects.all()
+    queryset = get_latest_published_versions(KPIWithTrends)
     lookup_field = "id"
     permission_classes = [AllowAny]
+    throttle_classes = []
 
     def get(
         self: "KPIWithTrendsPublicDetailView",
@@ -1579,6 +1725,7 @@ class KPIWithTrendsPublicTopicsView(APIView):
     """
 
     permission_classes = [AllowAny]
+    throttle_classes = []
 
     def get(
         self: "KPIWithTrendsPublicTopicsView",
@@ -1629,20 +1776,38 @@ class KPIWithTrendsPublicTopicsView(APIView):
         place_id: str | None,
         gov_code: str | None,
     ) -> Any:
-        """Get placements queryset based on place type, enforcing business rules."""
+        """Get placements queryset based on place type, enforcing business rules.
+
+        Only returns placements for published KPI With Trends.
+        """
+        # Get only published KPI With Trends IDs
+        published_kpi_with_trends = get_latest_published_versions(KPIWithTrends)
+        published_ids = list(published_kpi_with_trends.values_list("id", flat=True))
+
+        if not published_ids:
+            return KPIWithTrendsPlacement.objects.none()
+
         if place == "main" or place == "gov":
             placements = get_placements_queryset(place, place_id, gov_code=gov_code)
             # Business rule: Main Page and Governorate only have topics
-            return placements.filter(topic__type="topic")
+            # Filter to only published KPI With Trends
+            return placements.filter(
+                topic__type="topic",
+                kpi_with_trends_id__in=published_ids,
+            )
         elif place == "topic":
-            return self._get_topic_placements(place_id)
+            return self._get_topic_placements(place_id, published_ids)
         return None
 
     def _get_topic_placements(
         self: "KPIWithTrendsPublicTopicsView",
         place_id: str | None,
+        published_ids: list[str],
     ) -> Any:
-        """Get placements for topic detail page."""
+        """Get placements for topic detail page.
+
+        Only returns placements for published KPI With Trends.
+        """
         if not place_id:
             return None
         try:
@@ -1652,11 +1817,13 @@ class KPIWithTrendsPublicTopicsView(APIView):
 
         contentnode_ct = ContentType.objects.get_for_model(ContentNode)
         # Business rule: Topic detail pages only have sections where parent is the topic
+        # Filter to only published KPI With Trends
         return KPIWithTrendsPlacement.objects.filter(
             content_type=contentnode_ct,
             object_id=place_id,
             topic__type="section",
             topic__parent_id=topic_node.id,
+            kpi_with_trends_id__in=published_ids,
         )
 
     def _build_topics_data(
@@ -1776,6 +1943,8 @@ class KPIWithTrendsPublicTopicKPIsView(APIView):
 
     permission_classes = [AllowAny]
 
+    throttle_classes = []
+
     def get(
         self: "KPIWithTrendsPublicTopicKPIsView",
         request: Request,
@@ -1818,11 +1987,29 @@ class KPIWithTrendsPublicTopicKPIsView(APIView):
             placements,
         )
 
-        # Extract KPIs from placements
-        kpis = [
-            placement.kpi_with_trends
-            for placement in placements.prefetch_related("kpi_with_trends")
-        ]
+        # Filter to only published KPI With Trends
+        published_kpi_with_trends = get_latest_published_versions(KPIWithTrends)
+        published_ids = list(published_kpi_with_trends.values_list("id", flat=True))
+
+        if not published_ids:
+            return Response(
+                {"kpis": []},
+                status=status.HTTP_200_OK,
+            )
+
+        # Filter placements to only include published KPI With Trends
+        placements = placements.filter(kpi_with_trends_id__in=published_ids)
+
+        # Extract KPIs from placements and get latest published versions
+        kpi_ids = list(
+            placements.values_list("kpi_with_trends_id", flat=True).distinct(),
+        )
+        kpis = list(
+            published_kpi_with_trends.filter(id__in=kpi_ids).prefetch_related(
+                "placements__content_type",
+                "placements__topic",
+            ),
+        )
 
         # Serialize KPIs
         kpis_data = KPIWithTrendsPublicSerializer(kpis, many=True).data

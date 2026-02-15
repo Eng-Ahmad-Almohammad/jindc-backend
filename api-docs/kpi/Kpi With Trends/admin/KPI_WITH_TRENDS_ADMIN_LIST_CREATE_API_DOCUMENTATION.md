@@ -48,8 +48,8 @@ This API uses **JWT (JSON Web Tokens)** for authentication. All endpoints requir
 - **Access Token**: Short-lived token (1 hour) used for API requests
 - **Access Context**: Must be `EMPLOYEE` context
 - **Permissions**:
-  - `kpi.kpiwithtrends.list_kpiwithtrends` for GET requests
-  - `kpi.kpiwithtrends.create_kpiwithtrends` for POST requests
+  - `kpi.kpiwithtrends.read_kpiwithtrends` for GET requests
+  - `kpi.kpiwithtrends.write_kpiwithtrends` for POST requests
 
 ### Authentication Header
 
@@ -69,7 +69,7 @@ Authorization: Bearer <access_token>
 
 **Authentication:** Required (EMPLOYEE context)
 
-**Permission:** `kpi.kpiwithtrends.list_kpiwithtrends` with `EMPLOYEE` access context
+**Permission:** `kpi.kpiwithtrends.read_kpiwithtrends` with `EMPLOYEE` access context
 
 List all KPI With Trends with pagination, filtering, and search capabilities. Uses cached DB values for fast response.
 
@@ -271,8 +271,13 @@ List all KPI With Trends with pagination, filtering, and search capabilities. Us
             "updated_at": "2024-01-01T00:00:00Z"
           }
         ],
+        "status": "draft",
         "created_at": "2024-01-01T00:00:00Z",
-        "updated_at": "2024-01-15T10:30:00Z"
+        "updated_at": "2024-01-15T10:30:00Z",
+        "created_by": {
+          "email": "user@example.com",
+          "full_name": "John Doe"
+        }
       }
     ]
   }
@@ -311,6 +316,10 @@ List all KPI With Trends with pagination, filtering, and search capabilities. Us
   - `max_cached_trend_points`: Integer - Maximum number of trend points to cache. Default: 10
   - `placements_count`: Integer - Number of placements for this KPI With Trends
   - `placements`: Array - List of placement objects
+  - `status`: String - Workflow status of the KPI With Trends (e.g., `"draft"`, `"submitted"`, `"under_review"`, `"published"`, `"rejected"`). Defaults to `"draft"` if no workflow instance exists
+  - `created_by`: Object - User who created the KPI With Trends
+    - `email`: String - User email
+    - `full_name`: String - User full name
     - `id`: String (ULID) - Placement identifier
     - `place_type`: String - Type of place: `"main"`, `"gov"`, or `"topic"`
     - `place_id`: String - ID of the place (MainPage, Governorate, or Topic ContentNode)
@@ -958,8 +967,8 @@ fetch("/api/v1/kpis/with-trends/admin/", {
 2. KPI With Trends IDs are ULIDs (Universally Unique Lexicographically Sortable Identifiers)
 3. The endpoint requires `EMPLOYEE` access context
 4. Permissions required:
-   - `kpi.kpiwithtrends.list_kpiwithtrends` for GET requests
-   - `kpi.kpiwithtrends.create_kpiwithtrends` for POST requests
+   - `kpi.kpiwithtrends.read_kpiwithtrends` for GET requests
+   - `kpi.kpiwithtrends.write_kpiwithtrends` for POST requests
 5. Response format uses limit/offset pagination
 6. Search is case-insensitive and performs partial matching across multiple fields
 7. Chart validation ensures the chart exists in Superset and is of type "big_number"
@@ -968,6 +977,13 @@ fetch("/api/v1/kpis/with-trends/admin/", {
 10. For `place="gov"`, `place_id` is required
 11. For `place="topic"`, `place_id` is required (must be a topic ContentNode)
 12. `topic_id` is always required in placements
+13. The `workflow_status` filter allows filtering by workflow state:
+    - `"published"`: Only latest published versions (excludes older versions)
+    - `"draft"`: Not submitted yet OR returned to submitter
+    - `"submitted"`: Submitted but not yet claimed
+    - `"under_review"`: Active or paused workflow
+    - `"rejected"`: Cancelled workflow
+14. The `status` field in the response shows the current workflow status, defaulting to `"draft"` if no workflow instance exists
 13. **Business Rules**:
     - Main Page and Governorate: Only topics (type="topic") are allowed in placements
     - Topic detail pages: Only sections (type="section") where parent is the topic are allowed in placements

@@ -929,6 +929,9 @@ class KPIWithTrendsListSerializer(serializers.ModelSerializer):
 
     placements = KPIWithTrendsPlacementSerializer(many=True, read_only=True)
     placements_count = serializers.SerializerMethodField()
+    created_by = UserSerializer(read_only=True)
+    status = serializers.SerializerMethodField()
+    created_by = UserSerializer(read_only=True)
 
     class Meta:
         """Meta options."""
@@ -961,8 +964,11 @@ class KPIWithTrendsListSerializer(serializers.ModelSerializer):
             "max_cached_trend_points",
             "placements_count",
             "placements",
+            "status",
             "created_at",
             "updated_at",
+            "created_by",
+            "created_by",
         ]
         read_only_fields = [
             "id",
@@ -981,11 +987,19 @@ class KPIWithTrendsListSerializer(serializers.ModelSerializer):
         """Get count of placements for this KPI With Trends."""
         return obj.placements.count()
 
+    def get_status(
+        self: "KPIWithTrendsListSerializer",
+        obj: KPIWithTrends,
+    ) -> str | None:
+        """Get workflow status of the KPI With Trends."""
+        return obj.workflow_status or WorkflowExecutionStatusChoices.DRAFT
+
 
 class KPIWithTrendsDetailSerializer(serializers.ModelSerializer):
     """Admin detailed serializer for KPI With Trends (uses cached DB values)."""
 
     placements = KPIWithTrendsPlacementSerializer(many=True, read_only=True)
+    created_by = UserSerializer(read_only=True)
 
     class Meta:
         """Meta options."""
@@ -1019,6 +1033,7 @@ class KPIWithTrendsDetailSerializer(serializers.ModelSerializer):
             "placements",
             "created_at",
             "updated_at",
+            "created_by",
         ]
         read_only_fields = [
             "id",
@@ -1318,6 +1333,7 @@ class KPIWithTrendsCreateUpdateSerializer(serializers.ModelSerializer):
         required=False,
         allow_empty=False,
     )
+    created_by = UserSerializer(read_only=True)
 
     class Meta:
         """Meta options."""
@@ -1344,6 +1360,7 @@ class KPIWithTrendsCreateUpdateSerializer(serializers.ModelSerializer):
             "cache_refresh_interval_hours",
             "max_cached_trend_points",
             "placements",
+            "created_by",
         ]
 
     def __init__(
@@ -1486,6 +1503,11 @@ class KPIWithTrendsCreateUpdateSerializer(serializers.ModelSerializer):
         """Create KPI With Trends and its placements atomically."""
         # Extract placements data
         placements_data = validated_data.pop("placements", [])
+
+        # Set created_by from request user if available
+        request = self.context.get("request")
+        if request and hasattr(request, "user") and request.user.is_authenticated:
+            validated_data["created_by"] = request.user
 
         # Create the KPI With Trends
         kpi_with_trends = KPIWithTrends.objects.create(**validated_data)

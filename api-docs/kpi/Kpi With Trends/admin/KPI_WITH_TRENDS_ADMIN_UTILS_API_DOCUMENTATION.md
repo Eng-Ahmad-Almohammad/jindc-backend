@@ -48,9 +48,10 @@ This API uses **JWT (JSON Web Tokens)** for authentication. All endpoints requir
 - **Access Token**: Short-lived token (1 hour) used for API requests
 - **Access Context**: Must be `EMPLOYEE` context
 - **Permissions**:
-  - `kpi.kpiwithtrends.create_kpiwithtrends` for available placements endpoint
-  - `kpi.kpiwithtrends.list_kpiwithtrends` for available topics endpoint
-  - `kpi.kpiwithtrends.create_kpiwithtrends` for preview chart endpoint
+  - `kpi.kpiwithtrends.write_kpiwithtrends` for available placements endpoint
+  - `kpi.kpiwithtrends.read_kpiwithtrends` for available topics endpoint
+  - `kpi.kpiwithtrends.read_kpiwithtrends` for preview chart endpoint
+  - `kpi.kpiwithtrends.write_kpiwithtrends` for submit-to-workflow endpoint
 
 ### Authentication Header
 
@@ -619,6 +620,106 @@ Fetches real-time data from a Superset chart for preview purposes before creatin
 
 ---
 
+### 4. Submit KPI With Trends to Workflow
+
+**POST** `/with-trends/admin/<id>/submit-to-workflow/`
+
+**Authentication:** Required (EMPLOYEE context)
+
+**Permission:** `kpi.kpiwithtrends.write_kpiwithtrends` with `EMPLOYEE` access context
+
+Submit a KPI With Trends to the workflow for review. This endpoint handles both initial submission and resubmission after being returned to the submitter.
+
+**Path Parameters:**
+
+- `id` (String, required)
+  - KPI With Trends ID (ULID format)
+  - Must be a valid KPI With Trends ID that exists in the system
+  - Error codes:
+    - `not_found`: "KPI With Trends not found." (400)
+
+**Request Body:**
+
+None required.
+
+**Response (201 Created):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "detail": "KPI With Trends submitted to workflow successfully."
+  }
+}
+```
+
+**Error Responses:**
+
+#### 400 Bad Request - KPI With Trends not found:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": "id",
+        "code": "not_found",
+        "detail": "KPI With Trends not found."
+      }
+    ]
+  }
+}
+```
+
+#### 401 Unauthorized - Missing or invalid authentication:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "authentication_failed",
+        "detail": "Authentication credentials were not provided."
+      }
+    ]
+  }
+}
+```
+
+#### 403 Forbidden - Missing permission or not owner:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "permission_denied",
+        "detail": "You do not have permission to perform this action."
+      }
+    ]
+  }
+}
+```
+
+**Notes:**
+
+- This endpoint handles both initial submission and resubmission:
+  - **Initial submission**: Creates a new workflow instance with status `SUBMITTED`
+  - **Resubmission**: If the KPI With Trends was returned to submitter (status `DRAFT`), it resubmits and sets status to `SUBMITTED`
+- The submitter must be the owner of the KPI With Trends (enforced by `IsOwnerOrReadOnly` permission)
+- After submission, the KPI With Trends cannot be updated or deleted until the workflow is cancelled or completed
+- The workflow instance is automatically created based on the content type mapping
+
+---
+
 ## Example Use Cases
 
 ### 1. Get Available Placements for KPI With Trends Creation
@@ -758,7 +859,30 @@ fetch(
   });
 ```
 
-### 4. Complete Creation Workflow
+### 4. Submit KPI With Trends to Workflow
+
+```javascript
+const kpiWithTrendsId = "01JDQKKPIWT00000000001";
+
+fetch(`/api/v1/kpis/with-trends/admin/${kpiWithTrendsId}/submit-to-workflow/`, {
+  method: "POST",
+  headers: {
+    Authorization: "Bearer <access_token>",
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("KPI With Trends submitted to workflow:", data.data.detail);
+      // The KPI With Trends is now in workflow review
+      // Status will be 'submitted' until claimed by a reviewer
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+### 5. Complete Creation Workflow
 
 ```javascript
 // Step 1: Get available placements
@@ -851,6 +975,11 @@ fetch("/api/v1/kpis/with-trends/admin/available-placements/", {
    - Validates chart exists and is of correct type before fetching data
    - Returns `null` values if data extraction fails
    - Useful for verifying chart data before creating a KPI With Trends
+7. **Submit to Workflow Endpoint**:
+   - Handles both initial submission and resubmission after being returned to submitter
+   - Creates workflow instance with status `SUBMITTED` (initial) or transitions from `DRAFT` to `SUBMITTED` (resubmission)
+   - Requires ownership of the KPI With Trends (enforced by `IsOwnerOrReadOnly`)
+   - After submission, the KPI With Trends is protected from updates/deletions until workflow is cancelled or completed
 7. **Chart Type Requirement**:
    - Charts must be of type `"big_number"` (big number with trend chart)
    - Other chart types will be rejected with validation error

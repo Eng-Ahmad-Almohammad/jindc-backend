@@ -182,3 +182,92 @@ def get_latest_published_versions(
     ).filter(has_newer_published_version=False)
 
     return queryset
+
+
+def filter_queryset_by_workflow_status(
+    model_class: type["models.Model"],
+    queryset: QuerySet["models.Model"],
+    value: str,
+) -> QuerySet["models.Model"]:
+    """Filter a queryset by workflow status.
+
+    This is a reusable function that can be used in Django FilterSet classes
+    to filter content by workflow status. It works with any model that has
+    associated WorkflowInstance records.
+
+    Supported status values:
+    - 'published': Content with completed workflow (status=completed)
+    - 'draft': Content not submitted yet OR returned to submitter (workflow status=draft)
+    - 'submitted': Content that have been submitted but not yet claimed (workflow status=submitted)
+    - 'under_review': Content with active or paused workflow (status=active or paused)
+    - 'rejected': Content with cancelled workflow (status=cancelled)
+
+    Args:
+        model_class: The Django model class (e.g., KPI, KPIWithTrends, Dataset)
+        queryset: The queryset to filter
+        value: The status value string (case-insensitive)
+
+    Returns:
+        Filtered QuerySet based on workflow status
+    """
+    if not value:
+        return queryset
+
+    content_type = ContentType.objects.get_for_model(model_class)
+    status_value = value.lower()
+
+    if status_value == "published":
+        # Get only latest published versions (excludes older versions)
+        return get_latest_published_versions(model_class, queryset)
+
+    elif status_value == "draft":
+        # Get content that are:
+        # 1) not submitted yet (no workflow instance), or
+        # 2) returned to submitter (workflow status=draft)
+        all_content_ids = queryset.values_list("id", flat=True)
+        content_with_workflow = WorkflowInstance.objects.filter(
+            content_type=content_type,
+        ).values_list("object_id", flat=True)
+        content_without_workflow = {str(cid) for cid in all_content_ids} - {
+            str(wid) for wid in content_with_workflow
+        }
+        returned_content_ids = WorkflowInstance.objects.filter(
+            content_type=content_type,
+            status=WorkflowExecutionStatusChoices.DRAFT,
+        ).values_list("object_id", flat=True)
+        return queryset.filter(
+            id__in=(
+                set(content_without_workflow)
+                | {str(cid) for cid in returned_content_ids}
+            ),
+        )
+
+    elif status_value == "submitted":
+        # Get content IDs with submitted workflow instances (awaiting claim)
+        submitted_content_ids = WorkflowInstance.objects.filter(
+            content_type=content_type,
+            status=WorkflowExecutionStatusChoices.SUBMITTED,
+        ).values_list("object_id", flat=True)
+        return queryset.filter(id__in=submitted_content_ids)
+
+    elif status_value == "under_review":
+        # Get content IDs with active or paused workflow instances
+        review_content_ids = WorkflowInstance.objects.filter(
+            content_type=content_type,
+            status__in=[
+                WorkflowExecutionStatusChoices.ACTIVE,
+                WorkflowExecutionStatusChoices.PAUSED,
+            ],
+        ).values_list("object_id", flat=True)
+        return queryset.filter(id__in=review_content_ids)
+
+    elif status_value == "rejected":
+        # Get content IDs with cancelled workflow instances (rejected)
+        rejected_content_ids = WorkflowInstance.objects.filter(
+            content_type=content_type,
+            status=WorkflowExecutionStatusChoices.CANCELLED,
+        ).values_list("object_id", flat=True)
+        return queryset.filter(id__in=rejected_content_ids)
+
+    # Invalid status value, return empty queryset
+    return queryset.none()
