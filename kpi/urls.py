@@ -18,6 +18,7 @@ from kpi.views import (
     KPIWithTrendsPublicDetailView,
     KPIWithTrendsPublicTopicKPIsView,
     KPIWithTrendsPublicTopicsView,
+    KPIWithTrendsSubmitToWorkflowView,
 )
 
 urlpatterns = [
@@ -95,6 +96,11 @@ urlpatterns = [
         "with-trends/admin/",
         KPIWithTrendsAdminListCreateView.as_view(),
         name="kpi-with-trends-admin-list-create",
+    ),
+    path(
+        "with-trends/admin/<str:id>/submit-to-workflow/",
+        KPIWithTrendsSubmitToWorkflowView.as_view(),
+        name="kpi-with-trends-admin-submit-to-workflow",
     ),
     path(
         "with-trends/admin/<str:id>/",

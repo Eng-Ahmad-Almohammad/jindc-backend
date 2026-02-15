@@ -39,10 +39,10 @@ REST_FRAMEWORK = {
 # Only override what we need - defaults are fine for everything else
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(
-        minutes=env("JWT_ACCESS_TOKEN_LIFETIME_MINUTES")
+        minutes=env("JWT_ACCESS_TOKEN_LIFETIME_MINUTES"),
     ),
     "REFRESH_TOKEN_LIFETIME": timedelta(
-        minutes=env("JWT_REFRESH_TOKEN_LIFETIME_MINUTES")
+        minutes=env("JWT_REFRESH_TOKEN_LIFETIME_MINUTES"),
     ),
     # ROTATE_REFRESH_TOKENS: When True, each refresh generates a new refresh token.
     # This is a security best practice - if a refresh token is stolen, it can only be used once.

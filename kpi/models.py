@@ -480,6 +480,33 @@ class KPIWithTrends(MultiLangMixin, BaseModel):
         ),
     )
 
+    # Content versioning
+    previous_version = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="next_versions",
+        help_text=_("Previous published version of this KPI With Trends"),
+    )
+    version_number = models.IntegerField(
+        default=1,
+        help_text=_(
+            "Version number (increments for each update of published content)",
+        ),
+    )
+    is_archived = models.BooleanField(
+        default=False,
+        help_text=_("Whether this version is archived (replaced by newer version)"),
+    )
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="kpi_with_trends_created_by",
+    )
+
     history = HistoricalRecords()
 
     class Meta:
@@ -504,6 +531,47 @@ class KPIWithTrends(MultiLangMixin, BaseModel):
     def __str__(self: "KPIWithTrends") -> str:
         """Return string representation."""
         return f"{self.superset_chart_id} - {self.name_en}"
+
+    @property
+    def is_published(self: "KPIWithTrends") -> bool:
+        """Check if KPI With Trends is published via workflow."""
+        workflow_instance_model = apps.get_model("workflow", "WorkflowInstance")
+        try:
+            instance = workflow_instance_model.objects.get(
+                content_type=ContentType.objects.get_for_model(KPIWithTrends),
+                object_id=str(self.id),
+            )
+            return instance.is_published
+        except workflow_instance_model.DoesNotExist:
+            return False
+
+    @property
+    def workflow_status(self: "KPIWithTrends") -> str | None:
+        """Get workflow status if exists."""
+        workflow_instance_model = apps.get_model("workflow", "WorkflowInstance")
+        try:
+            instance = workflow_instance_model.objects.get(
+                content_type=ContentType.objects.get_for_model(KPIWithTrends),
+                object_id=str(self.id),
+            )
+            return instance.status
+        except workflow_instance_model.DoesNotExist:
+            return None
+
+    def get_latest_published_version(self: "KPIWithTrends") -> "KPIWithTrends | None":
+        """Get the latest published version (may be self or a newer version)."""
+        newer_versions = self.next_versions.filter(is_archived=False).order_by(
+            "-version_number",
+        )
+
+        for version in newer_versions:
+            if version.is_published:
+                return version.get_latest_published_version()
+
+        if self.is_published:
+            return self
+
+        return None
 
 
 class KPIWithTrendsPlacement(BaseModel):

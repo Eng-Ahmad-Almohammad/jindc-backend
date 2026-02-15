@@ -48,9 +48,9 @@ This API uses **JWT (JSON Web Tokens)** for authentication. All endpoints requir
 - **Access Token**: Short-lived token (1 hour) used for API requests
 - **Access Context**: Must be `EMPLOYEE` context
 - **Permissions**:
-  - `kpi.kpiwithtrends.view_kpiwithtrends` for GET requests
-  - `kpi.kpiwithtrends.update_kpiwithtrends` for PUT/PATCH requests
-  - `kpi.kpiwithtrends.delete_kpiwithtrends` for DELETE requests
+  - `kpi.kpiwithtrends.read_kpiwithtrends` for GET requests
+  - `kpi.kpiwithtrends.write_kpiwithtrends` for PUT/PATCH requests
+  - `kpi.kpiwithtrends.write_kpiwithtrends` for DELETE requests
 
 ### Authentication Header
 
@@ -70,7 +70,7 @@ Authorization: Bearer <access_token>
 
 **Authentication:** Required (EMPLOYEE context)
 
-**Permission:** `kpi.kpiwithtrends.view_kpiwithtrends` with `EMPLOYEE` access context
+**Permission:** `kpi.kpiwithtrends.read_kpiwithtrends` with `EMPLOYEE` access context
 
 Retrieve a specific KPI With Trends by its ID. Uses cached DB values for fast response.
 
@@ -174,7 +174,11 @@ Retrieve a specific KPI With Trends by its ID. Uses cached DB values for fast re
       }
     ],
     "created_at": "2024-01-01T00:00:00Z",
-    "updated_at": "2024-01-15T10:30:00Z"
+    "updated_at": "2024-01-15T10:30:00Z",
+    "created_by": {
+      "email": "user@example.com",
+      "full_name": "John Doe"
+    }
   }
 }
 ```
@@ -216,6 +220,9 @@ Retrieve a specific KPI With Trends by its ID. Uses cached DB values for fast re
   - `updated_at`: String - ISO 8601 datetime
 - `created_at`: String - ISO 8601 datetime (read-only)
 - `updated_at`: String - ISO 8601 datetime (read-only)
+- `created_by`: Object (nullable) - User who created the KPI With Trends (read-only)
+  - `email`: String - User's email address
+  - `full_name`: String - User's full name
 
 **Error Responses:**
 
@@ -283,9 +290,14 @@ Retrieve a specific KPI With Trends by its ID. Uses cached DB values for fast re
 
 **Authentication:** Required (EMPLOYEE context)
 
-**Permission:** `kpi.kpiwithtrends.update_kpiwithtrends` with `EMPLOYEE` access context
+**Permission:** `kpi.kpiwithtrends.write_kpiwithtrends` with `EMPLOYEE` access context
 
 Update a specific KPI With Trends. PUT requires all fields, PATCH allows partial updates.
+
+**Workflow Rules:**
+- If the KPI With Trends has a workflow instance with status `COMPLETED` (published), updating will create a new version and submit it to workflow
+- If the KPI With Trends has a workflow instance with status `SUBMITTED`, `ACTIVE`, or `PAUSED`, updates are blocked with a 400 error
+- If the KPI With Trends has no workflow instance or status is `DRAFT` (returned to submitter), normal update is allowed
 
 **Path Parameters:**
 
@@ -416,6 +428,24 @@ Same structure as Retrieve response. Returns the updated KPI With Trends with al
 }
 ```
 
+#### 400 Bad Request - Workflow Active Error:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": "detail",
+        "code": "workflow_active",
+        "detail": "Cannot update KPI With Trends while it is in workflow review. Withdraw or cancel the workflow first."
+      }
+    ]
+  }
+}
+```
+
 #### 400 Bad Request - Placement Limit Exceeded:
 
 ```json
@@ -496,9 +526,13 @@ Same structure as Retrieve response. Returns the updated KPI With Trends with al
 
 **Authentication:** Required (EMPLOYEE context)
 
-**Permission:** `kpi.kpiwithtrends.delete_kpiwithtrends` with `EMPLOYEE` access context
+**Permission:** `kpi.kpiwithtrends.write_kpiwithtrends` with `EMPLOYEE` access context
 
 Delete a specific KPI With Trends. This will also delete all associated placements.
+
+**Workflow Rules:**
+- If the KPI With Trends has a workflow instance with status `SUBMITTED`, `ACTIVE`, or `PAUSED`, deletion is blocked with a 400 error
+- If the KPI With Trends has no workflow instance or status is `DRAFT` (returned to submitter), deletion is allowed
 
 **Path Parameters:**
 
@@ -739,11 +773,14 @@ fetch(`/api/v1/kpis/with-trends/admin/${kpiId}/`, {
 1. All datetime fields are in ISO 8601 format (UTC)
 2. KPI With Trends IDs are ULIDs (Universally Unique Lexicographically Sortable Identifiers)
 3. All endpoints require `EMPLOYEE` access context
-4. **Retrieve Endpoint**:
+4. Permissions required:
+   - `kpi.kpiwithtrends.read_kpiwithtrends` for GET requests
+   - `kpi.kpiwithtrends.write_kpiwithtrends` for PUT/PATCH/DELETE requests
+5. **Retrieve Endpoint**:
    - Uses cached DB values for fast response
    - Returns all fields including cached values and placements
    - Read-only fields: `id`, `created_at`, `updated_at`, `cached_value`, `cached_year`, `cached_trend_points`, `last_cached_at`
-5. **Update Endpoint**:
+6. **Update Endpoint**:
    - PUT requires all fields (same as POST)
    - PATCH allows partial updates
    - `placements` field behavior:
@@ -754,19 +791,27 @@ fetch(`/api/v1/kpis/with-trends/admin/${kpiId}/`, {
    - Business rules apply:
      - Main Page and Governorate: Only topics (type="topic") are allowed in placements
      - Topic detail pages: Only sections (type="section") where parent is the topic are allowed in placements
-6. **Delete Endpoint**:
+   - **Workflow Rules**:
+     - If workflow status is `COMPLETED` (published): Creates a new version and submits to workflow
+     - If workflow status is `SUBMITTED`, `ACTIVE`, or `PAUSED`: Update is blocked (400 error)
+     - If no workflow instance or status is `DRAFT`: Normal update allowed
+7. **Delete Endpoint**:
    - Deletes the KPI With Trends and all associated placements
    - Returns 204 No Content on success
    - Cascading delete removes all related placements
-7. **Field Validation**:
+   - **Workflow Rules**:
+     - If workflow status is `SUBMITTED`, `ACTIVE`, or `PAUSED`: Deletion is blocked (400 error)
+     - If no workflow instance or status is `DRAFT`: Deletion allowed
+8. **Field Validation**:
    - All validation rules from the create endpoint apply
    - Chart must exist in Superset and be of type `"big_number"`
    - Colors must be valid hex color codes
    - See [KPI With Trends Admin List & Create API Documentation](./KPI_WITH_TRENDS_ADMIN_LIST_CREATE_API_DOCUMENTATION.md) for detailed validation rules
-8. **Cached Fields**:
+9. **Cached Fields**:
    - `cached_value`, `cached_year`, `cached_trend_points`, and `last_cached_at` are read-only
    - These fields are updated by cache refresh jobs, not by update requests
-9. All responses are wrapped by middleware:
+10. All responses are wrapped by middleware:
    - Success responses: `{success: true, data: ...}`
    - Error responses: `{success: false, error: ...}`
-10. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
+11. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
+12. **Versioning**: When updating published content (workflow status `COMPLETED`), a new version is automatically created and submitted to workflow. The previous version is archived when the new version is approved.

@@ -5,8 +5,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q, QuerySet
 
 from content.models import ContentNode, Governorate, MainPage
-from workflow.models import WorkflowExecutionStatusChoices, WorkflowInstance
-from workflow.utils import get_latest_published_versions
+from workflow.utils import filter_queryset_by_workflow_status
 
 from .models import KPIWithTrends  # noqa: F401
 from .models import KPIWithTrendsPlacement  # noqa: F401
@@ -222,66 +221,7 @@ class KPIAdminFilter(KPIFilter):
         - 'under_review': KPIs with active or paused workflow (status=active or paused)
         - 'rejected': KPIs with cancelled workflow (status=cancelled)
         """
-        if not value:
-            return queryset
-
-        content_type = ContentType.objects.get_for_model(KPI)
-        status_value = value.lower()
-
-        if status_value == "published":
-            # Get only latest published KPI versions (excludes older versions)
-            return get_latest_published_versions(KPI, queryset)
-
-        elif status_value == "draft":
-            # Get KPIs that are:
-            # 1) not submitted yet (no workflow instance), or
-            # 2) returned to submitter (workflow status=draft)
-            all_kpi_ids = queryset.values_list("id", flat=True)
-            kpis_with_workflow = WorkflowInstance.objects.filter(
-                content_type=content_type,
-            ).values_list("object_id", flat=True)
-            kpis_without_workflow = {str(kid) for kid in all_kpi_ids} - {
-                str(wid) for wid in kpis_with_workflow
-            }
-            returned_kpi_ids = WorkflowInstance.objects.filter(
-                content_type=content_type,
-                status=WorkflowExecutionStatusChoices.DRAFT,
-            ).values_list("object_id", flat=True)
-            return queryset.filter(
-                id__in=(
-                    set(kpis_without_workflow) | {str(kid) for kid in returned_kpi_ids}
-                ),
-            )
-
-        elif status_value == "submitted":
-            # Get KPI IDs with submitted workflow instances (awaiting claim)
-            submitted_kpi_ids = WorkflowInstance.objects.filter(
-                content_type=content_type,
-                status=WorkflowExecutionStatusChoices.SUBMITTED,
-            ).values_list("object_id", flat=True)
-            return queryset.filter(id__in=submitted_kpi_ids)
-
-        elif status_value == "under_review":
-            # Get KPI IDs with active or paused workflow instances
-            review_kpi_ids = WorkflowInstance.objects.filter(
-                content_type=content_type,
-                status__in=[
-                    WorkflowExecutionStatusChoices.ACTIVE,
-                    WorkflowExecutionStatusChoices.PAUSED,
-                ],
-            ).values_list("object_id", flat=True)
-            return queryset.filter(id__in=review_kpi_ids)
-
-        elif status_value == "rejected":
-            # Get KPI IDs with cancelled workflow instances (rejected)
-            rejected_kpi_ids = WorkflowInstance.objects.filter(
-                content_type=content_type,
-                status=WorkflowExecutionStatusChoices.CANCELLED,
-            ).values_list("object_id", flat=True)
-            return queryset.filter(id__in=rejected_kpi_ids)
-
-        # Invalid status value, return empty queryset
-        return queryset.none()
+        return filter_queryset_by_workflow_status(KPI, queryset, value)
 
 
 class KPIWithTrendsFilter(django_filters.FilterSet):
@@ -568,3 +508,51 @@ class KPIWithTrendsFilter(django_filters.FilterSet):
             | Q(description_en__icontains=value)
             | Q(description_ar__icontains=value),
         )
+
+
+class KPIWithTrendsAdminFilter(KPIWithTrendsFilter):
+    """Admin-only filters for KPI With Trends list endpoint.
+
+    Extends KPIWithTrendsFilter with additional admin-only filters:
+    - workflow_status: Filter by workflow status (published, draft, submitted, under_review, rejected)
+    """
+
+    workflow_status = django_filters.ChoiceFilter(
+        method="filter_by_workflow_status",
+        choices=[
+            ("published", "Published"),
+            ("draft", "Draft"),
+            ("submitted", "Submitted"),
+            ("under_review", "Under Review"),
+            ("rejected", "Rejected"),
+        ],
+    )
+
+    class Meta:
+        """Meta options."""
+
+        model = KPIWithTrends
+        fields = [
+            "place",
+            "place_id",
+            "topic_id",
+            "search",
+            "workflow_status",
+        ]
+
+    def filter_by_workflow_status(
+        self: "KPIWithTrendsAdminFilter",
+        queryset: QuerySet[KPIWithTrends],
+        name: str,
+        value: str,
+    ) -> QuerySet[KPIWithTrends]:
+        """Filter KPI With Trends by workflow status (from KPI With Trends perspective).
+
+        Supported values:
+        - 'published': KPI With Trends with completed workflow (status=completed)
+        - 'draft': KPI With Trends not submitted yet OR returned to submitter (workflow status=draft)
+        - 'submitted': KPI With Trends that have been submitted but not yet claimed (workflow status=submitted)
+        - 'under_review': KPI With Trends with active or paused workflow (status=active or paused)
+        - 'rejected': KPI With Trends with cancelled workflow (status=cancelled)
+        """
+        return filter_queryset_by_workflow_status(KPIWithTrends, queryset, value)

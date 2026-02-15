@@ -11,7 +11,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError
 
 from content.models import ContentNode, Governorate, MainPage
-from kpi.models import KPI, KPIPlacement, KPIWithTrends
+from kpi.models import KPI, KPIPlacement, KPIWithTrends, KPIWithTrendsPlacement
 from superset_integration.models import Dashboard, Dataset
 from workflow.models import (
     Action,
@@ -686,14 +686,104 @@ def create_kpi_version_for_update(
     return new_kpi
 
 
+def _build_kpi_with_trends_payload_from_instance(
+    instance: KPIWithTrends,
+) -> dict[str, Any]:
+    """Build a KPI With Trends payload from an existing instance."""
+    from kpi.serializers import KPIWithTrendsCreateUpdateSerializer
+
+    payload: dict[str, Any] = {}
+    for field_name in KPIWithTrendsCreateUpdateSerializer.Meta.fields:
+        if field_name == "placements":
+            continue
+        payload[field_name] = getattr(instance, field_name)
+    return payload
+
+
+def _build_kpi_with_trends_placements_from_instance(
+    instance: KPIWithTrends,
+) -> list[dict[str, Any]]:
+    """Build placements payload from existing KPI With Trends placements."""
+    placements_data: list[dict[str, Any]] = []
+    main_ct = ContentType.objects.get_for_model(MainPage)
+    gov_ct = ContentType.objects.get_for_model(Governorate)
+    contentnode_ct = ContentType.objects.get_for_model(ContentNode)
+
+    for placement in KPIWithTrendsPlacement.objects.filter(
+        kpi_with_trends=instance,
+    ):
+        placement_dict: dict[str, Any] = {
+            "topic_id": str(placement.topic.id),
+        }
+
+        if placement.content_type_id == main_ct.id:
+            placement_dict["place"] = "main"
+            # place_id is optional for main, but we can include it if available
+            if placement.object_id:
+                placement_dict["place_id"] = placement.object_id
+        elif placement.content_type_id == gov_ct.id:
+            placement_dict["place"] = "gov"
+            placement_dict["place_id"] = placement.object_id
+        elif placement.content_type_id == contentnode_ct.id:
+            placement_dict["place"] = "topic"
+            placement_dict["place_id"] = placement.object_id
+        else:
+            continue
+
+        placements_data.append(placement_dict)
+    return placements_data
+
+
+@transaction.atomic
+def create_kpi_with_trends_version_for_update(
+    instance: KPIWithTrends,
+    user: Any,
+    validated_data: dict[str, Any],
+    request: Any | None = None,
+) -> KPIWithTrends:
+    """Create a new KPI With Trends version for updates to published content."""
+    from kpi.serializers import KPIWithTrendsCreateUpdateSerializer
+
+    payload = _build_kpi_with_trends_payload_from_instance(instance)
+    payload.update(validated_data)
+
+    if "placements" not in validated_data:
+        payload["placements"] = _build_kpi_with_trends_placements_from_instance(
+            instance,
+        )
+
+    # Ensure request has user for serializer context
+    if request is None:
+        # Create a mock request-like object with user attribute
+        class MockRequest:
+            def __init__(self: "MockRequest", user: Any) -> None:
+                self.user = user
+
+        request = MockRequest(user)
+
+    serializer = KPIWithTrendsCreateUpdateSerializer(
+        data=payload,
+        context={"request": request},
+    )
+    serializer.is_valid(raise_exception=True)
+    new_kpi_with_trends = serializer.save()
+
+    new_kpi_with_trends.previous_version = instance
+    new_kpi_with_trends.version_number = instance.version_number + 1
+    new_kpi_with_trends.is_archived = False
+    new_kpi_with_trends.save(
+        update_fields=["previous_version", "version_number", "is_archived"],
+    )
+
+    submit_content_to_workflow(new_kpi_with_trends, user)
+    return new_kpi_with_trends
+
+
 def publish_content_version(content_object: Any) -> None:
     """Archive previous version when a new version is approved."""
-    if not isinstance(content_object, KPI):
-        return
-
-    previous_version = content_object.previous_version
-    if not previous_version:
-        return
-
-    previous_version.is_archived = True
-    previous_version.save(update_fields=["is_archived"])
+    if isinstance(content_object, (KPI, KPIWithTrends)):
+        previous_version = content_object.previous_version
+        if not previous_version:
+            return
+        previous_version.is_archived = True
+        previous_version.save(update_fields=["is_archived"])

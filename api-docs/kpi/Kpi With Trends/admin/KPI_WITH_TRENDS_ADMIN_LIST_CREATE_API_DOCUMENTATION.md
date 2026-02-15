@@ -48,8 +48,8 @@ This API uses **JWT (JSON Web Tokens)** for authentication. All endpoints requir
 - **Access Token**: Short-lived token (1 hour) used for API requests
 - **Access Context**: Must be `EMPLOYEE` context
 - **Permissions**:
-  - `kpi.kpiwithtrends.list_kpiwithtrends` for GET requests
-  - `kpi.kpiwithtrends.create_kpiwithtrends` for POST requests
+  - `kpi.kpiwithtrends.read_kpiwithtrends` for GET requests
+  - `kpi.kpiwithtrends.write_kpiwithtrends` for POST requests
 
 ### Authentication Header
 
@@ -69,7 +69,7 @@ Authorization: Bearer <access_token>
 
 **Authentication:** Required (EMPLOYEE context)
 
-**Permission:** `kpi.kpiwithtrends.list_kpiwithtrends` with `EMPLOYEE` access context
+**Permission:** `kpi.kpiwithtrends.read_kpiwithtrends` with `EMPLOYEE` access context
 
 List all KPI With Trends with pagination, filtering, and search capabilities. Uses cached DB values for fast response.
 
@@ -271,8 +271,13 @@ List all KPI With Trends with pagination, filtering, and search capabilities. Us
             "updated_at": "2024-01-01T00:00:00Z"
           }
         ],
+        "status": "draft",
         "created_at": "2024-01-01T00:00:00Z",
-        "updated_at": "2024-01-15T10:30:00Z"
+        "updated_at": "2024-01-15T10:30:00Z",
+        "created_by": {
+          "email": "user@example.com",
+          "full_name": "John Doe"
+        }
       }
     ]
   }
@@ -319,6 +324,10 @@ List all KPI With Trends with pagination, filtering, and search capabilities. Us
     - `topic_info`: Object - Additional information about the topic or section
     - `created_at`: String - ISO 8601 datetime
     - `updated_at`: String - ISO 8601 datetime
+  - `status`: String - Workflow status of the KPI With Trends (e.g., `"draft"`, `"submitted"`, `"under_review"`, `"published"`, `"rejected"`). Defaults to `"draft"` if no workflow instance exists
+  - `created_by`: Object (nullable) - User who created the KPI With Trends (read-only)
+    - `email`: String - User's email address
+    - `full_name`: String - User's full name
   - `created_at`: String - ISO 8601 datetime
   - `updated_at`: String - ISO 8601 datetime
 
@@ -330,7 +339,7 @@ List all KPI With Trends with pagination, filtering, and search capabilities. Us
 
 **Authentication:** Required (EMPLOYEE context)
 
-**Permission:** `kpi.kpiwithtrends.create_kpiwithtrends` with `EMPLOYEE` access context
+**Permission:** `kpi.kpiwithtrends.write_kpiwithtrends` with `EMPLOYEE` access context
 
 Create a new KPI With Trends with one or more placements. The system uses cached values for fast page loading.
 
@@ -958,8 +967,8 @@ fetch("/api/v1/kpis/with-trends/admin/", {
 2. KPI With Trends IDs are ULIDs (Universally Unique Lexicographically Sortable Identifiers)
 3. The endpoint requires `EMPLOYEE` access context
 4. Permissions required:
-   - `kpi.kpiwithtrends.list_kpiwithtrends` for GET requests
-   - `kpi.kpiwithtrends.create_kpiwithtrends` for POST requests
+   - `kpi.kpiwithtrends.read_kpiwithtrends` for GET requests
+   - `kpi.kpiwithtrends.write_kpiwithtrends` for POST requests
 5. Response format uses limit/offset pagination
 6. Search is case-insensitive and performs partial matching across multiple fields
 7. Chart validation ensures the chart exists in Superset and is of type "big_number"
@@ -968,6 +977,13 @@ fetch("/api/v1/kpis/with-trends/admin/", {
 10. For `place="gov"`, `place_id` is required
 11. For `place="topic"`, `place_id` is required (must be a topic ContentNode)
 12. `topic_id` is always required in placements
+13. The `workflow_status` filter allows filtering by workflow state:
+    - `"published"`: Only latest published versions (excludes older versions)
+    - `"draft"`: Not submitted yet OR returned to submitter
+    - `"submitted"`: Submitted but not yet claimed
+    - `"under_review"`: Active or paused workflow
+    - `"rejected"`: Cancelled workflow
+14. The `status` field in the response shows the current workflow status, defaulting to `"draft"` if no workflow instance exists
 13. **Business Rules**:
     - Main Page and Governorate: Only topics (type="topic") are allowed in placements
     - Topic detail pages: Only sections (type="section") where parent is the topic are allowed in placements
