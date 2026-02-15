@@ -48,7 +48,7 @@ This API uses **JWT (JSON Web Tokens)** for authentication. All endpoints requir
 - **Access Token**: Short-lived token (1 hour) used for API requests
 - **Access Context**: Must be `EMPLOYEE` context
 - **Permissions**:
-  - `kpi.kpiwithtrends.write_kpiwithtrends` for available placements endpoint
+  - `kpi.kpiwithtrends.read_kpiwithtrends` for available placements endpoint
   - `kpi.kpiwithtrends.read_kpiwithtrends` for available topics endpoint
   - `kpi.kpiwithtrends.read_kpiwithtrends` for preview chart endpoint
   - `kpi.kpiwithtrends.write_kpiwithtrends` for submit-to-workflow endpoint
@@ -71,7 +71,7 @@ Authorization: Bearer <access_token>
 
 **Authentication:** Required (EMPLOYEE context)
 
-**Permission:** `kpi.kpiwithtrends.create_kpiwithtrends` with `EMPLOYEE` access context
+**Permission:** `kpi.kpiwithtrends.read_kpiwithtrends` with `EMPLOYEE` access context
 
 **Query Parameters:**
 
@@ -278,9 +278,11 @@ This endpoint is useful for populating placement selection in the frontend. The 
 
 **Authentication:** Required (EMPLOYEE context)
 
-**Permission:** `kpi.kpiwithtrends.list_kpiwithtrends` with `EMPLOYEE` access context
+**Permission:** `kpi.kpiwithtrends.read_kpiwithtrends` with `EMPLOYEE` access context
 
-Returns a list of unique topics and sections that have at least one KPI With Trends placement, separated into `topics` and `sections` arrays. This endpoint is useful for populating dropdowns in the frontend when filtering or searching for KPI With Trends by topic or section.
+Returns a list of unique topics and sections that have at least one **published** KPI With Trends placement, separated into `topics` and `sections` arrays. This endpoint is useful for populating dropdowns in the frontend when filtering or searching for KPI With Trends by topic or section.
+
+**Note:** This endpoint only returns topics and sections that have published KPI With Trends placements (workflow status = `completed`). Draft, submitted, or under-review KPI With Trends are excluded.
 
 **Response (200 OK):**
 
@@ -336,10 +338,11 @@ Returns a list of unique topics and sections that have at least one KPI With Tre
 
 **Business Rules:**
 
-1. Only topics and sections that have at least one KPI With Trends placement are returned
+1. Only topics and sections that have at least one **published** KPI With Trends placement are returned
 2. Topics and sections are sorted alphabetically by `name_en`
-3. Empty arrays are returned if no topics or sections have KPI With Trends placements
+3. Empty arrays are returned if no topics or sections have published KPI With Trends placements
 4. Topics and sections are returned in separate arrays for clarity
+5. Only published KPI With Trends (workflow status = `completed`) are considered
 
 **Error Responses:**
 
@@ -387,7 +390,7 @@ Returns a list of unique topics and sections that have at least one KPI With Tre
 
 **Authentication:** Required (EMPLOYEE context)
 
-**Permission:** `kpi.kpiwithtrends.create_kpiwithtrends` with `EMPLOYEE` access context
+**Permission:** `kpi.kpiwithtrends.read_kpiwithtrends` with `EMPLOYEE` access context
 
 Fetches real-time data from a Superset chart for preview purposes before creating a KPI With Trends record. This endpoint allows users to see what the data would look like during the creation process, without actually creating the record.
 
@@ -965,10 +968,11 @@ fetch("/api/v1/kpis/with-trends/admin/available-placements/", {
      - Main Page and Governorate: Only topics (type="topic") are returned
      - Topic detail pages: Only sections (type="section") where parent is the topic are returned
 5. **Available Topics Endpoint**:
-   - Returns both topics and sections that have at least one KPI With Trends placement
+   - Returns both topics and sections that have at least one **published** KPI With Trends placement
+   - Only published KPI With Trends (workflow status = `completed`) are considered
    - Topics and sections are returned in separate arrays (`topics` and `sections`)
    - Topics and sections are sorted alphabetically by `name_en`
-   - Empty arrays are returned if no topics or sections have placements
+   - Empty arrays are returned if no topics or sections have published placements
 6. **Preview Chart Endpoint**:
    - Does not create any records in the database
    - Fetches real-time data from Superset

@@ -316,10 +316,6 @@ List all KPI With Trends with pagination, filtering, and search capabilities. Us
   - `max_cached_trend_points`: Integer - Maximum number of trend points to cache. Default: 10
   - `placements_count`: Integer - Number of placements for this KPI With Trends
   - `placements`: Array - List of placement objects
-  - `status`: String - Workflow status of the KPI With Trends (e.g., `"draft"`, `"submitted"`, `"under_review"`, `"published"`, `"rejected"`). Defaults to `"draft"` if no workflow instance exists
-  - `created_by`: Object - User who created the KPI With Trends
-    - `email`: String - User email
-    - `full_name`: String - User full name
     - `id`: String (ULID) - Placement identifier
     - `place_type`: String - Type of place: `"main"`, `"gov"`, or `"topic"`
     - `place_id`: String - ID of the place (MainPage, Governorate, or Topic ContentNode)
@@ -328,6 +324,10 @@ List all KPI With Trends with pagination, filtering, and search capabilities. Us
     - `topic_info`: Object - Additional information about the topic or section
     - `created_at`: String - ISO 8601 datetime
     - `updated_at`: String - ISO 8601 datetime
+  - `status`: String - Workflow status of the KPI With Trends (e.g., `"draft"`, `"submitted"`, `"under_review"`, `"published"`, `"rejected"`). Defaults to `"draft"` if no workflow instance exists
+  - `created_by`: Object (nullable) - User who created the KPI With Trends (read-only)
+    - `email`: String - User's email address
+    - `full_name`: String - User's full name
   - `created_at`: String - ISO 8601 datetime
   - `updated_at`: String - ISO 8601 datetime
 
@@ -339,7 +339,7 @@ List all KPI With Trends with pagination, filtering, and search capabilities. Us
 
 **Authentication:** Required (EMPLOYEE context)
 
-**Permission:** `kpi.kpiwithtrends.create_kpiwithtrends` with `EMPLOYEE` access context
+**Permission:** `kpi.kpiwithtrends.write_kpiwithtrends` with `EMPLOYEE` access context
 
 Create a new KPI With Trends with one or more placements. The system uses cached values for fast page loading.
 

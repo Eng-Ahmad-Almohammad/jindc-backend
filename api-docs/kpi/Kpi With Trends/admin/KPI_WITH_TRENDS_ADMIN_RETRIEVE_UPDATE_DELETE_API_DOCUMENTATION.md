@@ -174,7 +174,11 @@ Retrieve a specific KPI With Trends by its ID. Uses cached DB values for fast re
       }
     ],
     "created_at": "2024-01-01T00:00:00Z",
-    "updated_at": "2024-01-15T10:30:00Z"
+    "updated_at": "2024-01-15T10:30:00Z",
+    "created_by": {
+      "email": "user@example.com",
+      "full_name": "John Doe"
+    }
   }
 }
 ```
@@ -216,6 +220,9 @@ Retrieve a specific KPI With Trends by its ID. Uses cached DB values for fast re
   - `updated_at`: String - ISO 8601 datetime
 - `created_at`: String - ISO 8601 datetime (read-only)
 - `updated_at`: String - ISO 8601 datetime (read-only)
+- `created_by`: Object (nullable) - User who created the KPI With Trends (read-only)
+  - `email`: String - User's email address
+  - `full_name`: String - User's full name
 
 **Error Responses:**
 
