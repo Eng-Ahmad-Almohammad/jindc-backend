@@ -89,6 +89,7 @@ class ContentNodeListSerializer(serializers.ModelSerializer):
     children_count = serializers.SerializerMethodField()
     has_metadata = serializers.SerializerMethodField()
     topic_metadata = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
 
     class Meta:
         """Meta options."""
@@ -105,6 +106,7 @@ class ContentNodeListSerializer(serializers.ModelSerializer):
             "children_count",
             "has_metadata",
             "topic_metadata",
+            "status",
             "created_at",
             "updated_at",
         ]
@@ -131,6 +133,12 @@ class ContentNodeListSerializer(serializers.ModelSerializer):
             return TopicMetadataListSerializer(obj.topic_meta).data
         return None
 
+    def get_status(self: "ContentNodeListSerializer", obj: ContentNode) -> str:
+        """Get workflow status of the ContentNode."""
+        from workflow.models import WorkflowExecutionStatusChoices
+
+        return obj.workflow_status or WorkflowExecutionStatusChoices.DRAFT
+
 
 class ContentNodeDetailSerializer(serializers.ModelSerializer):
     """Detailed serializer for content nodes."""
@@ -141,6 +149,7 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
     dataset_count = serializers.SerializerMethodField()
     topic_metadata = serializers.SerializerMethodField()
     children_hierarchy = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
 
     class Meta:
         """Meta options."""
@@ -162,8 +171,15 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
             "children_hierarchy",
             "created_at",
             "updated_at",
+            "status",
         ]
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at", "updated_at", "status"]
+
+    def get_status(self: "ContentNodeDetailSerializer", obj: ContentNode) -> str:
+        """Get workflow status of the ContentNode."""
+        from workflow.models import WorkflowExecutionStatusChoices
+
+        return obj.workflow_status or WorkflowExecutionStatusChoices.DRAFT
 
     def get_children_count(
         self: "ContentNodeDetailSerializer",
@@ -547,6 +563,16 @@ class ContentNodeCreateSerializer(serializers.ModelSerializer):
             self._validate_name_uniqueness(node_type, name_en, name_ar)
 
         return attrs
+
+    def create(
+        self: "ContentNodeCreateSerializer",
+        validated_data: dict,
+    ) -> ContentNode:
+        """Create a ContentNode and attach creator/version defaults."""
+        request = self.context.get("request")
+        if request and hasattr(request, "user") and request.user.is_authenticated:
+            validated_data["created_by"] = request.user
+        return super().create(validated_data)
 
 
 class TopicMetadataSerializer(serializers.ModelSerializer):
@@ -959,9 +985,17 @@ class ContentTreeRangeSerializer(serializers.ModelSerializer):
 
         # Topics (level 1)
         if obj.type == "topic" and 1 >= from_level and 1 <= to_level:
+            from kpi.models import KPI
+            from workflow.utils import get_latest_published_versions
+
+            # Get only published KPIs
+            published_kpis = get_latest_published_versions(KPI)
+            published_kpi_ids = list(published_kpis.values_list("id", flat=True))
+
             placements = KPIPlacement.objects.filter(
                 content_type=contentnode_ct,
                 object_id=str(obj.id),
+                kpi_id__in=published_kpi_ids,
             ).select_related("kpi")
 
             return [
@@ -994,9 +1028,17 @@ class ContentTreeRangeSerializer(serializers.ModelSerializer):
 
         # Sections (level 2)
         if obj.type == "section" and 2 >= from_level and 2 <= to_level:
+            from kpi.models import KPI
+            from workflow.utils import get_latest_published_versions
+
+            # Get only published KPIs
+            published_kpis = get_latest_published_versions(KPI)
+            published_kpi_ids = list(published_kpis.values_list("id", flat=True))
+
             placements = KPIPlacement.objects.filter(
                 content_type=contentnode_ct,
                 object_id=str(obj.id),
+                kpi_id__in=published_kpi_ids,
             ).select_related("kpi")
 
             return [
@@ -1217,11 +1259,17 @@ class ContentTreeRangeSerializer(serializers.ModelSerializer):
         contentnode_ct: ContentType,
     ) -> list:
         """Get KPIs for a section (level 2)."""
-        from kpi.models import KPIPlacement
+        from kpi.models import KPI, KPIPlacement
+        from workflow.utils import get_latest_published_versions
+
+        # Get only published KPIs
+        published_kpis = get_latest_published_versions(KPI)
+        published_kpi_ids = list(published_kpis.values_list("id", flat=True))
 
         placements = KPIPlacement.objects.filter(
             content_type=contentnode_ct,
             object_id=str(section.id),
+            kpi_id__in=published_kpi_ids,
         ).select_related("kpi")
 
         return [

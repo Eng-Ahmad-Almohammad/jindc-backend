@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: JINDC Backend\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-04 17:00+0300\n"
+"POT-Creation-Date: 2026-02-15 14:00+0300\n"
 "PO-Revision-Date: 2026-02-02 16:25+0300\n"
 "Last-Translator: JINDC Team\n"
 "Language-Team: Arabic <ar@jindc.org>\n"
@@ -154,8 +154,8 @@ msgstr "يجب أن ينتمي القسم للموضوع المحدد."
 msgid "Topic must be a ContentNode with type 'topic'."
 msgstr "يجب أن يكون الموضوع عقدة محتوى من نوع 'topic'."
 
-#: calendar_events/serializers.py:153 kpi/serializers.py:437
-#: kpi/serializers.py:465 kpi/serializers.py:1373 kpi/serializers.py:1401
+#: calendar_events/serializers.py:153 kpi/serializers.py:469
+#: kpi/serializers.py:497 kpi/serializers.py:1427 kpi/serializers.py:1455
 msgid "Color must be a valid hex color code (e.g., #10b981)"
 msgstr "يجب أن يكون اللون رمز لون سداسي صحيح (مثال: #10b981)"
 
@@ -421,7 +421,7 @@ msgid "Customer-friendly ticket number (e.g., 2025-001)"
 msgstr "رقم التذكرة الصديق للعميل (مثال: 2025-001)"
 
 #: cms/feedback/models.py:56 identity/admin.py:246 identity/admin.py:322
-#: kpi/models.py:165 kpi/models.py:215
+#: kpi/models.py:235 kpi/models.py:285
 msgid "Status"
 msgstr "الحالة"
 
@@ -609,7 +609,7 @@ msgid "An instruction for this service already exists. "
 msgstr "توجد تعليمات لهذه الخدمة بالفعل."
 
 #: cms/social_media/models.py:16 content/models.py:72 content/models.py:100
-#: kpi/models.py:80 kpi/models.py:289
+#: kpi/models.py:82 kpi/models.py:359
 msgid "Icon"
 msgstr "الأيقونة"
 
@@ -625,7 +625,7 @@ msgstr "رابط وسائل التواصل الاجتماعي"
 msgid "Social Media"
 msgstr "وسائل التواصل الاجتماعي"
 
-#: cms/social_media/models.py:39 cms/social_media/serializers.py:49
+#: cms/social_media/models.py:39 cms/social_media/serializers.py:50
 msgid ""
 "Maximum 5 social media entries allowed. Please delete an existing entry "
 "before creating a new one."
@@ -641,15 +641,15 @@ msgstr ""
 "يُسمح بنسخة واحدة فقط من PopulationGlobalVariables. يُرجى تحديث النسخة الحالية "
 "بدلاً من ذلك."
 
-#: content/models.py:18
+#: content/models.py:18 workflow/models.py:600
 msgid "Topic"
 msgstr "الموضوع"
 
-#: content/models.py:19
+#: content/models.py:19 workflow/models.py:601
 msgid "Section"
 msgstr "القسم"
 
-#: content/models.py:20
+#: content/models.py:20 workflow/models.py:602
 msgid "Folder"
 msgstr "المجلد"
 
@@ -673,8 +673,8 @@ msgstr "عقدة المحتوى"
 msgid "Content Nodes"
 msgstr "عقد المحتوى"
 
-#: content/models.py:76 content/models.py:104 kpi/models.py:84
-#: kpi/models.py:293
+#: content/models.py:76 content/models.py:104 kpi/models.py:86
+#: kpi/models.py:363
 msgid "Lucide icon name (e.g., 'home', 'user', 'settings')"
 msgstr "اسم أيقونة Lucide (مثال: 'home'، 'user'، 'settings')"
 
@@ -862,7 +862,7 @@ msgstr "الاسم الكامل"
 msgid "Identity number"
 msgstr "رقم الهوية"
 
-#: identity/models.py:81
+#: identity/models.py:81 workflow/models.py:147
 msgid "Active"
 msgstr "نشط"
 
@@ -946,271 +946,285 @@ msgstr "حسابات موفري الهوية"
 msgid "Researcher"
 msgstr "باحث"
 
-#: kpi/models.py:16
+#: kpi/models.py:18
 msgid "Year"
 msgstr "السنة"
 
-#: kpi/models.py:17
+#: kpi/models.py:19
 msgid "Quarter of Year"
 msgstr "ربع السنة"
 
-#: kpi/models.py:24 kpi/models.py:265
+#: kpi/models.py:26 kpi/models.py:335
 msgid "Superset Chart ID"
 msgstr "معرف مخطط Superset"
 
-#: kpi/models.py:27
+#: kpi/models.py:29
 msgid "ID of the Superset chart with type 'big'"
 msgstr "معرف مخطط Superset من نوع 'big'"
 
-#: kpi/models.py:31
+#: kpi/models.py:33
 msgid "Refresh Period"
 msgstr "فترة التحديث"
 
-#: kpi/models.py:35
+#: kpi/models.py:37
 msgid "Period for taking snapshots: year or quarter"
 msgstr "فترة أخذ اللقطات: سنة أو ربع"
 
-#: kpi/models.py:39 kpi/models.py:346
+#: kpi/models.py:41 kpi/models.py:416
 msgid "Positive Change Color"
 msgstr "لون التغيير الإيجابي"
 
-#: kpi/models.py:42
+#: kpi/models.py:44
 msgid "Hex color code for positive percentage changes (e.g., #10b981)"
 msgstr "رمز اللون السداسي للتغييرات النسبية الإيجابية (مثال: #10b981)"
 
-#: kpi/models.py:46 kpi/models.py:353
+#: kpi/models.py:48 kpi/models.py:423
 msgid "Negative Change Color"
 msgstr "لون التغيير السلبي"
 
-#: kpi/models.py:49
+#: kpi/models.py:51
 msgid "Hex color code for negative percentage changes (e.g., #ef4444)"
 msgstr "رمز اللون السداسي للتغييرات النسبية السلبية (مثال: #ef4444)"
 
-#: kpi/models.py:54
+#: kpi/models.py:56
 msgid "Current Value"
 msgstr "القيمة الحالية"
 
-#: kpi/models.py:59
+#: kpi/models.py:61
 msgid "Current snapshot value"
 msgstr "قيمة اللقطة الحالية"
 
-#: kpi/models.py:63 kpi/models.py:220
+#: kpi/models.py:65 kpi/models.py:290
 msgid "Previous Value"
 msgstr "القيمة السابقة"
 
-#: kpi/models.py:69
+#: kpi/models.py:71
 msgid "Previous snapshot value for comparison"
 msgstr "قيمة اللقطة السابقة للمقارنة"
 
-#: kpi/models.py:73
+#: kpi/models.py:75
 msgid "Last Snapshot Date"
 msgstr "تاريخ آخر لقطة"
 
-#: kpi/models.py:76
+#: kpi/models.py:78
 msgid "Date when the last snapshot was taken"
 msgstr "تاريخ أخذ آخر لقطة"
 
-#: kpi/models.py:88
+#: kpi/models.py:90
 msgid "Icon Color"
 msgstr "لون الأيقونة"
 
-#: kpi/models.py:91
+#: kpi/models.py:93
 msgid "Hex color code for the icon (e.g., #10b981)"
 msgstr "رمز اللون السداسي للأيقونة (مثال: #10b981)"
 
-#: kpi/models.py:95 kpi/models.py:297
+#: kpi/models.py:97 kpi/models.py:367
 msgid "Unit (English)"
 msgstr "الوحدة (إنجليزي)"
 
-#: kpi/models.py:99 kpi/models.py:301
+#: kpi/models.py:101 kpi/models.py:371
 msgid "Unit of measurement in English (e.g., 'people', 'USD', 'kg')"
 msgstr "وحدة القياس بالإنجليزية (مثال: 'people'، 'USD'، 'kg')"
 
-#: kpi/models.py:103 kpi/models.py:305
+#: kpi/models.py:105 kpi/models.py:375
 msgid "Unit (Arabic)"
 msgstr "الوحدة (عربي)"
 
-#: kpi/models.py:107 kpi/models.py:309
+#: kpi/models.py:109 kpi/models.py:379
 msgid "Unit of measurement in Arabic (e.g., 'أشخاص', 'دولار', 'كجم')"
 msgstr "وحدة القياس بالعربية (مثال: 'أشخاص'، 'دولار'، 'كجم')"
 
-#: kpi/models.py:115
+#: kpi/models.py:119
+msgid "Previous published version of this KPI"
+msgstr "النسخة السابقة من المؤشر"
+
+#: kpi/models.py:124 kpi/models.py:495
+msgid "Version number (increments for each update of published content)"
+msgstr "رقم الاصدار (يتزايد مع كل تحديث)"
+
+#: kpi/models.py:129 kpi/models.py:500
+msgid "Whether this version is archived (replaced by newer version)"
+msgstr "ما إذا كانت هذه النسخة مؤرشفة (تم استبدالها بنسخة أحدث)"
+
+#: kpi/models.py:144 workflow/models.py:596
 msgid "KPI"
 msgstr "مؤشر الأداء الرئيسي"
 
-#: kpi/models.py:116
+#: kpi/models.py:145
 msgid "KPIs"
 msgstr "مؤشرات الأداء الرئيسية"
 
-#: kpi/models.py:149
+#: kpi/models.py:219
 msgid "KPI Placement"
 msgstr "موقع عرض مؤشر الاداء الرئيسي"
 
-#: kpi/models.py:150
+#: kpi/models.py:220
 msgid "KPI Placements"
 msgstr "مواقع عرض مؤشرات الاداء الرئيسية "
 
-#: kpi/models.py:156
+#: kpi/models.py:226
 msgid "Running"
 msgstr "قيد التشغيل"
 
-#: kpi/models.py:157
+#: kpi/models.py:227 workflow/models.py:149 workflow/models.py:216
+#: workflow/models.py:305
 msgid "Completed"
 msgstr "مكتمل"
 
-#: kpi/models.py:158 kpi/models.py:201
+#: kpi/models.py:228 kpi/models.py:271 workflow/models.py:152
+#: workflow/models.py:306
 msgid "Failed"
 msgstr "فشل"
 
-#: kpi/models.py:170
+#: kpi/models.py:240
 msgid "Started At"
 msgstr "بدأ في"
 
-#: kpi/models.py:171
+#: kpi/models.py:241
 msgid "Completed At"
 msgstr "اكتمل في"
 
-#: kpi/models.py:172
+#: kpi/models.py:242
 msgid "Total KPIs"
 msgstr "إجمالي مؤشرات الأداء الرئيسية"
 
-#: kpi/models.py:173
+#: kpi/models.py:243
 msgid "Processed KPIs"
 msgstr "مؤشرات الأداء الرئيسية المعالجة"
 
-#: kpi/models.py:174
+#: kpi/models.py:244
 msgid "Successful KPIs"
 msgstr "مؤشرات الأداء الرئيسية الناجحة"
 
-#: kpi/models.py:175
+#: kpi/models.py:245
 msgid "Failed KPIs"
 msgstr "مؤشرات الأداء الرئيسية الفاشلة"
 
-#: kpi/models.py:176
+#: kpi/models.py:246
 msgid "Skipped KPIs"
 msgstr "مؤشرات الأداء الرئيسية المتخطاة"
 
-#: kpi/models.py:177 kpi/models.py:233
+#: kpi/models.py:247 kpi/models.py:303
 msgid "Error Message"
 msgstr "رسالة الخطأ"
 
-#: kpi/models.py:179
+#: kpi/models.py:249
 msgid "Execution Time (seconds)"
 msgstr "وقت التنفيذ (بالثواني)"
 
-#: kpi/models.py:187
+#: kpi/models.py:257
 msgid "KPI Refresh Job"
 msgstr "مهمة تحديث مؤشر الأداء الرئيسي"
 
-#: kpi/models.py:188
+#: kpi/models.py:258
 msgid "KPI Refresh Jobs"
 msgstr "مهام تحديث مؤشرات الأداء الرئيسية"
 
-#: kpi/models.py:200
+#: kpi/models.py:270
 msgid "Success"
 msgstr "نجح"
 
-#: kpi/models.py:202
+#: kpi/models.py:272 workflow/models.py:307
 msgid "Skipped"
 msgstr "تم التخطي"
 
-#: kpi/models.py:227
+#: kpi/models.py:297
 msgid "New Value"
 msgstr "القيمة الجديدة"
 
-#: kpi/models.py:235
+#: kpi/models.py:305
 msgid "Processing Time (seconds)"
 msgstr "وقت المعالجة (بالثواني)"
 
-#: kpi/models.py:243
+#: kpi/models.py:313
 msgid "KPI Refresh Job Log"
 msgstr "سجل مهمة تحديث مؤشر الأداء الرئيسي"
 
-#: kpi/models.py:244
+#: kpi/models.py:314
 msgid "KPI Refresh Job Logs"
 msgstr "سجلات مهام تحديث مؤشرات الأداء الرئيسية"
 
-#: kpi/models.py:267
+#: kpi/models.py:337
 msgid "ID of the Superset chart with type 'big_number'"
 msgstr "معرف مخطط Superset من نوع 'big_number'"
 
-#: kpi/models.py:272
+#: kpi/models.py:342
 msgid "Source (English)"
 msgstr "المصدر (إنجليزي)"
 
-#: kpi/models.py:276
+#: kpi/models.py:346
 msgid "Information source in English (e.g., 'Ministry of Economy')"
 msgstr "مصدر المعلومات بالإنجليزية (مثال: 'Ministry of Economy')"
 
-#: kpi/models.py:280
+#: kpi/models.py:350
 msgid "Source (Arabic)"
 msgstr "المصدر (عربي)"
 
-#: kpi/models.py:284
+#: kpi/models.py:354
 msgid "Information source in Arabic (e.g., 'وزارة الاقتصاد')"
 msgstr "مصدر المعلومات بالعربية (مثال: 'وزارة الاقتصاد')"
 
-#: kpi/models.py:314
+#: kpi/models.py:384
 msgid "X-Axis Label (English)"
 msgstr "تسمية المحور السيني (إنجليزي)"
 
-#: kpi/models.py:318
+#: kpi/models.py:388
 msgid "Label for X-axis in English (e.g., 'Year', 'Month')"
 msgstr "تسمية المحور السيني بالإنجليزية (مثال: 'Year'، 'Month')"
 
-#: kpi/models.py:322
+#: kpi/models.py:392
 msgid "X-Axis Label (Arabic)"
 msgstr "تسمية المحور السيني (عربي)"
 
-#: kpi/models.py:326
+#: kpi/models.py:396
 msgid "Label for X-axis in Arabic (e.g., 'السنة', 'الشهر')"
 msgstr "تسمية المحور السيني بالعربية (مثال: 'السنة'، 'الشهر')"
 
-#: kpi/models.py:330
+#: kpi/models.py:400
 msgid "Y-Axis Label (English)"
 msgstr "تسمية المحور الصادي (إنجليزي)"
 
-#: kpi/models.py:334
+#: kpi/models.py:404
 msgid "Label for Y-axis in English (e.g., 'Million JOD', 'Percentage')"
 msgstr "تسمية المحور الصادي بالإنجليزية (مثال: 'Million JOD'، 'Percentage')"
 
-#: kpi/models.py:338
+#: kpi/models.py:408
 msgid "Y-Axis Label (Arabic)"
 msgstr "تسمية المحور الصادي (عربي)"
 
-#: kpi/models.py:342
+#: kpi/models.py:412
 msgid "Label for Y-axis in Arabic (e.g., 'مليون دينار', 'نسبة مئوية')"
 msgstr "تسمية المحور الصادي بالعربية (مثال: 'مليون دينار'، 'نسبة مئوية')"
 
-#: kpi/models.py:349
+#: kpi/models.py:419
 msgid "Hex color code for positive percentage changes"
 msgstr "رمز اللون السداسي للتغييرات النسبية الإيجابية"
 
-#: kpi/models.py:356
+#: kpi/models.py:426
 msgid "Hex color code for negative percentage changes"
 msgstr "رمز اللون السداسي للتغييرات النسبية السلبية"
 
-#: kpi/models.py:361
+#: kpi/models.py:431
 msgid "Cached Value"
 msgstr "القيمة المخزنة مؤقتًا"
 
-#: kpi/models.py:366
+#: kpi/models.py:436
 msgid "Cached big number value for fast page loading"
 msgstr "قيمة الرقم الكبير المخزنة مؤقتًا لتحميل الصفحة بسرعة"
 
-#: kpi/models.py:370
+#: kpi/models.py:440
 msgid "Cached Year"
 msgstr "السنة المخزنة مؤقتًا"
 
-#: kpi/models.py:374
+#: kpi/models.py:444
 msgid "Year extracted from cached data (e.g., '2025')"
 msgstr "السنة المستخرجة من البيانات المخزنة مؤقتًا (مثال: '2025')"
 
-#: kpi/models.py:378
+#: kpi/models.py:448
 msgid "Cached Trend Points"
 msgstr "نقاط الاتجاه المخزنة مؤقتًا"
 
-#: kpi/models.py:382
+#: kpi/models.py:452
 msgid ""
 "Last 5-10 data points for drawing mock trend line. Format: [{'date': "
 "'2024-01-01', 'value': 1000}, ...]"
@@ -1218,146 +1232,153 @@ msgstr ""
 "آخر 5-10 نقاط بيانات لرسم خط اتجاه تجريبي. التنسيق: [{'date': '2024-01-01', "
 "'value': 1000}, ...]"
 
-#: kpi/models.py:388
+#: kpi/models.py:458
 msgid "Last Cached At"
 msgstr "آخر تخزين مؤقت في"
 
-#: kpi/models.py:391
+#: kpi/models.py:461
 msgid "Timestamp when cached value was last updated"
 msgstr "الطابع الزمني عندما تم تحديث القيمة المخزنة مؤقتًا آخر مرة"
 
-#: kpi/models.py:395
+#: kpi/models.py:465
 msgid "Cache Refresh Interval (Hours)"
 msgstr "فترة تحديث ذاكرة التخزين المؤقت (بالساعات)"
 
-#: kpi/models.py:397
+#: kpi/models.py:467
 msgid "How often to refresh cached value (in hours). Default: 24 hours"
 msgstr "عدد مرات تحديث القيمة المخزنة مؤقتًا (بالساعات). الافتراضي: 24 ساعة"
 
-#: kpi/models.py:400
+#: kpi/models.py:470
 msgid "Cached Trend Color"
 msgstr "لون الاتجاه المخزن مؤقتًا"
 
-#: kpi/models.py:403
+#: kpi/models.py:473
 msgid "Hex color code for cached trend color"
 msgstr "رمز اللون السداسي للاتجاه المخزن مؤقتًا"
 
-#: kpi/models.py:406
+#: kpi/models.py:476
 msgid "Max Cached Trend Points"
 msgstr "الحد الأقصى لنقاط الاتجاه المخزنة مؤقتًا"
 
-#: kpi/models.py:409
+#: kpi/models.py:479
 msgid ""
 "Maximum number of trend points to cache (for mock trend line). Default: 10"
 msgstr ""
 "الحد الأقصى لعدد نقاط الاتجاه للتخزين المؤقت (لخط الاتجاه التجريبي). "
 "الافتراضي: 10"
 
-#: kpi/models.py:418
+
+#: kpi/models.py:490
+msgid "Previous published version of this KPI With Trends"
+msgstr "النسخة المنشورة السابقة من هذا المؤشر مع الاتجاهات"
+```
+
+
+#: kpi/models.py:515 workflow/models.py:597
 msgid "KPI With Trends"
 msgstr "مؤشر الأداء الرئيسي مع الاتجاهات"
 
-#: kpi/models.py:419
+#: kpi/models.py:516
 msgid "KPIs With Trends"
 msgstr "مؤشرات الأداء الرئيسية مع الاتجاهات"
 
-#: kpi/models.py:470
+#: kpi/models.py:608
 msgid "The topic or section this KPI is associated with"
 msgstr "الموضوع أو القسم المرتبط بهذا مؤشر الأداء الرئيسي"
 
-#: kpi/models.py:477
+#: kpi/models.py:615
 msgid "KPI With Trends Placement"
 msgstr "تنسيق مؤشر الأداء الرئيسي مع الاتجاهات"
 
-#: kpi/models.py:478
+#: kpi/models.py:616
 msgid "KPI With Trends Placements"
 msgstr "تنسيقات مؤشرات الأداء الرئيسية مع الاتجاهات"
 
-#: kpi/serializers.py:405 kpi/serializers.py:1341
+#: kpi/serializers.py:437 kpi/serializers.py:1395
 msgid "Chart ID must be a valid integer."
 msgstr "يجب أن يكون معرف المخطط عددًا صحيحًا صالحًا."
 
-#: kpi/serializers.py:422 kpi/serializers.py:1358
+#: kpi/serializers.py:454 kpi/serializers.py:1412
 msgid "Chart not found in Superset"
 msgstr "المخطط غير موجود في Superset"
 
-#: kpi/serializers.py:451 kpi/serializers.py:1387
+#: kpi/serializers.py:483 kpi/serializers.py:1441
 msgid "Color must be a valid hex color code (e.g., #ef4444)"
 msgstr "يجب أن يكون اللون رمز لون سداسي صحيح (مثال: #ef4444)"
 
-#: kpi/serializers.py:477 kpi/serializers.py:1416
+#: kpi/serializers.py:509 kpi/serializers.py:1470
 msgid "At least one placement is required."
 msgstr "مطلوب تنسيق واحد على الأقل."
 
-#: kpi/serializers.py:485 kpi/serializers.py:1424
+#: kpi/serializers.py:517 kpi/serializers.py:1478
 msgid ""
 "Placements array cannot be empty. Omit the field to keep existing placements."
 msgstr ""
 "لا يمكن أن تكون مصفوفة التنسيقات فارغة. احذف الحقل للحفاظ على التنسيقات "
 "الحالية."
 
-#: kpi/serializers.py:541 kpi/serializers.py:552
+#: kpi/serializers.py:573 kpi/serializers.py:584
 msgid "Failed to fetch initial value for KPI chart"
 msgstr "فشل في جلب القيمة الأولية لمخطط مؤشر الأداء الرئيسي"
 
-#: kpi/serializers.py:619 kpi/serializers.py:1564
+#: kpi/serializers.py:656 kpi/serializers.py:1623
 msgid "MainPage does not exist"
 msgstr "الصفحة الرئيسية غير موجودة"
 
-#: kpi/serializers.py:629
+#: kpi/serializers.py:666
 msgid "Entity ID is required when place='gov'"
 msgstr "معرف الكيان مطلوب عندما يكون place='gov'"
 
-#: kpi/serializers.py:655
+#: kpi/serializers.py:692
 msgid "Entity ID is required when place='topic' or 'section'"
 msgstr "معرف الكيان مطلوب عندما يكون place='topic' أو 'section'"
 
-#: kpi/serializers.py:745
+#: kpi/serializers.py:782
 msgid "Maximum of 12 KPIs allowed per placement. "
 msgstr "يُسمح بحد أقصى 12 مؤشر أداء رئيسي لكل تنسيق."
 
-#: kpi/serializers.py:1142 kpi/serializers.py:1576
+#: kpi/serializers.py:1194 kpi/serializers.py:1635
 msgid "place_id is required when place='gov'"
 msgstr "place_id مطلوب عندما يكون place='gov'"
 
-#: kpi/serializers.py:1160 kpi/serializers.py:1596 kpi/utils.py:492
+#: kpi/serializers.py:1212 kpi/serializers.py:1655 kpi/utils.py:492
 #: kpi/utils.py:751
 msgid "place_id is required when place='topic'"
 msgstr "place_id مطلوب عندما يكون place='topic'"
 
-#: kpi/serializers.py:1219
+#: kpi/serializers.py:1271
 msgid "For Topic detail page placements, topic_id must be a section "
 msgstr "لتنسيقات صفحة تفاصيل الموضوع، يجب أن يكون topic_id قسمًا"
 
-#: kpi/serializers.py:1232 kpi/views.py:1780
+#: kpi/serializers.py:1284 kpi/views.py:2077
 msgid "place_id is required when place='topic' to validate section parent"
 msgstr "place_id مطلوب عندما يكون place='topic' للتحقق من الأب للقسم"
 
-#: kpi/serializers.py:1540
+#: kpi/serializers.py:1599
 msgid "Invalid place type. Must be 'main', 'gov', or 'topic'"
 msgstr "نوع المكان غير صالح. يجب أن يكون 'main' أو 'gov' أو 'topic'"
 
-#: kpi/serializers.py:1557
+#: kpi/serializers.py:1616
 msgid "MainPage not found"
 msgstr "الصفحة الرئيسية غير موجودة"
 
-#: kpi/serializers.py:1584
+#: kpi/serializers.py:1643
 msgid "Governorate not found"
 msgstr "المحافظة غير موجودة"
 
-#: kpi/serializers.py:1604
+#: kpi/serializers.py:1663
 msgid "Topic not found"
 msgstr "الموضوع غير موجود"
 
-#: kpi/serializers.py:1623
+#: kpi/serializers.py:1682
 msgid "ContentNode (topic or section) not found or invalid type"
 msgstr " المحتوى (موضوع أو قسم) غير موجودة أو النوع غير صالح"
 
-#: kpi/serializers.py:1685
+#: kpi/serializers.py:1744
 msgid "Maximum of 8 KPI With Trends allowed per place per topic. "
 msgstr "يُسمح بحد أقصى 8 مؤشرات أداء رئيسية مع اتجاهات لكل مكان لكل موضوع."
 
-#: kpi/utils.py:450 kpi/views.py:1225 kpi/views.py:1684
+#: kpi/utils.py:450 kpi/views.py:1479 kpi/views.py:1963
 msgid "This field is required."
 msgstr "هذا الحقل مطلوب."
 
@@ -1377,13 +1398,46 @@ msgstr "لا يمكن توفير place_id و gov_code معًا. استخدم أ�
 msgid "Either place_id or gov_code is required when place='gov'"
 msgstr "إما place_id أو gov_code مطلوب عندما يكون place='gov'"
 
-#: kpi/views.py:276
+#: kpi/views.py:241
+msgid ""
+"Cannot update KPI while it is in workflow review. Withdraw or cancel the "
+"workflow first."
+msgstr "لا يمكن تعديل المؤشر أثناء مراجعته ضمن سير العمل. يرجى سحب الطلب أو إلغاء سير العمل أولاً."
+
+#: kpi/views.py:279
+msgid ""
+"Cannot delete KPI while it is in workflow review. Cancel or withdraw the "
+"workflow first."
+msgstr "لا يمكن حذف المؤشر أثناء مراجعته ضمن سير العمل. يرجى إلغاء أو سحب سير العمل أولاً."
+
+#: kpi/views.py:313
+#, fuzzy
+#| msgid "Topic not found"
+msgid "KPI not found."
+msgstr "المؤشر غير موجود."
+
+#: kpi/views.py:323
+msgid "KPI submitted to workflow successfully."
+msgstr "تم إرسال المؤشر إلى سير العمل بنجاح."
+
+
+#: kpi/views.py:352
+#, fuzzy
+#| msgid "KPI With Trends"
+msgid "KPI With Trends not found."
+msgstr "  غير متوفر مؤشر الأداء الرئيسي مع الاتجاهات"
+
+#: kpi/views.py:362
+msgid "KPI With Trends submitted to workflow successfully."
+msgstr "تم إرسال المؤشر مع الاتجاهات إلى سير العمل بنجاح."
+
+#: kpi/views.py:429
 msgid ""
 "Failed to preview KPI, it could be a technical issue or the chart is deleted."
 msgstr ""
 "فشل في معاينة مؤشر الأداء الرئيسي، قد تكون هناك مشكلة تقنية أو تم حذف المخطط."
 
-#: kpi/views.py:352 kpi/views.py:390
+#: kpi/views.py:505 kpi/views.py:543
 msgid ""
 "Failed to refresh KPI snapshot, it could be a technical issue or the chart "
 "is deleted."
@@ -1391,20 +1445,33 @@ msgstr ""
 "فشل في تحديث لقطة مؤشر الأداء الرئيسي، قد تكون هناك مشكلة تقنية أو تم حذف "
 "المخطط."
 
-#: kpi/views.py:1237
+#: kpi/views.py:898
+msgid ""
+"Cannot update KPI With Trends while it is in workflow review. Withdraw or "
+"cancel the workflow first."
+msgstr "لا يمكن تعديل المؤشر مع الاتجاهات أثناء مراجعته ضمن سير العمل. يرجى سحب الطلب أو إلغاء سير العمل أولاً."
+
+#: kpi/views.py:938
+msgid ""
+"Cannot delete KPI With Trends while it is in workflow review. Cancel or "
+"withdraw the workflow first."
+msgstr "لا يمكن حذف المؤشر مع الاتجاهات أثناء مراجعته ضمن سير العمل. يرجى إلغاء أو سحب سير العمل أولاً."
+
+
+#: kpi/views.py:1491
 msgid "Must be a valid integer."
 msgstr "يجب أن يكون عددًا صحيحًا صالحًا."
 
-#: kpi/views.py:1259
+#: kpi/views.py:1513
 #, python-brace-format
 msgid "Chart must be of type 'big_number'. Found type: {chart_type}"
 msgstr "يجب أن يكون المخطط من نوع 'big_number'. النوع الموجود: {chart_type}"
 
-#: kpi/views.py:1279
+#: kpi/views.py:1533
 msgid "Chart not found in Superset or could not be accessed."
 msgstr "المخطط غير موجود في Superset أو لا يمكن الوصول إليه."
 
-#: kpi/views.py:1299
+#: kpi/views.py:1553
 msgid ""
 "Failed to fetch chart data. The chart may be deleted or have invalid query "
 "context."
@@ -1412,17 +1479,17 @@ msgstr ""
 "فشل في جلب بيانات المخطط. قد يكون المخطط محذوفًا أو لديه سياق استعلام غير "
 "صالح."
 
-#: kpi/views.py:1319
+#: kpi/views.py:1573
 msgid ""
 "Failed to fetch chart data. It could be a technical issue or the chart is "
 "deleted."
 msgstr "فشل في جلب بيانات المخطط. قد تكون هناك مشكلة تقنية أو تم حذف المخطط."
 
-#: kpi/views.py:1753
+#: kpi/views.py:2050
 msgid "For Main Page and Governorate, topic_id must be a topic "
 msgstr "للصفحة الرئيسية والمحافظة، يجب أن يكون topic_id موضوعًا"
 
-#: kpi/views.py:1767
+#: kpi/views.py:2064
 msgid "For Topic detail pages, topic_id must be a section "
 msgstr "لصفحات تفاصيل الموضوع، يجب أن يكون topic_id قسمًا"
 
@@ -1467,6 +1534,7 @@ msgid "Is Published"
 msgstr "تم النشر"
 
 #: superset_integration/models.py:73 superset_integration/models.py:147
+#: workflow/models.py:598
 msgid "Dataset"
 msgstr "مجموعة البيانات"
 
@@ -1490,7 +1558,7 @@ msgstr "معرف لوحة تحكم Superset"
 msgid "Embed UUID"
 msgstr "معرف التضمين UUID"
 
-#: superset_integration/models.py:207
+#: superset_integration/models.py:207 workflow/models.py:599
 msgid "Dashboard"
 msgstr "لوحة التحكم"
 
@@ -1543,6 +1611,284 @@ msgstr "الأعمدة التالية غير موجودة في selected_columns 
 #: superset_integration/serializers.py:352
 msgid "Available columns: "
 msgstr "الأعمدة المتاحة: "
+
+##: workflow/models.py:24
+msgid ""
+"Workflow version. Increment when workflow structure changes (steps added/"
+"removed/reordered). New submissions use the latest version; existing "
+"instances stay locked to their submission version."
+msgstr "إصدار سير العمل. يتم زيادته عند تغيير هيكل سير العمل (إضافة/حذف/إعادة ترتيب الخطوات). تستخدم الطلبات الجديدة أحدث إصدار، بينما تظل الحالات الحالية مرتبطة بإصدارها عند الإرسال."
+
+#: workflow/models.py:73
+msgid "Complete Application"
+msgstr "استكمال الطلب"
+
+#: workflow/models.py:74
+msgid "Step"
+msgstr "خطوة"
+
+#: workflow/models.py:75 workflow/models.py:509
+msgid "Return to Submitter"
+msgstr "إرجاع إلى المُرسِل"
+
+#: workflow/models.py:81
+msgid "Approved"
+msgstr "تمت الموافقة"
+
+#: workflow/models.py:82 workflow/models.py:150
+msgid "Cancelled"
+msgstr "ملغي"
+
+#: workflow/models.py:83 workflow/models.py:151
+msgid "Rejected"
+msgstr "مرفوض"
+
+#: workflow/models.py:123 workflow/serializers.py:188
+msgid ""
+"Next step cannot be the same as the current step. This would create a "
+"circular reference."
+msgstr "لا يمكن أن تكون الخطوة التالية هي نفسها الخطوة الحالية. سيؤدي ذلك إلى إنشاء مرجع دائري."
+
+#: workflow/models.py:145
+msgid "Draft"
+msgstr "مسودة"
+
+#: workflow/models.py:146
+msgid "Submitted"
+msgstr "تم الإرسال"
+
+#: workflow/models.py:148
+msgid "Paused"
+msgstr "موقوف مؤقتًا"
+
+#: workflow/models.py:153
+msgid "Archived"
+msgstr "مؤرشف"
+
+#: workflow/models.py:172
+msgid "Workflow version at submission time (locked)."
+msgstr "إصدار سير العمل وقت الإرسال (مقفل)."
+
+#: workflow/models.py:180
+msgid "Current step execution (frozen snapshot for versioning)"
+msgstr "تنفيذ الخطوة الحالية (لقطة ثابتة لأغراض الإصدارات)"
+
+#: workflow/models.py:214
+msgid "Unassigned"
+msgstr "غير مُعيَّن"
+
+#: workflow/models.py:215 workflow/models.py:506
+msgid "Assigned"
+msgstr "مُعيَّن"
+
+#: workflow/models.py:303
+msgid "Pending"
+msgstr "قيد الانتظار"
+
+#: workflow/models.py:304
+msgid "In Progress"
+msgstr "قيد التنفيذ"
+
+#: workflow/models.py:328
+msgid "Step reference (null for submitter steps)"
+msgstr "مرجع الخطوة (يكون فارغًا لخطوات المُرسِل)"
+
+#: workflow/models.py:345
+msgid "Whether this is a special step for the submitter (returned items)"
+msgstr "ما إذا كانت هذه خطوة خاصة بالمُرسِل (العناصر المُعادة)"
+
+#: workflow/models.py:350
+msgid "Order of step in workflow at submission time"
+msgstr "ترتيب الخطوة في سير العمل وقت الإرسال"
+
+#: workflow/models.py:439
+msgid "Step execution this action belongs to"
+msgstr "تنفيذ الخطوة التي ينتمي إليها هذا الإجراء"
+
+#: workflow/models.py:447
+msgid "Original action reference (for audit)"
+msgstr "مرجع الإجراء الأصلي (لأغراض التدقيق)"
+
+#: workflow/models.py:453
+msgid "Action name in English (frozen)"
+msgstr "اسم الإجراء بالإنجليزية (ثابت)"
+
+#: workflow/models.py:457
+msgid "Action name in Arabic (frozen)"
+msgstr "اسم الإجراء بالعربية (ثابت)"
+
+#: workflow/models.py:462
+msgid "Action type (frozen)"
+msgstr "نوع الإجراء (ثابت)"
+
+#: workflow/models.py:467
+msgid "Action status (frozen)"
+msgstr "حالة الإجراء (ثابت)"
+
+#: workflow/models.py:477
+msgid "Next step execution (frozen reference)"
+msgstr "تنفيذ الخطوة التالية (مرجع ثابت)"
+
+#: workflow/models.py:499
+msgid "Workflow Started"
+msgstr "تم بدء سير العمل"
+
+#: workflow/models.py:500
+msgid "Step Started"
+msgstr "تم بدء الخطوة"
+
+#: workflow/models.py:501
+msgid "Step Completed"
+msgstr "تم إكمال الخطوة"
+
+#: workflow/models.py:502
+msgid "Step Failed"
+msgstr "فشل تنفيذ الخطوة"
+
+#: workflow/models.py:503
+msgid "Transition Executed"
+msgstr "تم تنفيذ الانتقال"
+
+#: workflow/models.py:504
+msgid "Form Submitted"
+msgstr "تم إرسال النموذج"
+
+#: workflow/models.py:505
+msgid "Status Changed"
+msgstr "تم تغيير الحالة"
+
+#: workflow/models.py:507
+msgid "Released"
+msgstr "تم التحرير"
+
+#: workflow/models.py:508
+msgid "Note Added"
+msgstr "تمت إضافة ملاحظة"
+
+#: workflow/models.py:533
+msgid "User who performed this action"
+msgstr "المستخدم الذي نفّذ هذا الإجراء"
+
+#: workflow/models.py:547
+msgid "The action execution (frozen snapshot) that was taken"
+msgstr "تنفيذ الإجراء (لقطة ثابتة) الذي تم اتخاذه"
+
+#: workflow/models.py:556
+msgid "Notes added by reviewer when taking this action"
+msgstr "ملاحظات أضافها المراجع عند اتخاذ هذا الإجراء"
+
+#: workflow/models.py:621
+msgid "Content type identifier (kpi, dataset, topic, etc.)"
+msgstr "معرّف نوع المحتوى (مؤشر، مجموعة بيانات، موضوع، إلخ)"
+
+#: workflow/models.py:627
+msgid "Default workflow for this content type"
+msgstr "سير العمل الافتراضي لهذا النوع من المحتوى"
+
+#: workflow/models.py:636
+msgid "Content Workflow Mapping"
+msgstr "ربط المحتوى بسير العمل"
+
+#: workflow/models.py:637
+msgid "Content Workflow Mappings"
+msgstr "روابط المحتوى بسير العمل"
+
+#: workflow/serializers.py:66
+msgid "Cannot change workflow after step creation."
+msgstr "لا يمكن تغيير سير العمل بعد إنشاء الخطوة."
+
+#: workflow/serializers.py:96
+msgid ""
+"Only one step can be initial per workflow. Please set another step as non-"
+"initial first."
+msgstr "يمكن تعيين خطوة ابتدائية واحدة فقط لكل سير عمل. يرجى تعيين خطوة أخرى كغير ابتدائية أولاً."
+
+#: workflow/serializers.py:203
+msgid "Human-readable content type name"
+msgstr "اسم نوع المحتوى بصيغة مقروءة"
+
+#: workflow/serializers.py:246
+msgid "Cannot assign an inactive workflow. Please activate the workflow first."
+msgstr "لا يمكن تعيين سير عمل غير نشط. يرجى تفعيل سير العمل أولاً."
+
+#: workflow/services.py:80
+msgid "No workflow mapping found for content type."
+msgstr "لم يتم العثور على ربط بسير العمل لهذا النوع من المحتوى."
+
+#: workflow/services.py:85
+msgid "Workflow is inactive."
+msgstr "سير العمل غير نشط."
+
+#: workflow/services.py:106
+msgid "Workflow instance already exists for this content."
+msgstr "توجد حالة سير عمل بالفعل لهذا المحتوى."
+
+#: workflow/services.py:113
+msgid "Workflow has no initial step."
+msgstr "سير العمل لا يحتوي على خطوة ابتدائية."
+
+#: workflow/services.py:283
+msgid "Workflow instance is not assigned."
+msgstr "حالة سير العمل غير مُعيَّنة."
+
+#: workflow/services.py:289
+msgid "Only the assigned reviewer can unclaim."
+msgstr "فقط المراجع المُعيَّن يمكنه إلغاء التعيين."
+
+#: workflow/services.py:298
+msgid "Cannot unclaim a completed workflow instance."
+msgstr "لا يمكن إلغاء تعيين حالة سير عمل مكتملة."
+
+#: workflow/services.py:328
+msgid "Workflow instance is already assigned."
+msgstr "حالة سير العمل مُعيَّنة بالفعل."
+
+#: workflow/services.py:341
+msgid "Only the submitter can claim this item."
+msgstr "فقط المُرسِل يمكنه استلام هذا العنصر."
+
+#: workflow/services.py:353
+msgid "User does not have the required role for this step."
+msgstr "المستخدم لا يملك الدور المطلوب لهذه الخطوة."
+
+#: workflow/services.py:442
+msgid "Workflow is not in submitter step. Cannot resubmit."
+msgstr "سير العمل ليس في خطوة المُرسِل. لا يمكن إعادة الإرسال."
+
+#: workflow/services.py:448
+msgid "Only the submitter can resubmit this workflow."
+msgstr "فقط المُرسِل يمكنه إعادة إرسال سير العمل هذا."
+
+#: workflow/services.py:466
+msgid "Initial step execution not found. Cannot resubmit."
+msgstr "لم يتم العثور على تنفيذ الخطوة الابتدائية. لا يمكن إعادة الإرسال."
+
+#: workflow/services.py:519
+msgid "Only the assigned reviewer can take action."
+msgstr "فقط المراجع المُعيَّن يمكنه اتخاذ إجراء."
+
+#: workflow/services.py:536
+msgid "Action not found for current step."
+msgstr "لم يتم العثور على إجراء للخطوة الحالية."
+
+#: workflow/services.py:543
+msgid "Current step execution not found."
+msgstr "لم يتم العثور على تنفيذ الخطوة الحالية."
+
+#: workflow/services.py:593
+msgid "Unsupported action type."
+msgstr "نوع إجراء غير مدعوم."
+
+#: workflow/views.py:129
+msgid ""
+"Cannot delete workflow with active instances. Please complete, cancel, or "
+"delete all active workflow instances first."
+msgstr "لا يمكن حذف سير عمل يحتوي على حالات نشطة. يرجى إكمال أو إلغاء أو حذف جميع حالات سير العمل النشطة أولاً."
+
+#: workflow/views.py:187
+msgid "Cannot delete initial step. Please set another step as initial first."
+msgstr "لا يمكن حذف الخطوة الابتدائية. يرجى تعيين خطوة أخرى كابتدائية أولاً."
+
 
 #, fuzzy
 #~| msgid ""

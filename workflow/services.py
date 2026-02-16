@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError
 
-from content.models import ContentNode, Governorate, MainPage
+from content.models import ContentNode, Governorate, MainPage, SectionMetadata, TopicMetadata
 from kpi.models import KPI, KPIPlacement, KPIWithTrends, KPIWithTrendsPlacement
 from superset_integration.models import Dashboard, Dataset
 from workflow.models import (
@@ -779,9 +779,99 @@ def create_kpi_with_trends_version_for_update(
     return new_kpi_with_trends
 
 
+def _build_content_node_payload_from_instance(
+    instance: ContentNode,
+) -> dict[str, Any]:
+    """Build a ContentNode payload from an existing instance."""
+    return {
+        "name_en": instance.name_en,
+        "name_ar": instance.name_ar,
+        "description_en": instance.description_en,
+        "description_ar": instance.description_ar,
+        "metadata": instance.metadata,
+        "parent": instance.parent_id,
+    }
+
+
+def _clone_content_node_metadata(
+    source: ContentNode,
+    target: ContentNode,
+) -> None:
+    """Clone topic/section metadata from source node to target node."""
+    if source.type == "topic" and hasattr(source, "topic_meta"):
+        TopicMetadata.objects.update_or_create(
+            node=target,
+            defaults={
+                "icon": source.topic_meta.icon,
+            },
+        )
+    elif source.type == "section" and hasattr(source, "section_meta"):
+        SectionMetadata.objects.update_or_create(
+            node=target,
+            defaults={
+                "icon": source.section_meta.icon,
+            },
+        )
+
+
+def _reparent_children_to_new_version(
+    old_parent: ContentNode,
+    new_parent: ContentNode,
+) -> None:
+    """Move direct children from old parent version to new parent version."""
+    ContentNode.objects.filter(parent=old_parent).update(parent=new_parent)
+
+
+@transaction.atomic
+def create_content_node_version_for_update(
+    instance: ContentNode,
+    user: Any,
+    validated_data: dict[str, Any],
+    request: Any | None = None,
+) -> ContentNode:
+    """Create a new ContentNode version for updates to published content."""
+    from content.serializers import ContentNodeCreateSerializer
+
+    payload = _build_content_node_payload_from_instance(instance)
+    payload.update(validated_data)
+
+    if request is None:
+
+        class MockRequest:
+            def __init__(self: "MockRequest", user: Any) -> None:
+                self.user = user
+
+        request = MockRequest(user)
+
+    serializer = ContentNodeCreateSerializer(
+        data=payload,
+        context={
+            "request": request,
+            "node_type": instance.type,
+        },
+    )
+    serializer.is_valid(raise_exception=True)
+    new_node = serializer.save(
+        type=instance.type,
+        parent=instance.parent,
+    )
+
+    new_node.previous_version = instance
+    new_node.version_number = instance.version_number + 1
+    new_node.is_archived = False
+    new_node.save(
+        update_fields=["previous_version", "version_number", "is_archived"],
+    )
+
+    _clone_content_node_metadata(instance, new_node)
+    _reparent_children_to_new_version(instance, new_node)
+    submit_content_to_workflow(new_node, user)
+    return new_node
+
+
 def publish_content_version(content_object: Any) -> None:
     """Archive previous version when a new version is approved."""
-    if isinstance(content_object, (KPI, KPIWithTrends)):
+    if isinstance(content_object, (KPI, KPIWithTrends, ContentNode)):
         previous_version = content_object.previous_version
         if not previous_version:
             return

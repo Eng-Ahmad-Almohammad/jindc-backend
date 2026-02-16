@@ -448,9 +448,9 @@ class WorkflowReviewDetailSerializer(serializers.ModelSerializer):
             return DashboardSerializer(content).data
 
         elif content_type == "contentnode":
-            from content.serializers import ContentNodeSerializer
+            from content.serializers import ContentNodeDetailSerializer
 
-            return ContentNodeSerializer(content).data
+            return ContentNodeDetailSerializer(content).data
 
         # Fallback for unknown types
         return {"id": str(content.id), "type": content_type}

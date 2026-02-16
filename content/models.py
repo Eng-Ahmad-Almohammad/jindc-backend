@@ -1,10 +1,14 @@
 """Content app models for hierarchical content structure, metadata."""
 
+from django.apps import apps
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from core.models import BaseModel, MultiLangMixin
+from identity.models import User
+from workflow.models import WorkflowExecutionStatusChoices
 
 # ============================================================
 # =============== Hierarchy: Topic / Section / Folder ========
@@ -30,6 +34,32 @@ class ContentNode(MultiLangMixin, BaseModel):
         verbose_name=_("Parent Node"),
     )
     metadata = models.JSONField(_("Metadata"), default=dict, blank=True)
+    # Content versioning
+    previous_version = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="next_versions",
+        help_text=_("Previous published version of this content node"),
+    )
+    version_number = models.IntegerField(
+        default=1,
+        help_text=_(
+            "Version number (increments for each update of published content)",
+        ),
+    )
+    is_archived = models.BooleanField(
+        default=False,
+        help_text=_("Whether this version is archived (replaced by newer version)"),
+    )
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="contentnode_created_by",
+    )
 
     class Meta:
         """Meta options."""
@@ -52,6 +82,47 @@ class ContentNode(MultiLangMixin, BaseModel):
     def __str__(self: "ContentNode") -> str:
         """Return string representation."""
         return f"{self.get_type_display()} - {self.name_en}"
+
+    @property
+    def is_published(self: "ContentNode") -> bool:
+        """Check if ContentNode is published via workflow."""
+        workflow_instance_model = apps.get_model("workflow", "WorkflowInstance")
+        try:
+            instance = workflow_instance_model.objects.get(
+                content_type=ContentType.objects.get_for_model(ContentNode),
+                object_id=str(self.id),
+            )
+            return instance.status == WorkflowExecutionStatusChoices.COMPLETED
+        except workflow_instance_model.DoesNotExist:
+            return False
+
+    @property
+    def workflow_status(self: "ContentNode") -> str | None:
+        """Get workflow status if exists."""
+        workflow_instance_model = apps.get_model("workflow", "WorkflowInstance")
+        try:
+            instance = workflow_instance_model.objects.get(
+                content_type=ContentType.objects.get_for_model(ContentNode),
+                object_id=str(self.id),
+            )
+            return instance.status
+        except workflow_instance_model.DoesNotExist:
+            return None
+
+    def get_latest_published_version(self: "ContentNode") -> "ContentNode | None":
+        """Get the latest published version (may be self or a newer version)."""
+        newer_versions = self.next_versions.filter(is_archived=False).order_by(
+            "-version_number",
+        )
+
+        for version in newer_versions:
+            if version.is_published:
+                return version.get_latest_published_version()
+
+        if self.is_published:
+            return self
+
+        return None
 
 
 # ============================================================

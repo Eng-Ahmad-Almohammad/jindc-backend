@@ -1,8 +1,11 @@
 """FilterSets for content app models."""
 
 import django_filters
+from django.db.models import Q, QuerySet
 
-from .models import Governorate
+from workflow.utils import filter_queryset_by_workflow_status
+
+from .models import ContentNode, Governorate
 
 
 class GovernorateFilter(django_filters.FilterSet):
@@ -19,3 +22,58 @@ class GovernorateFilter(django_filters.FilterSet):
 
         model = Governorate
         fields = ["code"]
+
+
+class ContentNodeAdminFilter(django_filters.FilterSet):
+    """Admin filters for ContentNode endpoints."""
+
+    search = django_filters.CharFilter(method="filter_search")
+    workflow_status = django_filters.ChoiceFilter(
+        method="filter_by_workflow_status",
+        choices=[
+            ("published", "Published"),
+            ("draft", "Draft"),
+            ("submitted", "Submitted"),
+            ("under_review", "Under Review"),
+            ("rejected", "Rejected"),
+        ],
+    )
+    type = django_filters.ChoiceFilter(
+        field_name="type",
+        choices=ContentNode.TYPE_CHOICES,
+    )
+
+    class Meta:
+        """Meta options."""
+
+        model = ContentNode
+        fields = [
+            "search",
+            "workflow_status",
+            "type",
+        ]
+
+    def filter_search(
+        self: "ContentNodeAdminFilter",
+        queryset: QuerySet[ContentNode],
+        name: str,
+        value: str,
+    ) -> QuerySet[ContentNode]:
+        """Filter by search term across multilingual name/description."""
+        if not value:
+            return queryset
+        return queryset.filter(
+            Q(name_en__icontains=value)
+            | Q(name_ar__icontains=value)
+            | Q(description_en__icontains=value)
+            | Q(description_ar__icontains=value),
+        )
+
+    def filter_by_workflow_status(
+        self: "ContentNodeAdminFilter",
+        queryset: QuerySet[ContentNode],
+        name: str,
+        value: str,
+    ) -> QuerySet[ContentNode]:
+        """Filter ContentNodes by workflow status."""
+        return filter_queryset_by_workflow_status(ContentNode, queryset, value)
