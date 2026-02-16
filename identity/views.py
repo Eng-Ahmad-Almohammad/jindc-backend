@@ -1,12 +1,15 @@
 """Views for identity app."""
 
+import hashlib
 import logging
+import time
 from contextlib import suppress
 from urllib.parse import urlencode
 
 import requests
 from django.conf import settings
 from django.contrib.auth import logout as django_logout
+from django.core.cache import cache
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from rest_framework import status
@@ -15,7 +18,9 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenRefreshView as BaseTokenRefreshView
 
 from identity.adapters import _get_keycloak_refresh_token_from_redis
 from identity.models import ProvidersChoices
@@ -28,6 +33,121 @@ from identity.serializers import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Cache-based deduplication constants
+_REFRESH_CACHE_TIMEOUT = 5  # Seconds to cache a successful refresh result
+_REFRESH_LOCK_TIMEOUT = 10  # Seconds before the lock auto-expires (prevents deadlocks)
+_REFRESH_POLL_ATTEMPTS = 10  # Number of poll attempts while waiting for another request
+_REFRESH_POLL_INTERVAL = 0.1  # Seconds between poll attempts (total wait ≈ 1 second)
+
+
+class TokenRefreshView(BaseTokenRefreshView):
+    """Custom token refresh view with cache-based deduplication.
+
+    Prevents race conditions when multiple frontend requests try to refresh with the
+    same token simultaneously.  Uses a cache lock so that only the first request
+    performs the actual refresh; concurrent requests wait briefly and receive the
+    same new tokens.
+
+    Flow:
+        1. Hash the incoming refresh token → deterministic cache keys.
+        2. If a cached result already exists → return it immediately.
+        3. Try to acquire an atomic lock (``cache.add``).
+           - Acquired → perform the refresh, cache the result, release the lock.
+           - Not acquired → poll the cache for up to ~1 s, return the cached result
+             once available.  If the first request failed, fall through to a normal
+             refresh attempt.
+    """
+
+    def post(
+        self: "TokenRefreshView",
+        request: Request,
+        *args: object,
+        **kwargs: object,
+    ) -> Response:
+        """Handle token refresh with deduplication for concurrent requests."""
+        # Extract the raw refresh token from the request body or cookie
+        refresh_token = request.data.get("refresh") or request.COOKIES.get(
+            "refresh_token",
+        )
+
+        if not refresh_token:
+            # No token found – delegate to the parent so it returns the proper
+            # validation error (400 – "refresh" field required).
+            return super().post(request, *args, **kwargs)
+
+        # Derive deterministic cache keys from the token
+        token_hash = hashlib.sha256(refresh_token.encode()).hexdigest()
+        cache_key = f"token_refresh:{token_hash}"
+        lock_key = f"token_refresh_lock:{token_hash}"
+
+        # Fast path: another request already refreshed this token recently
+        cached_result = cache.get(cache_key)
+        if cached_result is not None:
+            logger.debug(
+                "Returning cached refresh result for token hash %s",
+                token_hash[:8],
+            )
+            return Response(cached_result, status=status.HTTP_200_OK)
+
+        # Try to acquire the lock (atomic – only one request can succeed)
+        lock_acquired = cache.add(lock_key, True, timeout=_REFRESH_LOCK_TIMEOUT)
+
+        if not lock_acquired:
+            # Another request holds the lock – wait for its result
+            logger.debug(
+                "Refresh in progress for token hash %s, waiting…",
+                token_hash[:8],
+            )
+            for attempt in range(_REFRESH_POLL_ATTEMPTS):
+                time.sleep(_REFRESH_POLL_INTERVAL)
+                cached_result = cache.get(cache_key)
+                if cached_result is not None:
+                    logger.debug(
+                        "Got cached result after %d poll(s) for token hash %s",
+                        attempt + 1,
+                        token_hash[:8],
+                    )
+                    return Response(cached_result, status=status.HTTP_200_OK)
+
+            # Timed out waiting – the first request may have failed; fall through
+            # and attempt a normal refresh.
+            logger.warning(
+                "No cached result after polling for token hash %s, proceeding with refresh",
+                token_hash[:8],
+            )
+
+        # Perform the actual refresh (only the lock holder normally reaches here)
+        try:
+            response = super().post(request, *args, **kwargs)
+
+            # Cache a successful result so concurrent requests can pick it up
+            if response.status_code == status.HTTP_200_OK:
+                cache.set(cache_key, response.data, timeout=_REFRESH_CACHE_TIMEOUT)
+                logger.debug(
+                    "Cached refresh result for token hash %s",
+                    token_hash[:8],
+                )
+
+            return response
+
+        except TokenError:
+            # The token may have been blacklisted by the first concurrent request
+            # that already succeeded – check the cache before giving up.
+            cached_result = cache.get(cache_key)
+            if cached_result is not None:
+                logger.info(
+                    "Token refresh failed but found cached result from concurrent "
+                    "request for token hash %s",
+                    token_hash[:8],
+                )
+                return Response(cached_result, status=status.HTTP_200_OK)
+            raise
+
+        finally:
+            # Release the lock (safe even if we never acquired it)
+            if lock_acquired:
+                cache.delete(lock_key)
 
 
 def _perform_keycloak_backchannel_logout(refresh_token: str) -> None:

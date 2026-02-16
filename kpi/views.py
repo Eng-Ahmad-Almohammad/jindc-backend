@@ -1621,10 +1621,13 @@ class KPIWithTrendsPublicDetailView(RetrieveAPIView):
     - Only returns published latest versions of KPI With Trends
     """
 
-    queryset = get_latest_published_versions(KPIWithTrends)
     lookup_field = "id"
     permission_classes = [AllowAny]
     throttle_classes = []
+
+    def get_queryset(self: "KPIWithTrendsPublicDetailView") -> Any:
+        """Return only latest published KPI With Trends versions."""
+        return get_latest_published_versions(KPIWithTrends)
 
     def get(
         self: "KPIWithTrendsPublicDetailView",
