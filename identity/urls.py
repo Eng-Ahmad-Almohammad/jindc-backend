@@ -1,7 +1,6 @@
 """URL configuration for identity app."""
 
 from django.urls import include, path
-from rest_framework_simplejwt.views import TokenRefreshView
 
 from identity.permission_views import (
     BulkUserRoleAssignmentView,
@@ -20,6 +19,7 @@ from identity.permission_views import (
 from identity.views import (
     KeycloakLogoutView,
     KeycloakSSOLogoutView,
+    TokenRefreshView,
     keycloak_oauth_callback,
     user_identities,
     user_profile,

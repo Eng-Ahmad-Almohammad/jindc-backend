@@ -97,6 +97,13 @@ Retrieve all calendar events with optional recurrence expansion and filtering. W
   - Filter by recurrence type
   - Valid values: `no_repeat`, `yearly`, `quarterly`, `monthly`
 
+- `search` (String, optional)
+  - Search term to filter events by name
+  - Searches in both Arabic (`name_ar`) and English (`name_en`) event names
+  - Case-insensitive partial match
+  - Returns events where the search term appears in either name field
+  - Error codes: None (empty string is ignored)
+
 #### Pagination Parameters:
 
 - `limit` (Integer, optional)
@@ -115,7 +122,10 @@ Retrieve all calendar events with optional recurrence expansion and filtering. W
 - `GET /events/?from_date=2026-01-01T00:00:00Z&to_date=2026-12-31T23:59:59Z` - Get events with recurrence expansion for 2026
 - `GET /events/?topic=01JDQK0001TOPIC0000000001` - Get events for a specific topic
 - `GET /events/?recurrence=yearly` - Get only yearly recurring events
+- `GET /events/?search=conference` - Search for events with "conference" in the name (Arabic or English)
+- `GET /events/?search=مؤتمر` - Search for events with "مؤتمر" in the Arabic name
 - `GET /events/?from_date=2026-01-01T00:00:00Z&to_date=2026-12-31T23:59:59Z&limit=10&offset=0` - Get paginated occurrences
+- `GET /events/?search=meeting&topic=01JDQK0001TOPIC0000000001` - Search for events by name and filter by topic
 
 **Response (200 OK) - With date range (recurrence expansion):**
 
@@ -334,6 +344,7 @@ Same as the public list endpoint:
 - `topic` (String, optional) - Filter by topic ID
 - `section` (String, optional) - Filter by section ID
 - `recurrence` (String, optional) - Filter by recurrence type
+- `search` (String, optional) - Search in event names (Arabic and English)
 - `limit` (Integer, optional) - Maximum number of results to return
 - `offset` (Integer, optional, default: 0) - Number of results to skip
 
@@ -850,7 +861,65 @@ fetch(`/api/v1/calendar/events/?topic=${topicId}`)
   });
 ```
 
-### 3. Get Events for a Specific Month with Recurrence Expansion
+### 2b. Search Events by Name
+
+```javascript
+const searchTerm = "conference";
+
+fetch(`/api/v1/calendar/events/?search=${encodeURIComponent(searchTerm)}`)
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log(`Found ${data.data.results.length} events matching "${searchTerm}"`);
+      data.data.results.forEach((event) => {
+        console.log(`Event: ${event.name_en} / ${event.name_ar}`);
+      });
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+### 2c. Search Events with Combined Filters
+
+```javascript
+const searchTerm = "meeting";
+const topicId = "01JDQK0001TOPIC0000000001";
+
+fetch(`/api/v1/calendar/events/?search=${encodeURIComponent(searchTerm)}&topic=${topicId}`)
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log(`Found ${data.data.results.length} events matching "${searchTerm}" in topic`);
+      data.data.results.forEach((event) => {
+        console.log(`Event: ${event.name_en}`);
+      });
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+### 3. Search Events by Arabic Name
+
+```javascript
+const searchTerm = "مؤتمر";
+
+fetch(`/api/v1/calendar/events/?search=${encodeURIComponent(searchTerm)}`)
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log(`Found ${data.data.results.length} events matching "${searchTerm}"`);
+      data.data.results.forEach((event) => {
+        console.log(`Event: ${event.name_ar} / ${event.name_en}`);
+      });
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+### 4. Get Events for a Specific Month with Recurrence Expansion
 
 ```javascript
 // Get all events for August 2026
@@ -906,7 +975,7 @@ fetch("/api/v1/calendar/events/admin/", {
   });
 ```
 
-### 5. Update Calendar Event (Full Update)
+### 6. Update Calendar Event (Full Update)
 
 ```javascript
 const formData = new FormData();
@@ -941,7 +1010,7 @@ fetch(`/api/v1/calendar/events/admin/${eventId}/`, {
   });
 ```
 
-### 6. Partial Update Calendar Event
+### 7. Partial Update Calendar Event
 
 ```javascript
 const formData = new FormData();
@@ -967,7 +1036,7 @@ fetch(`/api/v1/calendar/events/admin/${eventId}/`, {
   });
 ```
 
-### 7. Retrieve Single Event
+### 8. Retrieve Single Event
 
 ```javascript
 const eventId = "01KG2CKS8TC7FNDYXQTT31609W";
@@ -987,7 +1056,7 @@ fetch(`/api/v1/calendar/events/${eventId}/`)
   });
 ```
 
-### 8. Delete Calendar Event
+### 9. Delete Calendar Event
 
 ```javascript
 const token = "your-jwt-token";
@@ -1010,7 +1079,7 @@ fetch(`/api/v1/calendar/events/admin/${eventId}/`, {
   });
 ```
 
-### 9. Get Yearly Recurring Events for Multiple Years
+### 10. Get Yearly Recurring Events for Multiple Years
 
 ```javascript
 // Get yearly events for 2026-2028
@@ -1244,17 +1313,18 @@ fetch(`/api/v1/calendar/events/?from_date=${fromDate}&to_date=${toDate}&recurren
     - Final occurrence generation and filtering happens in Python for precision
     - This approach balances performance with accuracy
 
-17. **URL Encoding**: 
-    - Date parameters in URLs should be URL-encoded (e.g., `+` becomes `%2B`, `:` becomes `%3A`)
-    - Use `encodeURIComponent()` in JavaScript or similar functions in other languages
+18. **URL Encoding**: 
+   - Date parameters in URLs should be URL-encoded (e.g., `+` becomes `%2B`, `:` becomes `%3A`)
+   - Search terms should also be URL-encoded, especially when containing special characters or Arabic text
+   - Use `encodeURIComponent()` in JavaScript or similar functions in other languages
 
-18. **Nested Objects**: 
-    - **GET endpoints** (both public and admin): Return `topic` and `section` as nested objects with `id`, `name_ar`, and `name_en` fields
-    - **POST/PUT/PATCH endpoints** (admin only): Accept `topic` and `section` as their respective ULIDs (strings)
+19. **Nested Objects**: 
+   - **GET endpoints** (both public and admin): Return `topic` and `section` as nested objects with `id`, `name_ar`, and `name_en` fields
+   - **POST/PUT/PATCH endpoints** (admin only): Accept `topic` and `section` as their respective ULIDs (strings)
 
-19. **Asynchronous File Deletion**: 
-    - Image deletion happens asynchronously using Celery tasks
-    - This prevents blocking the API response
-    - Deletion failures are logged but don't affect the operation
+20. **Asynchronous File Deletion**: 
+   - Image deletion happens asynchronously using Celery tasks
+   - This prevents blocking the API response
+   - Deletion failures are logged but don't affect the operation
 
-20. **Ordering**: Events are ordered by `event_date` (ascending) and `created_at` (descending) by default.
+21. **Ordering**: Events are ordered by `event_date` (ascending) and `created_at` (descending) by default.
