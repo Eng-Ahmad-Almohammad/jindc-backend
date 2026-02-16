@@ -6,12 +6,23 @@ from rest_framework_nested import routers
 from .views import (
     ContentTreeRangeView,
     ContentTreeView,
+    FolderAdminListCreateView,
+    FolderAdminRetrieveUpdateDestroyView,
+    FolderSubmitToWorkflowView,
     FolderViewSet,
     GovernorateViewSet,
+    SectionAdminListCreateView,
+    SectionAdminRetrieveUpdateDestroyView,
+    SectionMetadataAdminViewSet,
     SectionMetadataViewSet,
+    SectionSubmitToWorkflowView,
     SectionViewSet,
     StatisticsView,
+    TopicAdminListCreateView,
+    TopicAdminRetrieveUpdateDestroyView,
+    TopicMetadataAdminViewSet,
     TopicMetadataViewSet,
+    TopicSubmitToWorkflowView,
     TopicViewSet,
 )
 
@@ -40,9 +51,79 @@ sections_router.register(
 )
 
 urlpatterns = [
-    # Main router
+    # Flat admin endpoints
+    path(
+        "admin/topics/",
+        TopicAdminListCreateView.as_view(),
+        name="admin-topic-list-create",
+    ),
+    path(
+        "admin/topics/<str:id>/",
+        TopicAdminRetrieveUpdateDestroyView.as_view(),
+        name="admin-topic-detail",
+    ),
+    path(
+        "admin/topics/<str:id>/submit-to-workflow/",
+        TopicSubmitToWorkflowView.as_view(),
+        name="admin-topic-submit-to-workflow",
+    ),
+    path(
+        "admin/sections/",
+        SectionAdminListCreateView.as_view(),
+        name="admin-section-list-create",
+    ),
+    path(
+        "admin/sections/<str:id>/",
+        SectionAdminRetrieveUpdateDestroyView.as_view(),
+        name="admin-section-detail",
+    ),
+    path(
+        "admin/sections/<str:id>/submit-to-workflow/",
+        SectionSubmitToWorkflowView.as_view(),
+        name="admin-section-submit-to-workflow",
+    ),
+    path(
+        "admin/folders/",
+        FolderAdminListCreateView.as_view(),
+        name="admin-folder-list-create",
+    ),
+    path(
+        "admin/folders/<str:id>/",
+        FolderAdminRetrieveUpdateDestroyView.as_view(),
+        name="admin-folder-detail",
+    ),
+    path(
+        "admin/folders/<str:id>/submit-to-workflow/",
+        FolderSubmitToWorkflowView.as_view(),
+        name="admin-folder-submit-to-workflow",
+    ),
+    # Admin metadata endpoints
+    path(
+        "admin/topics/<str:topic_id>/metadata/",
+        TopicMetadataAdminViewSet.as_view({"get": "list", "post": "create"}),
+        name="admin-topic-metadata-list-create",
+    ),
+    path(
+        "admin/topics/<str:topic_id>/metadata/<str:pk>/",
+        TopicMetadataAdminViewSet.as_view(
+            {"get": "retrieve", "put": "update", "patch": "partial_update"},
+        ),
+        name="admin-topic-metadata-detail",
+    ),
+    path(
+        "admin/sections/<str:section_id>/metadata/",
+        SectionMetadataAdminViewSet.as_view({"get": "list", "post": "create"}),
+        name="admin-section-metadata-list-create",
+    ),
+    path(
+        "admin/sections/<str:section_id>/metadata/<str:pk>/",
+        SectionMetadataAdminViewSet.as_view(
+            {"get": "retrieve", "put": "update", "patch": "partial_update"},
+        ),
+        name="admin-section-metadata-detail",
+    ),
+    # Nested routers (now public-only)
     path("", include(router.urls)),
-    # Nested routers
     path("", include(topics_router.urls)),
     path("", include(sections_router.urls)),
     # Tree view

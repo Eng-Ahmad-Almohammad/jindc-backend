@@ -5,16 +5,25 @@ from typing import Any
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import QuerySet
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import serializers, status, viewsets
-from rest_framework.generics import ListCreateAPIView
+from rest_framework.exceptions import ValidationError
+from rest_framework.generics import ListCreateAPIView, RetrieveUpdateDestroyAPIView
+from rest_framework.pagination import LimitOffsetPagination
+from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from identity.permissions import HasPermissionWithContext
+from kpi.permissions import IsOwnerOrReadOnly
 from superset_integration.models import Dashboard, Dataset
+from workflow.models import WorkflowExecutionStatusChoices
+from workflow.services import create_content_node_version_for_update, submit_content_to_workflow
+from workflow.utils import get_latest_published_versions, get_workflow_instance_for_content
 
-from .filters import GovernorateFilter
+from .filters import ContentNodeAdminFilter, GovernorateFilter
 from .models import ContentNode, Governorate, SectionMetadata, TopicMetadata
 from .serializers import (
     ContentNodeCreateSerializer,
@@ -35,10 +44,13 @@ class TopicViewSet(viewsets.ModelViewSet):
         "parent",
         "topic_meta",
     )
+    permission_classes = [AllowAny]
 
     def get_queryset(self: "TopicViewSet") -> QuerySet[ContentNode]:
         """Get queryset with appropriate prefetching based on action."""
         queryset = super().get_queryset().order_by("created_at")
+        # Filter for only published content
+        queryset = get_latest_published_versions(ContentNode, queryset)
         if self.action == "retrieve":
             # Prefetch children hierarchy for detail view
             # Note: Topics don't have parents, so no need to prefetch parent metadata
@@ -69,11 +81,60 @@ class TopicViewSet(viewsets.ModelViewSet):
         """Create a topic (no parent)."""
         serializer.save(type="topic", parent=None)
 
+    def create(
+        self: "TopicViewSet",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Create operation is not allowed for public endpoints."""
+        return Response(
+            {"detail": "Create operation is not allowed for topics."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+    def update(
+        self: "TopicViewSet",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Update operation is not allowed for public endpoints."""
+        return Response(
+            {"detail": "Update operation is not allowed for topics."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+    def partial_update(
+        self: "TopicViewSet",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Partial update operation is not allowed for public endpoints."""
+        return Response(
+            {"detail": "Update operation is not allowed for topics."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+    def destroy(
+        self: "TopicViewSet",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Delete operation is not allowed for public endpoints."""
+        return Response(
+            {"detail": "Delete operation is not allowed for topics."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
 
 class SectionViewSet(viewsets.ModelViewSet):
     """ViewSet for managing sections under topics."""
 
     serializer_class = ContentNodeListSerializer
+    permission_classes = [AllowAny]
 
     def get_queryset(self: "SectionViewSet") -> QuerySet[ContentNode]:
         """Get sections for a specific topic."""
@@ -86,6 +147,8 @@ class SectionViewSet(viewsets.ModelViewSet):
             .select_related("parent", "parent__topic_meta")
             .order_by("created_at")
         )
+        # Filter for only published content
+        queryset = get_latest_published_versions(ContentNode, queryset)
         if self.action == "retrieve":
             # Prefetch children hierarchy for detail view
             queryset = queryset.prefetch_related(
@@ -116,11 +179,60 @@ class SectionViewSet(viewsets.ModelViewSet):
         topic = get_object_or_404(ContentNode, id=topic_id, type="topic")
         serializer.save(type="section", parent=topic)
 
+    def create(
+        self: "SectionViewSet",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Create operation is not allowed for public endpoints."""
+        return Response(
+            {"detail": "Create operation is not allowed for sections."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+    def update(
+        self: "SectionViewSet",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Update operation is not allowed for public endpoints."""
+        return Response(
+            {"detail": "Update operation is not allowed for sections."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+    def partial_update(
+        self: "SectionViewSet",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Partial update operation is not allowed for public endpoints."""
+        return Response(
+            {"detail": "Update operation is not allowed for sections."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+    def destroy(
+        self: "SectionViewSet",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Delete operation is not allowed for public endpoints."""
+        return Response(
+            {"detail": "Delete operation is not allowed for sections."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
 
 class FolderViewSet(viewsets.ModelViewSet):
     """ViewSet for managing folders under sections."""
 
     serializer_class = ContentNodeListSerializer
+    permission_classes = [AllowAny]
 
     def get_queryset(self: "FolderViewSet") -> QuerySet[ContentNode]:
         """Get folders for a specific section."""
@@ -133,6 +245,8 @@ class FolderViewSet(viewsets.ModelViewSet):
             .select_related("parent", "parent__section_meta")
             .order_by("created_at")
         )
+        # Filter for only published content
+        queryset = get_latest_published_versions(ContentNode, queryset)
         if self.action == "retrieve":
             # Prefetch datasets for detail view
             queryset = queryset.prefetch_related("datasets")
@@ -161,6 +275,392 @@ class FolderViewSet(viewsets.ModelViewSet):
         section = get_object_or_404(ContentNode, id=section_id, type="section")
         serializer.save(type="folder", parent=section)
 
+    def create(
+        self: "FolderViewSet",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Create operation is not allowed for public endpoints."""
+        return Response(
+            {"detail": "Create operation is not allowed for folders."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+    def update(
+        self: "FolderViewSet",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Update operation is not allowed for public endpoints."""
+        return Response(
+            {"detail": "Update operation is not allowed for folders."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+    def partial_update(
+        self: "FolderViewSet",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Partial update operation is not allowed for public endpoints."""
+        return Response(
+            {"detail": "Update operation is not allowed for folders."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+    def destroy(
+        self: "FolderViewSet",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Delete operation is not allowed for public endpoints."""
+        return Response(
+            {"detail": "Delete operation is not allowed for folders."},
+            status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+
+class BaseContentNodeTypedView:
+    """Mixin to provide typed ContentNode access for flat endpoints."""
+
+    node_type: str = ""
+
+    def get_node_type(self: "BaseContentNodeTypedView") -> str:
+        """Return expected ContentNode type for the endpoint."""
+        return self.node_type
+
+    def get_typed_queryset(
+        self: "BaseContentNodeTypedView",
+        include_archived: bool = False,
+    ) -> QuerySet[ContentNode]:
+        """Return queryset filtered by configured node type."""
+        queryset = ContentNode.objects.filter(type=self.get_node_type())
+        if not include_archived:
+            queryset = queryset.filter(is_archived=False)
+        return queryset
+
+    def get_typed_object(
+        self: "BaseContentNodeTypedView",
+        object_id: str,
+    ) -> ContentNode:
+        """Get typed ContentNode object or raise not found."""
+        return get_object_or_404(
+            ContentNode,
+            id=object_id,
+            type=self.get_node_type(),
+        )
+
+
+class ContentNodeAdminListCreateView(BaseContentNodeTypedView, ListCreateAPIView):
+    """Flat admin list/create endpoint for a specific ContentNode type."""
+
+    pagination_class = LimitOffsetPagination
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = ContentNodeAdminFilter
+
+    def get_permissions(self: "ContentNodeAdminListCreateView") -> list[BasePermission]:
+        """Return permission classes based on method."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "content.contentnode.read_contentnode",
+                    access_context="EMPLOYEE",
+                ),
+            ]
+        return [
+            HasPermissionWithContext(
+                "content.contentnode.write_contentnode",
+                access_context="EMPLOYEE",
+            ),
+        ]
+
+    def get_queryset(self: "ContentNodeAdminListCreateView") -> QuerySet[ContentNode]:
+        """Return typed queryset for admin list."""
+        return self.get_typed_queryset(include_archived=False).order_by("-created_at")
+
+    def get_serializer_class(
+        self: "ContentNodeAdminListCreateView",
+    ) -> type[serializers.ModelSerializer]:
+        """Return serializer based on request method."""
+        if self.request.method == "POST":
+            return ContentNodeCreateSerializer
+        return ContentNodeListSerializer
+
+    def get_serializer_context(
+        self: "ContentNodeAdminListCreateView",
+    ) -> dict[str, Any]:
+        """Inject node type for create/update validation."""
+        context = super().get_serializer_context()
+        context["node_type"] = self.get_node_type()
+        return context
+
+    def perform_create(
+        self: "ContentNodeAdminListCreateView",
+        serializer: ContentNodeCreateSerializer,
+    ) -> None:
+        """Create typed ContentNode while enforcing parent constraints."""
+        node_type = self.get_node_type()
+        parent = serializer.validated_data.get("parent")
+
+        if node_type == "topic":
+            serializer.save(type=node_type, parent=None)
+            return
+        if node_type == "section":
+            if not parent or parent.type != "topic":
+                raise ValidationError(
+                    {"parent": ["Sections must have a topic parent."]},
+                    code="invalid_parent",
+                )
+            serializer.save(type=node_type, parent=parent)
+            return
+        if node_type == "folder":
+            if not parent or parent.type != "section":
+                raise ValidationError(
+                    {"parent": ["Folders must have a section parent."]},
+                    code="invalid_parent",
+                )
+            serializer.save(type=node_type, parent=parent)
+            return
+        raise ValidationError(
+            {"type": [_("Invalid content node type.")]},
+            code="invalid_type",
+        )
+
+
+class ContentNodeAdminRetrieveUpdateDestroyView(
+    BaseContentNodeTypedView,
+    RetrieveUpdateDestroyAPIView,
+):
+    """Flat admin retrieve/update/delete endpoint for a specific ContentNode type."""
+
+    lookup_field = "id"
+
+    def get_permissions(
+        self: "ContentNodeAdminRetrieveUpdateDestroyView",
+    ) -> list[BasePermission]:
+        """Return permission classes based on action."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "content.contentnode.read_contentnode",
+                    access_context="EMPLOYEE",
+                ),
+            ]
+        return [
+            HasPermissionWithContext(
+                "content.contentnode.write_contentnode",
+                access_context="EMPLOYEE",
+            ),
+            IsOwnerOrReadOnly(),
+        ]
+
+    def get_queryset(
+        self: "ContentNodeAdminRetrieveUpdateDestroyView",
+    ) -> QuerySet[ContentNode]:
+        """Return typed queryset for retrieve/update/delete."""
+        return self.get_typed_queryset(include_archived=False)
+
+    def get_serializer_class(
+        self: "ContentNodeAdminRetrieveUpdateDestroyView",
+    ) -> type[serializers.ModelSerializer]:
+        """Return serializer based on request method."""
+        if self.request.method in ["PUT", "PATCH"]:
+            return ContentNodeCreateSerializer
+        return ContentNodeDetailSerializer
+
+    def get_serializer_context(
+        self: "ContentNodeAdminRetrieveUpdateDestroyView",
+    ) -> dict[str, Any]:
+        """Inject node type for create/update validation."""
+        context = super().get_serializer_context()
+        context["node_type"] = self.get_node_type()
+        return context
+
+    def update(
+        self: "ContentNodeAdminRetrieveUpdateDestroyView",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Update a ContentNode with workflow/versioning guards."""
+        partial = kwargs.pop("partial", False)
+        instance = self.get_object()
+        workflow_instance = get_workflow_instance_for_content(
+            ContentNode,
+            str(instance.id),
+        )
+
+        if workflow_instance:
+            if workflow_instance.status == WorkflowExecutionStatusChoices.COMPLETED:
+                serializer = self.get_serializer(
+                    instance,
+                    data=request.data,
+                    partial=partial,
+                    context={"request": request, "node_type": self.get_node_type()},
+                )
+                serializer.is_valid(raise_exception=True)
+
+                new_node = create_content_node_version_for_update(
+                    instance,
+                    request.user,
+                    serializer.validated_data,
+                    request=request,
+                )
+                detail_serializer = ContentNodeDetailSerializer(new_node)
+                return Response(detail_serializer.data, status=status.HTTP_200_OK)
+
+            if workflow_instance.status in [
+                WorkflowExecutionStatusChoices.SUBMITTED,
+                WorkflowExecutionStatusChoices.ACTIVE,
+                WorkflowExecutionStatusChoices.PAUSED,
+            ]:
+                raise ValidationError(
+                    {
+                        "detail": _(
+                            "Cannot update content node while it is in workflow review. "
+                            "Withdraw or cancel the workflow first.",
+                        ),
+                    },
+                    code="workflow_active",
+                )
+
+        serializer = self.get_serializer(
+            instance,
+            data=request.data,
+            partial=partial,
+            context={"request": request, "node_type": self.get_node_type()},
+        )
+        serializer.is_valid(raise_exception=True)
+        updated_instance = serializer.save()
+        detail_serializer = ContentNodeDetailSerializer(updated_instance)
+        return Response(detail_serializer.data)
+
+    def destroy(
+        self: "ContentNodeAdminRetrieveUpdateDestroyView",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Delete ContentNode only when not actively in workflow review."""
+        instance = self.get_object()
+        workflow_instance = get_workflow_instance_for_content(
+            ContentNode,
+            str(instance.id),
+        )
+
+        if workflow_instance and workflow_instance.status in [
+            WorkflowExecutionStatusChoices.SUBMITTED,
+            WorkflowExecutionStatusChoices.ACTIVE,
+            WorkflowExecutionStatusChoices.PAUSED,
+        ]:
+            raise ValidationError(
+                (
+                    "Cannot delete content node while it is in workflow review. "
+                    "Cancel or withdraw the workflow first."
+                ),
+                code="workflow_active",
+            )
+
+        return super().destroy(request, *args, **kwargs)
+
+
+class ContentNodeSubmitToWorkflowView(BaseContentNodeTypedView, APIView):
+    """Submit a typed ContentNode to workflow."""
+
+    def get_permissions(
+        self: "ContentNodeSubmitToWorkflowView",
+    ) -> list[BasePermission]:
+        """Require write permission and ownership."""
+        return [
+            HasPermissionWithContext(
+                "content.contentnode.write_contentnode",
+                access_context="EMPLOYEE",
+            ),
+            IsOwnerOrReadOnly(),
+        ]
+
+    def post(
+        self: "ContentNodeSubmitToWorkflowView",
+        request: Request,
+        id: str,
+    ) -> Response:
+        """Submit ContentNode to workflow for review."""
+        node = ContentNode.objects.filter(
+            id=id,
+            type=self.get_node_type(),
+            is_archived=False,
+        ).first()
+        if not node:
+            raise ValidationError(
+                {"id": ["Content node not found."]},
+                code="not_found",
+            )
+
+        self.check_object_permissions(request, node)
+        submit_content_to_workflow(node, request.user)
+        return Response(
+            {"detail": "Content node submitted to workflow successfully."},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class TopicAdminListCreateView(ContentNodeAdminListCreateView):
+    """Admin list/create for topics."""
+
+    node_type = "topic"
+
+
+class TopicAdminRetrieveUpdateDestroyView(ContentNodeAdminRetrieveUpdateDestroyView):
+    """Admin retrieve/update/delete for topics."""
+
+    node_type = "topic"
+
+
+class TopicSubmitToWorkflowView(ContentNodeSubmitToWorkflowView):
+    """Submit topic to workflow."""
+
+    node_type = "topic"
+
+
+class SectionAdminListCreateView(ContentNodeAdminListCreateView):
+    """Admin list/create for sections."""
+
+    node_type = "section"
+
+
+class SectionAdminRetrieveUpdateDestroyView(ContentNodeAdminRetrieveUpdateDestroyView):
+    """Admin retrieve/update/delete for sections."""
+
+    node_type = "section"
+
+
+class SectionSubmitToWorkflowView(ContentNodeSubmitToWorkflowView):
+    """Submit section to workflow."""
+
+    node_type = "section"
+
+
+class FolderAdminListCreateView(ContentNodeAdminListCreateView):
+    """Admin list/create for folders."""
+
+    node_type = "folder"
+
+
+class FolderAdminRetrieveUpdateDestroyView(ContentNodeAdminRetrieveUpdateDestroyView):
+    """Admin retrieve/update/delete for folders."""
+
+    node_type = "folder"
+
+
+class FolderSubmitToWorkflowView(ContentNodeSubmitToWorkflowView):
+    """Submit folder to workflow."""
+
+    node_type = "folder"
+
 
 class ContentTreeView(ListCreateAPIView):
     """View for retrieving the full content hierarchy or sub-tree for a specific node."""
@@ -173,19 +673,21 @@ class ContentTreeView(ListCreateAPIView):
 
         if node_id:
             # Return sub-tree starting from the specified node
-            return (
-                ContentNode.objects.filter(id=node_id)
-                .prefetch_related(
-                    "children__children__datasets",
-                    "topic_meta",
-                    "children__section_meta",
-                )
-                .order_by("created_at")
+            return get_latest_published_versions(
+                ContentNode,
+                ContentNode.objects.filter(id=node_id, is_archived=False),
+            ).prefetch_related(
+                "children__children__datasets",
+                "topic_meta",
+                "children__section_meta",
             )
         else:
             # Return full tree (all topics) with metadata for topics and their sections
             return (
-                ContentNode.objects.filter(type="topic")
+                get_latest_published_versions(
+                    ContentNode,
+                    ContentNode.objects.filter(type="topic", is_archived=False),
+                )
                 .prefetch_related(
                     "children__children__datasets",
                     "topic_meta",
@@ -434,7 +936,10 @@ class ContentTreeRangeView(APIView):
         prefetch_related: list,
     ) -> QuerySet[ContentNode]:
         """Build queryset for topics (level 1)."""
-        queryset = ContentNode.objects.filter(type="topic")
+        queryset = get_latest_published_versions(
+            ContentNode,
+            ContentNode.objects.filter(type="topic", is_archived=False),
+        )
         if to_level >= 1:
             queryset = queryset.select_related("topic_meta")
         if prefetch_related:
@@ -446,7 +951,10 @@ class ContentTreeRangeView(APIView):
         to_level: int,
     ) -> QuerySet[ContentNode]:
         """Build queryset for sections (level 2)."""
-        queryset = ContentNode.objects.filter(type="section")
+        queryset = get_latest_published_versions(
+            ContentNode,
+            ContentNode.objects.filter(type="section", is_archived=False),
+        )
         if to_level >= 2:
             queryset = queryset.select_related("section_meta", "parent")
         # Adjust prefetch for sections (they need folders, not sections)
@@ -465,7 +973,10 @@ class ContentTreeRangeView(APIView):
         to_level: int,
     ) -> QuerySet[ContentNode]:
         """Build queryset for folders (level 3)."""
-        queryset = ContentNode.objects.filter(type="folder")
+        queryset = get_latest_published_versions(
+            ContentNode,
+            ContentNode.objects.filter(type="folder", is_archived=False),
+        )
         queryset = queryset.select_related("parent", "parent__parent")
         if to_level >= 4:
             queryset = queryset.prefetch_related("datasets")
@@ -547,7 +1058,10 @@ class ContentTreeRangeView(APIView):
         select_related = self._build_select_related(from_level, to_level)
 
         try:
-            base_queryset = ContentNode.objects.select_related(*select_related)
+            base_queryset = get_latest_published_versions(
+                ContentNode,
+                ContentNode.objects.filter(is_archived=False),
+            ).select_related(*select_related)
             base_queryset = self._add_subtree_prefetches(
                 base_queryset,
                 to_level,
@@ -660,7 +1174,7 @@ class ContentTreeRangeView(APIView):
             "node",
             "node__parent",
             "node__parent__parent",
-        ).all()
+        ).filter(is_published=True)
 
         # Return datasets as flat list with same structure as serializer
         return Response(
@@ -683,14 +1197,22 @@ class ContentTreeRangeView(APIView):
         )
 
 
-class TopicMetadataViewSet(viewsets.ModelViewSet):
-    """ViewSet for managing topic metadata."""
+class TopicMetadataViewSet(viewsets.ReadOnlyModelViewSet):
+    """Public ViewSet for viewing topic metadata (published topics only)."""
 
     serializer_class = TopicMetadataSerializer
+    permission_classes = [AllowAny]
 
     def get_queryset(self: "TopicMetadataViewSet") -> QuerySet[TopicMetadata]:
-        """Get metadata for a specific topic."""
+        """Get metadata for a specific published topic."""
         topic_id = self.kwargs.get("topic_pk")
+        # Filter for only published topics
+        published_topics = get_latest_published_versions(
+            ContentNode,
+            ContentNode.objects.filter(type="topic", is_archived=False),
+        )
+        if topic_id and str(topic_id) not in [str(t.id) for t in published_topics]:
+            return TopicMetadata.objects.none()
         return TopicMetadata.objects.filter(node_id=topic_id)
 
     def get_serializer_context(self: "TopicMetadataViewSet") -> dict:
@@ -698,21 +1220,65 @@ class TopicMetadataViewSet(viewsets.ModelViewSet):
         context = super().get_serializer_context()
         topic_id = self.kwargs.get("topic_pk")
         if topic_id:
+            # Only allow access to published topics
+            published_topics = get_latest_published_versions(
+                ContentNode,
+                ContentNode.objects.filter(type="topic", is_archived=False),
+            )
+            topic = get_object_or_404(
+                published_topics,
+                id=topic_id,
+            )
+            context["node"] = topic
+        return context
+
+
+class TopicMetadataAdminViewSet(viewsets.ModelViewSet):
+    """Admin ViewSet for managing topic metadata (full CRUD)."""
+
+    serializer_class = TopicMetadataSerializer
+
+    def get_permissions(self: "TopicMetadataAdminViewSet") -> list[BasePermission]:
+        """Return permission classes based on method."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "content.contentnode.read_contentnode",
+                    access_context="EMPLOYEE",
+                ),
+            ]
+        return [
+            HasPermissionWithContext(
+                "content.contentnode.write_contentnode",
+                access_context="EMPLOYEE",
+            ),
+        ]
+
+    def get_queryset(self: "TopicMetadataAdminViewSet") -> QuerySet[TopicMetadata]:
+        """Get metadata for a specific topic (admin - all topics)."""
+        topic_id = self.kwargs.get("topic_id")
+        return TopicMetadata.objects.filter(node_id=topic_id)
+
+    def get_serializer_context(self: "TopicMetadataAdminViewSet") -> dict:
+        """Add node to serializer context."""
+        context = super().get_serializer_context()
+        topic_id = self.kwargs.get("topic_id")
+        if topic_id:
             topic = get_object_or_404(ContentNode, id=topic_id, type="topic")
             context["node"] = topic
         return context
 
     def perform_create(
-        self: "TopicMetadataViewSet",
+        self: "TopicMetadataAdminViewSet",
         serializer: TopicMetadataSerializer,
     ) -> None:
         """Create metadata for a topic."""
-        topic_id = self.kwargs.get("topic_pk")
+        topic_id = self.kwargs.get("topic_id")
         topic = get_object_or_404(ContentNode, id=topic_id, type="topic")
         serializer.save(node=topic)
 
     def destroy(
-        self: "TopicMetadataViewSet",
+        self: "TopicMetadataAdminViewSet",
         request: Request,
         *args: Any,
         **kwargs: Any,
@@ -723,20 +1289,32 @@ class TopicMetadataViewSet(viewsets.ModelViewSet):
         """
         return Response(
             {
-                "detail": "Deletion of metadata is not allowed. Update fields to null/empty instead.",
+                "detail": _(
+                    "Deletion of metadata is not allowed. Update fields to null/empty instead.",
+                ),
             },
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
 
 
-class SectionMetadataViewSet(viewsets.ModelViewSet):
-    """ViewSet for managing section metadata."""
+class SectionMetadataViewSet(viewsets.ReadOnlyModelViewSet):
+    """Public ViewSet for viewing section metadata (published sections only)."""
 
     serializer_class = SectionMetadataSerializer
+    permission_classes = [AllowAny]
 
     def get_queryset(self: "SectionMetadataViewSet") -> QuerySet[SectionMetadata]:
-        """Get metadata for a specific section."""
+        """Get metadata for a specific published section."""
         section_id = self.kwargs.get("section_pk")
+        # Filter for only published sections
+        published_sections = get_latest_published_versions(
+            ContentNode,
+            ContentNode.objects.filter(type="section", is_archived=False),
+        )
+        if section_id and str(section_id) not in [
+            str(s.id) for s in published_sections
+        ]:
+            return SectionMetadata.objects.none()
         return SectionMetadata.objects.filter(node_id=section_id)
 
     def get_serializer_context(self: "SectionMetadataViewSet") -> dict:
@@ -744,21 +1322,65 @@ class SectionMetadataViewSet(viewsets.ModelViewSet):
         context = super().get_serializer_context()
         section_id = self.kwargs.get("section_pk")
         if section_id:
+            # Only allow access to published sections
+            published_sections = get_latest_published_versions(
+                ContentNode,
+                ContentNode.objects.filter(type="section", is_archived=False),
+            )
+            section = get_object_or_404(
+                published_sections,
+                id=section_id,
+            )
+            context["node"] = section
+        return context
+
+
+class SectionMetadataAdminViewSet(viewsets.ModelViewSet):
+    """Admin ViewSet for managing section metadata (full CRUD)."""
+
+    serializer_class = SectionMetadataSerializer
+
+    def get_permissions(self: "SectionMetadataAdminViewSet") -> list[BasePermission]:
+        """Return permission classes based on method."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "content.contentnode.read_contentnode",
+                    access_context="EMPLOYEE",
+                ),
+            ]
+        return [
+            HasPermissionWithContext(
+                "content.contentnode.write_contentnode",
+                access_context="EMPLOYEE",
+            ),
+        ]
+
+    def get_queryset(self: "SectionMetadataAdminViewSet") -> QuerySet[SectionMetadata]:
+        """Get metadata for a specific section (admin - all sections)."""
+        section_id = self.kwargs.get("section_id")
+        return SectionMetadata.objects.filter(node_id=section_id)
+
+    def get_serializer_context(self: "SectionMetadataAdminViewSet") -> dict:
+        """Add node to serializer context."""
+        context = super().get_serializer_context()
+        section_id = self.kwargs.get("section_id")
+        if section_id:
             section = get_object_or_404(ContentNode, id=section_id, type="section")
             context["node"] = section
         return context
 
     def perform_create(
-        self: "SectionMetadataViewSet",
+        self: "SectionMetadataAdminViewSet",
         serializer: SectionMetadataSerializer,
     ) -> None:
         """Create metadata for a section."""
-        section_id = self.kwargs.get("section_pk")
+        section_id = self.kwargs.get("section_id")
         section = get_object_or_404(ContentNode, id=section_id, type="section")
         serializer.save(node=section)
 
     def destroy(
-        self: "SectionMetadataViewSet",
+        self: "SectionMetadataAdminViewSet",
         request: Request,
         *args: Any,
         **kwargs: Any,
@@ -769,7 +1391,9 @@ class SectionMetadataViewSet(viewsets.ModelViewSet):
         """
         return Response(
             {
-                "detail": "Deletion of metadata is not allowed. Update fields to null/empty instead.",
+                "detail": _(
+                    "Deletion of metadata is not allowed. Update fields to null/empty instead.",
+                ),
             },
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )

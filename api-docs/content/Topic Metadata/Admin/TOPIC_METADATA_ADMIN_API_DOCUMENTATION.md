@@ -1,0 +1,607 @@
+# Topic Metadata Admin API Documentation
+
+This document describes the admin Topic Metadata endpoints and their validation rules. Use this as a reference for frontend validation implementation.
+
+## Base URL
+
+All endpoints are under `/api/v1/content/` (exact base path may vary based on your Django URL configuration).
+
+## Response Format
+
+All API responses are wrapped by middleware in the following format:
+
+**Success Response (2xx status codes):**
+
+```json
+{
+  "success": true,
+  "data": { ... }
+}
+```
+
+**Error Response (4xx/5xx status codes):**
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error" | "client_error" | "server_error",
+    "errors": [
+      {
+        "attr": "field_name",
+        "code": "error_code",
+        "detail": "Error message"
+      }
+    ]
+  }
+}
+```
+
+The error format follows DRF Standardized Errors handler structure.
+
+---
+
+## Authentication Overview
+
+This API uses **JWT (JSON Web Tokens)** for authentication. All endpoints require:
+
+- **Access Token**: Short-lived token (1 hour) used for API requests
+- **Access Context**: Must be `EMPLOYEE` context
+- **Permissions**: 
+  - `content.contentnode.read_contentnode` for GET requests
+  - `content.contentnode.write_contentnode` for POST/PUT/PATCH requests
+
+### Authentication Header
+
+All authenticated requests must include:
+
+```
+Authorization: Bearer <access_token>
+```
+
+---
+
+## Topic Metadata Admin Endpoints
+
+### 1. List Topic Metadata
+
+**GET** `/admin/topics/<topic_id>/metadata/`
+
+**Authentication:** Required (EMPLOYEE context)
+
+**Permission:** `content.contentnode.read_contentnode` with `EMPLOYEE` access context
+
+List metadata for a specific topic. Returns an array (typically one item since metadata is OneToOne with topic).
+
+**Path Parameters:**
+
+- `topic_id` (String, required)
+  - Topic ID (ULID format)
+  - Must be a valid topic ID that exists in the system
+  - Error codes:
+    - `not_found`: "Not found." (404)
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "01JDQKMETA00000000001",
+      "node": "01JDQKTOPIC00000000001",
+      "icon": "users",
+      "created_at": "2024-01-01T00:00:00Z",
+      "updated_at": "2024-01-01T00:00:00Z"
+    }
+  ]
+}
+```
+
+**Field Descriptions:**
+
+- `id`: String (ULID) - Unique identifier for the metadata
+- `node`: String (ULID) - Topic ID this metadata belongs to (read-only)
+- `icon`: String - Lucide icon name (e.g., "users", "home", "settings")
+- `created_at`: String - ISO 8601 datetime (read-only)
+- `updated_at`: String - ISO 8601 datetime (read-only)
+
+**Empty Response (200 OK):**
+
+If the topic has no metadata, an empty array is returned:
+
+```json
+{
+  "success": true,
+  "data": []
+}
+```
+
+**Error Responses:**
+
+#### 404 Not Found - Topic does not exist:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "not_found",
+        "detail": "Not found."
+      }
+    ]
+  }
+}
+```
+
+---
+
+### 2. Create Topic Metadata
+
+**POST** `/admin/topics/<topic_id>/metadata/`
+
+**Authentication:** Required (EMPLOYEE context)
+
+**Permission:** `content.contentnode.write_contentnode` with `EMPLOYEE` access context
+
+Create metadata for a specific topic. Each topic can have only one metadata record (OneToOne relationship).
+
+**Path Parameters:**
+
+- `topic_id` (String, required)
+  - Topic ID (ULID format)
+  - Must be a valid topic ID that exists in the system
+  - Error codes:
+    - `not_found`: "Not found." (404)
+
+**Request Body:**
+
+```json
+{
+  "icon": "users"
+}
+```
+
+**Field Descriptions:**
+
+- `icon` (String, required)
+  - Lucide icon name
+  - Must be a valid Lucide icon name
+  - Validation rules:
+    - Required (cannot be empty or null)
+    - Must contain only lowercase letters, numbers, hyphens, and underscores
+    - Maximum length: 100 characters
+    - Whitespace is automatically stripped
+  - Error codes:
+    - `required`: "Icon name is required."
+    - `invalid`: "Icon name must contain only lowercase letters, numbers, hyphens, and underscores."
+    - `max_length`: "Icon name must be 100 characters or less."
+
+**Response (201 Created):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "01JDQKMETA00000000001",
+    "node": "01JDQKTOPIC00000000001",
+    "icon": "users",
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-01T00:00:00Z"
+  }
+}
+```
+
+**Error Responses:**
+
+#### 400 Bad Request - Validation Error:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": "icon",
+        "code": "required",
+        "detail": "Icon name is required."
+      }
+    ]
+  }
+}
+```
+
+#### 400 Bad Request - Metadata already exists:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": "node",
+        "code": "invalid",
+        "detail": "Metadata already exists for this topic."
+      }
+    ]
+  }
+}
+```
+
+#### 404 Not Found - Topic does not exist:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "not_found",
+        "detail": "Not found."
+      }
+    ]
+  }
+}
+```
+
+---
+
+### 3. Retrieve Topic Metadata
+
+**GET** `/admin/topics/<topic_id>/metadata/<id>/`
+
+**Authentication:** Required (EMPLOYEE context)
+
+**Permission:** `content.contentnode.read_contentnode` with `EMPLOYEE` access context
+
+Retrieve a specific topic metadata record by its ID.
+
+**Path Parameters:**
+
+- `topic_id` (String, required) - Parent topic ID
+- `id` (String, required)
+  - Metadata ID (ULID format)
+  - Must be a valid metadata ID that belongs to the specified topic
+  - Error codes:
+    - `not_found`: "Not found." (404)
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "01JDQKMETA00000000001",
+    "node": "01JDQKTOPIC00000000001",
+    "icon": "users",
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-01T00:00:00Z"
+  }
+}
+```
+
+**Error Responses:**
+
+#### 404 Not Found - Metadata does not exist:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "not_found",
+        "detail": "Not found."
+      }
+    ]
+  }
+}
+```
+
+---
+
+### 4. Update Topic Metadata
+
+**PUT** `/admin/topics/<topic_id>/metadata/<id>/`
+
+**Authentication:** Required (EMPLOYEE context)
+
+**Permission:** `content.contentnode.write_contentnode` with `EMPLOYEE` access context
+
+Update a topic metadata record. This is a full update (all fields must be provided).
+
+**Path Parameters:**
+
+- `topic_id` (String, required) - Parent topic ID
+- `id` (String, required) - Metadata ID
+
+**Request Body:**
+
+```json
+{
+  "icon": "home"
+}
+```
+
+**Field Descriptions:**
+
+Same as create endpoint.
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "01JDQKMETA00000000001",
+    "node": "01JDQKTOPIC00000000001",
+    "icon": "home",
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-01T00:00:00Z"
+  }
+}
+```
+
+**Error Responses:**
+
+Same as create endpoint.
+
+---
+
+### 5. Partial Update Topic Metadata
+
+**PATCH** `/admin/topics/<topic_id>/metadata/<id>/`
+
+**Authentication:** Required (EMPLOYEE context)
+
+**Permission:** `content.contentnode.write_contentnode` with `EMPLOYEE` access context
+
+Partially update a topic metadata record. Only provided fields will be updated.
+
+**Path Parameters:**
+
+- `topic_id` (String, required) - Parent topic ID
+- `id` (String, required) - Metadata ID
+
+**Request Body:**
+
+```json
+{
+  "icon": "settings"
+}
+```
+
+**Field Descriptions:**
+
+Same as create endpoint. All fields are optional for partial update.
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "01JDQKMETA00000000001",
+    "node": "01JDQKTOPIC00000000001",
+    "icon": "settings",
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-01T00:00:00Z"
+  }
+}
+```
+
+**Error Responses:**
+
+Same as create endpoint.
+
+---
+
+### 6. Delete Topic Metadata
+
+**DELETE** `/admin/topics/<topic_id>/metadata/<id>/`
+
+**Authentication:** Required (EMPLOYEE context)
+
+**Permission:** `content.contentnode.write_contentnode` with `EMPLOYEE` access context
+
+**Note:** Deletion of metadata is **not allowed**. This endpoint returns `405 Method Not Allowed`.
+
+To remove metadata values, update the fields to null/empty values instead.
+
+**Response (405 Method Not Allowed):**
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "method_not_allowed",
+        "detail": "Deletion of metadata is not allowed. Update fields to null/empty instead."
+      }
+    ]
+  }
+}
+```
+
+---
+
+## Example Use Cases
+
+### 1. List Topic Metadata
+
+```javascript
+const topicId = "01JDQKTOPIC00000000001";
+fetch(`/api/v1/content/admin/topics/${topicId}/metadata/`, {
+  method: "GET",
+  headers: {
+    Authorization: `Bearer ${accessToken}`,
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Topic metadata:", data.data);
+      // Returns array (typically one item)
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+### 2. Create Topic Metadata
+
+```javascript
+const topicId = "01JDQKTOPIC00000000001";
+fetch(`/api/v1/content/admin/topics/${topicId}/metadata/`, {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${accessToken}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    icon: "users",
+  }),
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Created metadata:", data.data);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+### 3. Retrieve Topic Metadata
+
+```javascript
+const topicId = "01JDQKTOPIC00000000001";
+const metadataId = "01JDQKMETA00000000001";
+fetch(
+  `/api/v1/content/admin/topics/${topicId}/metadata/${metadataId}/`,
+  {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  },
+)
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Metadata:", data.data);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+### 4. Update Topic Metadata (Full Update)
+
+```javascript
+const topicId = "01JDQKTOPIC00000000001";
+const metadataId = "01JDQKMETA00000000001";
+fetch(
+  `/api/v1/content/admin/topics/${topicId}/metadata/${metadataId}/`,
+  {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      icon: "home",
+    }),
+  },
+)
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Updated metadata:", data.data);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+### 5. Partial Update Topic Metadata
+
+```javascript
+const topicId = "01JDQKTOPIC00000000001";
+const metadataId = "01JDQKMETA00000000001";
+fetch(
+  `/api/v1/content/admin/topics/${topicId}/metadata/${metadataId}/`,
+  {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      icon: "settings",
+    }),
+  },
+)
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Partially updated metadata:", data.data);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+---
+
+## Notes
+
+1. **OneToOne Relationship**: Each topic can have only one metadata record. Attempting to create a second metadata record for the same topic will result in a validation error.
+
+2. **Deletion Not Allowed**: Metadata records cannot be deleted. To remove metadata values, update the fields to null/empty values instead.
+
+3. **Icon Validation**: 
+   - Icon names must follow Lucide icon naming conventions
+   - Only lowercase letters, numbers, hyphens, and underscores are allowed
+   - Maximum length is 100 characters
+   - Whitespace is automatically stripped
+
+4. **Topic Validation**: 
+   - Metadata can only be created for nodes with `type="topic"`
+   - The topic must exist before creating metadata
+
+5. **Read-Only Fields**: 
+   - `id`: Auto-generated ULID
+   - `node`: Set automatically from path parameter
+   - `created_at`: Set automatically on creation
+   - `updated_at`: Updated automatically on modification
+
+6. **Authentication**: All endpoints require JWT authentication with `EMPLOYEE` access context.
+
+7. **Permissions**: 
+   - GET requests require `content.contentnode.read_contentnode` permission
+   - POST/PUT/PATCH requests require `content.contentnode.write_contentnode` permission
+
+8. All datetime fields are in ISO 8601 format (UTC)
+
+9. Metadata IDs are ULIDs (Universally Unique Lexicographically Sortable Identifiers)
+
+10. All responses are wrapped by middleware:
+    - Success responses: `{success: true, data: ...}`
+    - Error responses: `{success: false, error: ...}`
+
+11. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
+
+12. **List Endpoint Behavior**: The list endpoint returns an array, but since metadata is OneToOne with topics, it typically contains zero or one item.
