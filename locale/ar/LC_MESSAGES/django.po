@@ -1271,7 +1271,6 @@ msgstr ""
 #: kpi/models.py:490
 msgid "Previous published version of this KPI With Trends"
 msgstr "النسخة المنشورة السابقة من هذا المؤشر مع الاتجاهات"
-```
 
 
 #: kpi/models.py:515 workflow/models.py:597
