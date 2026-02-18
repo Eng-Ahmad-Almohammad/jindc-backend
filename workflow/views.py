@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from django.contrib.contenttypes.models import ContentType
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
@@ -32,6 +33,7 @@ from workflow.models import (
     ContentWorkflowMapping,
     Step,
     Workflow,
+    WorkflowAudit,
     WorkflowExecutionStatusChoices,
     WorkflowInstance,
 )
@@ -41,6 +43,7 @@ from workflow.serializers import (
     StepSerializer,
     WorkflowActionSerializer,
     WorkflowAssignedDetailSerializer,
+    WorkflowAuditLogSerializer,
     WorkflowInstanceListSerializer,
     WorkflowInstanceSerializer,
     WorkflowReviewDetailSerializer,
@@ -463,5 +466,136 @@ class WorkflowActionView(APIView):
         )
         return Response(
             WorkflowInstanceSerializer(updated_instance).data,
+            status=status.HTTP_200_OK,
+        )
+
+
+class WorkflowAuditLogView(APIView):
+    """Retrieve audit log for a content object.
+
+    Returns all audit log entries for a specific content object (KPI, Dataset, etc.),
+    identified by content_type and object_id.
+    """
+
+    serializer_class = WorkflowAuditLogSerializer
+
+    def get_permissions(self: "WorkflowAuditLogView") -> list[BasePermission]:
+        """Require employee context, but allow submitter and assigned reviewer."""
+        return [
+            HasAccessContext(required_context="EMPLOYEE"),
+        ]
+
+    def _get_audit_logs(
+        self: "WorkflowAuditLogView",
+        workflow_instance: WorkflowInstance,
+    ) -> Any:
+        """Get audit logs for the specified workflow instance."""
+        return (
+            WorkflowAudit.objects.filter(
+                workflow_instance=workflow_instance,
+            )
+            .select_related(
+                "actor",
+                "action_execution",
+                "target_step",
+                "workflow_instance",
+                "workflow_instance__submitted_by",
+            )
+            .prefetch_related(
+                "action_execution__next_step",
+            )
+            .order_by("-timestamp")
+        )
+
+    def get(
+        self: "WorkflowAuditLogView",
+        request: Request,
+        content_type: str,
+        object_id: str,
+    ) -> Response:
+        """Get audit log for content object.
+
+        Args:
+            request: HTTP request object
+            content_type: Content type model name (e.g., 'kpi', 'dataset', 'dashboard')
+            object_id: Content object ID (ULID)
+
+        Returns:
+            Response with audit log entries for the content object
+        """
+        # Get ContentType
+        try:
+            content_type_obj = ContentType.objects.get(model=content_type.lower())
+        except ContentType.DoesNotExist:
+            return Response(
+                {
+                    "detail": _(
+                        f"Invalid content type: {content_type}",
+                    ),
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Get workflow instance
+        workflow_instance = (
+            WorkflowInstance.objects.filter(
+                content_type=content_type_obj,
+                object_id=object_id,
+            )
+            .select_related(
+                "submitted_by",
+                "assigned_to",
+            )
+            .first()
+        )
+
+        if not workflow_instance:
+            return Response(
+                {
+                    "detail": _(
+                        "No workflow instance found for this content object.",
+                    ),
+                },
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        # Check permissions - user must be submitter, assigned reviewer, or have access
+        user = request.user
+        has_access = False
+
+        # Check if user is submitter
+        if workflow_instance.submitted_by_id == user.id:
+            has_access = True
+
+        # Check if user is assigned reviewer
+        if workflow_instance.assigned_to_id == user.id:
+            has_access = True
+
+        # Check if user is superuser or has admin role
+        if user.is_superuser or user.groups.filter(name="admin").exists():
+            has_access = True
+
+        if not has_access:
+            return Response(
+                {
+                    "detail": _(
+                        "You do not have permission to view this audit log.",
+                    ),
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        # Get audit logs
+        audit_logs = self._get_audit_logs(workflow_instance)
+        serializer = WorkflowAuditLogSerializer(audit_logs, many=True)
+
+        return Response(
+            {
+                "workflow_instance_id": str(workflow_instance.id),
+                "content_type": workflow_instance.content_type.model,
+                "object_id": workflow_instance.object_id,
+                "status": workflow_instance.status,
+                "audit_logs": serializer.data,
+            },
             status=status.HTTP_200_OK,
         )
