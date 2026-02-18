@@ -26,7 +26,12 @@ from workflow.models import (
     WorkflowExecutionStatusChoices,
     WorkflowInstance,
 )
-from workflow.utils import get_workflow_for_content_node, get_workflow_for_model, get_workflow_instance_for_content
+from workflow.utils import (
+    get_latest_published_versions,
+    get_workflow_for_content_node,
+    get_workflow_for_model,
+    get_workflow_instance_for_content,
+)
 
 
 def _get_content_object_by_choice(
@@ -572,6 +577,7 @@ def take_workflow_action(
         current_execution.save()
 
         if action_execution.action_status == ActionStatusChoices.APPROVED:
+            _validate_publish_uniqueness_for_content(workflow_instance.content_object)
             workflow_instance.status = WorkflowExecutionStatusChoices.COMPLETED
             workflow_instance.completed_at = timezone.now()
             workflow_instance.published_at = timezone.now()
@@ -779,6 +785,203 @@ def create_kpi_with_trends_version_for_update(
     return new_kpi_with_trends
 
 
+def _build_dataset_payload_from_instance(
+    instance: Dataset,
+) -> dict[str, Any]:
+    """Build a Dataset payload from an existing instance."""
+    return {
+        "node": instance.node_id,
+        "shared_with_users": list(
+            instance.shared_with_users.values_list("id", flat=True),
+        ),
+        "superset_dataset_id": instance.superset_dataset_id,
+        "name_en": instance.name_en,
+        "name_ar": instance.name_ar,
+        "selected_columns": instance.selected_columns,
+    }
+
+
+@transaction.atomic
+def create_dataset_version_for_update(
+    instance: Dataset,
+    user: Any,
+    validated_data: dict[str, Any],
+    request: Any | None = None,
+) -> Dataset:
+    """Create a new Dataset version for updates to published content."""
+    from superset_integration.serializers import DatasetCreateSerializer
+
+    payload = _build_dataset_payload_from_instance(instance)
+    payload.update(validated_data)
+
+    if request is None:
+
+        class MockRequest:
+            def __init__(self: "MockRequest", user: Any) -> None:
+                self.user = user
+
+        request = MockRequest(user)
+
+    serializer = DatasetCreateSerializer(
+        data=payload,
+        context={
+            "request": request,
+            "skip_published_id_conflict_validation": True,
+        },
+    )
+    serializer.is_valid(raise_exception=True)
+    new_dataset = serializer.save()
+
+    new_dataset.previous_version = instance
+    new_dataset.version_number = instance.version_number + 1
+    new_dataset.is_archived = False
+    new_dataset.save(
+        update_fields=["previous_version", "version_number", "is_archived"],
+    )
+
+    submit_content_to_workflow(new_dataset, user)
+    return new_dataset
+
+
+def _validate_publish_uniqueness_for_content(content_object: Any) -> None:
+    """Validate publish-time uniqueness constraints for versioned content."""
+    if isinstance(content_object, Dataset):
+        validate_dataset_publish_uniqueness(content_object)
+    elif isinstance(content_object, Dashboard):
+        validate_dashboard_publish_uniqueness(content_object)
+
+
+def validate_dashboard_publish_uniqueness(dashboard: Dashboard) -> None:
+    """Ensure no other active published dashboard conflicts with this dashboard IDs."""
+    published_dashboards = get_latest_published_versions(
+        Dashboard,
+        Dashboard.objects.filter(is_archived=False),
+    ).exclude(id=dashboard.id)
+
+    # Allow promoting a new version of the same dashboard by excluding previous version.
+    if dashboard.previous_version_id:
+        published_dashboards = published_dashboards.exclude(
+            id=dashboard.previous_version_id,
+        )
+
+    if published_dashboards.filter(
+        superset_dashboard_id=dashboard.superset_dashboard_id,
+    ).exists():
+        raise ValidationError(
+            _(
+                "Another published dashboard already uses this Superset dashboard ID.",
+            ),
+            code="duplicate_published_superset_dashboard_id",
+        )
+
+    if (
+        dashboard.embed_uuid
+        and published_dashboards.filter(
+            embed_uuid=dashboard.embed_uuid,
+        ).exists()
+    ):
+        raise ValidationError(
+            _("Another published dashboard already uses this embed UUID."),
+            code="duplicate_published_embed_uuid",
+        )
+
+
+def validate_dataset_publish_uniqueness(dataset: Dataset) -> None:
+    """Ensure no other active published dataset conflicts by Superset dataset ID."""
+    published_datasets = get_latest_published_versions(
+        Dataset,
+        Dataset.objects.filter(
+            is_archived=False,
+            superset_dataset_id=dataset.superset_dataset_id,
+        ),
+    ).exclude(id=dataset.id)
+
+    if dataset.previous_version_id:
+        published_datasets = published_datasets.exclude(id=dataset.previous_version_id)
+
+    if published_datasets.exists():
+        raise ValidationError(
+            _("Another published dataset already uses this Superset dataset ID."),
+            code="duplicate_published_superset_dataset_id",
+        )
+
+
+def _build_dashboard_payload_from_instance(
+    instance: Dashboard,
+) -> dict[str, Any]:
+    """Build a Dashboard payload from an existing instance."""
+    return {
+        "name_en": instance.name_en,
+        "name_ar": instance.name_ar,
+        "description_en": instance.description_en,
+        "description_ar": instance.description_ar,
+        "superset_dashboard_id": instance.superset_dashboard_id,
+        "entity_id": instance.object_id,
+        "shared_with_users": list(
+            instance.shared_with_users.values_list("id", flat=True),
+        ),
+    }
+
+
+@transaction.atomic
+def create_dashboard_version_for_update(
+    instance: Dashboard,
+    user: Any,
+    validated_data: dict[str, Any],
+    request: Any | None = None,
+) -> Dashboard:
+    """Create a new Dashboard version for updates to published content."""
+    from superset_integration.serializers import DashboardCreateUpdateSerializer
+
+    payload = _build_dashboard_payload_from_instance(instance)
+    payload.update(validated_data)
+    payload.setdefault("entity_id", instance.object_id)
+    payload.setdefault("superset_dashboard_id", instance.superset_dashboard_id)
+    shared_with_users = payload.get("shared_with_users")
+    if isinstance(shared_with_users, list) and shared_with_users:
+        first_item = shared_with_users[0]
+        if hasattr(first_item, "id"):
+            payload["shared_with_users"] = [
+                str(user.id) for user in shared_with_users if hasattr(user, "id")
+            ]
+
+    if request is None:
+
+        class MockRequest:
+            def __init__(self: "MockRequest", user: Any) -> None:
+                self.user = user
+
+        request = MockRequest(user)
+
+    serializer = DashboardCreateUpdateSerializer(
+        data=payload,
+        context={
+            "request": request,
+            "allow_entity_conflict_for_version": True,
+            "source_dashboard_id": str(instance.id),
+            "skip_published_id_conflict_validation": True,
+        },
+    )
+    serializer.is_valid(raise_exception=True)
+    new_dashboard = serializer.save()
+
+    new_dashboard.previous_version = instance
+    new_dashboard.version_number = instance.version_number + 1
+    new_dashboard.is_archived = False
+    new_dashboard.embed_uuid = instance.embed_uuid
+    new_dashboard.save(
+        update_fields=[
+            "previous_version",
+            "version_number",
+            "is_archived",
+            "embed_uuid",
+        ],
+    )
+
+    submit_content_to_workflow(new_dashboard, user)
+    return new_dashboard
+
+
 def _build_content_node_payload_from_instance(
     instance: ContentNode,
 ) -> dict[str, Any]:
@@ -871,7 +1074,10 @@ def create_content_node_version_for_update(
 
 def publish_content_version(content_object: Any) -> None:
     """Archive previous version when a new version is approved."""
-    if isinstance(content_object, (KPI, KPIWithTrends, ContentNode)):
+    if isinstance(
+        content_object,
+        (KPI, KPIWithTrends, ContentNode, Dataset, Dashboard),
+    ):
         previous_version = content_object.previous_version
         if not previous_version:
             return

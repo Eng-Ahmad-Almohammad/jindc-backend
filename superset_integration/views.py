@@ -7,22 +7,30 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import status, viewsets
-from rest_framework.decorators import action
+from rest_framework import status
 from rest_framework.exceptions import ValidationError
-from rest_framework.generics import ListCreateAPIView, RetrieveUpdateDestroyAPIView
+from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.pagination import LimitOffsetPagination
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.serializers import Serializer
 from rest_framework.views import APIView
 
 from content.models import ContentNode
-from identity.permissions import HasPermissionWithContext
+from identity.permissions import HasAccessContext, HasPermissionWithContext
+from kpi.permissions import IsOwnerOrReadOnly
+from workflow.models import WorkflowExecutionStatusChoices
+from workflow.services import (
+    create_dashboard_version_for_update,
+    create_dataset_version_for_update,
+    submit_content_to_workflow,
+)
+from workflow.utils import get_latest_published_versions, get_workflow_instance_for_content
 
-from .filters import DashboardFilter, DatasetFilter
+from .filters import DashboardAdminFilter, DashboardPublicFilter, DatasetAdminFilter, DatasetPublicFilter
 from .models import Dashboard, Dataset, DatasetConfiguration
 from .serializers import (
     AvailableSectionsResponseSerializer,
@@ -35,8 +43,6 @@ from .serializers import (
     DatasetDetailSerializer,
     DatasetListSerializer,
     EmbedTokenSerializer,
-    PublishDatasetSerializer,
-    PublishedDashboardSerializer,
     SupersetDashboardSerializer,
     SupersetDatasetColumnsSerializer,
     SupersetDatasetSerializer,
@@ -60,10 +66,7 @@ class AvailableChartsView(APIView):
     def get_permissions(self: "AvailableChartsView") -> list:
         """Return permission classes for this view."""
         return [
-            HasPermissionWithContext(
-                "superset_integration.chart.read_superset_chart",
-                access_context="EMPLOYEE",
-            ),
+            HasAccessContext(required_context="EMPLOYEE"),
         ]
 
     def get(
@@ -252,6 +255,12 @@ class AvailableChartsView(APIView):
 class AvailableDatasetsView(APIView):
     """List datasets available in Superset that are not yet published locally."""
 
+    def get_permissions(self: "AvailableDatasetsView") -> list[BasePermission]:
+        """Restrict available datasets endpoint to employee context."""
+        return [
+            HasAccessContext(required_context="EMPLOYEE"),
+        ]
+
     def get(
         self: "AvailableDatasetsView",
         request: Request,
@@ -378,6 +387,12 @@ class AvailableDatasetsView(APIView):
 class DatasetColumnsView(APIView):
     """Retrieve column names for a specific Superset dataset."""
 
+    def get_permissions(self: "DatasetColumnsView") -> list[BasePermission]:
+        """Restrict dataset columns endpoint to employee context."""
+        return [
+            HasAccessContext(required_context="EMPLOYEE"),
+        ]
+
     def get(
         self: "DatasetColumnsView",
         request: Request,
@@ -408,65 +423,70 @@ class DatasetColumnsView(APIView):
         return Response(serializer.data)
 
 
-class DatasetViewSet(viewsets.ModelViewSet):
-    """ViewSet for managing datasets."""
+class DatasetAdminListCreateView(ListCreateAPIView):
+    """Admin list/create endpoint for datasets."""
 
     queryset = (
-        Dataset.objects.all()
-        .select_related("node", "node__parent", "node__parent__parent")
+        Dataset.objects.select_related("node", "node__parent", "node__parent__parent")
+        .prefetch_related("shared_with_users")
+        .filter(is_archived=False)
         .order_by("-created_at")
     )
     pagination_class = LimitOffsetPagination
     filter_backends = [DjangoFilterBackend]
-    filterset_class = DatasetFilter
+    filterset_class = DatasetAdminFilter
 
-    def get_serializer_class(self: "DatasetViewSet") -> Type[Serializer]:
-        """Return appropriate serializer based on action."""
-        if self.action == "list":
-            return DatasetListSerializer
-        elif self.action in ["create"]:
+    def get_permissions(self: "DatasetAdminListCreateView") -> list[BasePermission]:
+        """Return permission classes based on method."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "superset_integration.dataset.read_dataset",
+                    access_context="EMPLOYEE",
+                ),
+            ]
+        return [
+            HasPermissionWithContext(
+                "superset_integration.dataset.write_dataset",
+                access_context="EMPLOYEE",
+            ),
+        ]
+
+    def get_serializer_class(self: "DatasetAdminListCreateView") -> Type[Serializer]:
+        """Return serializer for list or create operations."""
+        if self.request.method == "POST":
             return DatasetCreateSerializer
-        return DatasetDetailSerializer
+        return DatasetListSerializer
+
+    def get_queryset(self: "DatasetAdminListCreateView") -> models.QuerySet[Dataset]:
+        """Return datasets visible to current user.
+
+        - Node-linked datasets are visible to users with read permission.
+        - User-shared datasets are only visible to creator/shared users/superuser.
+        """
+        queryset = super().get_queryset()
+        user = self.request.user
+        if not user or not user.is_authenticated:
+            return queryset.filter(node__isnull=False)
+        if user.is_superuser:
+            return queryset
+        return queryset.filter(
+            Q(node__isnull=False) | Q(created_by=user) | Q(shared_with_users=user),
+        ).distinct()
 
     def create(
-        self: "DatasetViewSet",
+        self: "DatasetAdminListCreateView",
         request: Request,
         *args: object,
         **kwargs: object,
     ) -> Response:
-        """Publish a Superset dataset into the local system (moved from PublishDatasetView)."""
-        publish_serializer = PublishDatasetSerializer(data=request.data)
-        publish_serializer.is_valid(raise_exception=True)
-
-        superset_id = publish_serializer.validated_data["superset_id"]
-        node = publish_serializer.validated_data["node"]
-        name_en = publish_serializer.validated_data.get("name_en")
-        name_ar = publish_serializer.validated_data.get("name_ar")
-        selected_columns = publish_serializer.validated_data["selected_columns"]
-
-        try:
-            dataset_details = (
-                publish_serializer.dataset_details
-                or SupersetClientManager.get_dataset_by_id(superset_id)
-            )
-        except Exception as exc:  # pragma: no cover - relies on external service
-            return Response(
-                {"error": f"Failed to fetch dataset details: {exc}"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
-
-        table_name = dataset_details.get("table_name")
-        name_en = name_en or table_name or f"Dataset {superset_id}"
-        name_ar = name_ar or name_en
-
-        dataset = Dataset.objects.create(
-            node=node,
-            superset_dataset_id=str(superset_id),
-            name_en=name_en,
-            name_ar=name_ar,
-            selected_columns=selected_columns,
+        """Create a dataset draft."""
+        serializer = self.get_serializer(
+            data=request.data,
+            context={"request": request},
         )
-
+        serializer.is_valid(raise_exception=True)
+        dataset = serializer.save()
         response_serializer = DatasetDetailSerializer(dataset)
         headers = self.get_success_headers(response_serializer.data)
         return Response(
@@ -475,16 +495,216 @@ class DatasetViewSet(viewsets.ModelViewSet):
             headers=headers,
         )
 
-    @action(detail=False, methods=["get"], url_path="by-folder/(?P<folder_id>[^/.]+)")
-    def by_folder(
-        self: "DatasetViewSet",
+
+class DatasetAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
+    """Admin retrieve/update/delete endpoint for datasets."""
+
+    queryset = Dataset.objects.select_related(
+        "node",
+        "node__parent",
+        "node__parent__parent",
+    ).prefetch_related("shared_with_users")
+    lookup_field = "id"
+
+    def get_permissions(
+        self: "DatasetAdminRetrieveUpdateDestroyView",
+    ) -> list[BasePermission]:
+        """Return permission classes based on method."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "superset_integration.dataset.read_dataset",
+                    access_context="EMPLOYEE",
+                ),
+            ]
+        return [
+            HasPermissionWithContext(
+                "superset_integration.dataset.write_dataset",
+                access_context="EMPLOYEE",
+            ),
+            IsOwnerOrReadOnly(),
+        ]
+
+    def get_serializer_class(
+        self: "DatasetAdminRetrieveUpdateDestroyView",
+    ) -> Type[Serializer]:
+        """Return serializer class based on request method."""
+        if self.request.method in ["PUT", "PATCH"]:
+            return DatasetCreateSerializer
+        return DatasetDetailSerializer
+
+    def get_queryset(
+        self: "DatasetAdminRetrieveUpdateDestroyView",
+    ) -> models.QuerySet[Dataset]:
+        """Return detail queryset constrained by dataset visibility rules."""
+        queryset = super().get_queryset()
+        user = self.request.user
+        if not user or not user.is_authenticated:
+            return queryset.filter(node__isnull=False)
+        if user.is_superuser:
+            return queryset
+        return queryset.filter(
+            Q(node__isnull=False) | Q(created_by=user) | Q(shared_with_users=user),
+        ).distinct()
+
+    def update(
+        self: "DatasetAdminRetrieveUpdateDestroyView",
         request: Request,
-        folder_id: str | None = None,
+        *args: object,
+        **kwargs: object,
     ) -> Response:
-        """Get datasets linked to a specific folder."""
-        datasets = self.queryset.filter(node_id=folder_id, node__type="folder")
-        serializer = self.get_serializer(datasets, many=True)
-        return Response(serializer.data)
+        """Update dataset with workflow lock guards and versioning."""
+        partial = kwargs.pop("partial", False)
+        instance = self.get_object()
+
+        workflow_instance = get_workflow_instance_for_content(Dataset, str(instance.id))
+        if workflow_instance:
+            if workflow_instance.status == WorkflowExecutionStatusChoices.COMPLETED:
+                serializer = self.get_serializer(
+                    instance,
+                    data=request.data,
+                    partial=partial,
+                    context={"request": request},
+                )
+                serializer.is_valid(raise_exception=True)
+                new_dataset = create_dataset_version_for_update(
+                    instance=instance,
+                    user=request.user,
+                    validated_data=serializer.validated_data,
+                    request=request,
+                )
+                detail_serializer = DatasetDetailSerializer(new_dataset)
+                return Response(detail_serializer.data, status=status.HTTP_200_OK)
+
+            if workflow_instance.status in [
+                WorkflowExecutionStatusChoices.SUBMITTED,
+                WorkflowExecutionStatusChoices.ACTIVE,
+                WorkflowExecutionStatusChoices.PAUSED,
+            ]:
+                raise ValidationError(
+                    {
+                        "detail": _(
+                            "Cannot update Dataset while it is in workflow review. "
+                            "Withdraw or cancel the workflow first.",
+                        ),
+                    },
+                    code="workflow_locked",
+                )
+
+        serializer = self.get_serializer(
+            instance,
+            data=request.data,
+            partial=partial,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+        updated_instance = serializer.save()
+        detail_serializer = DatasetDetailSerializer(updated_instance)
+        return Response(detail_serializer.data, status=status.HTTP_200_OK)
+
+    def destroy(
+        self: "DatasetAdminRetrieveUpdateDestroyView",
+        request: Request,
+        *args: object,
+        **kwargs: object,
+    ) -> Response:
+        """Delete dataset with workflow lock guard."""
+        instance = self.get_object()
+        workflow_instance = get_workflow_instance_for_content(Dataset, str(instance.id))
+
+        if workflow_instance and workflow_instance.status in [
+            WorkflowExecutionStatusChoices.SUBMITTED,
+            WorkflowExecutionStatusChoices.ACTIVE,
+            WorkflowExecutionStatusChoices.PAUSED,
+        ]:
+            raise ValidationError(
+                {
+                    "detail": _(
+                        "Cannot delete Dataset while it is in workflow review. "
+                        "Withdraw or cancel the workflow first.",
+                    ),
+                },
+                code="workflow_locked",
+            )
+
+        return super().destroy(request, *args, **kwargs)
+
+
+class DatasetSubmitToWorkflowView(APIView):
+    """Submit dataset to workflow."""
+
+    def get_permissions(self: "DatasetSubmitToWorkflowView") -> list[BasePermission]:
+        """Require write permission and ownership."""
+        return [
+            HasPermissionWithContext(
+                "superset_integration.dataset.write_dataset",
+                access_context="EMPLOYEE",
+            ),
+            IsOwnerOrReadOnly(),
+        ]
+
+    def post(
+        self: "DatasetSubmitToWorkflowView",
+        request: Request,
+        id: str,
+    ) -> Response:
+        """Submit (or resubmit) dataset to workflow."""
+        dataset = get_object_or_404(Dataset, id=id)
+        self.check_object_permissions(request, dataset)
+        submit_content_to_workflow(dataset, request.user)
+        return Response(
+            {"detail": "Dataset submitted to workflow successfully."},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class DatasetPublicListView(ListAPIView):
+    """Public list endpoint for datasets (latest published versions only)."""
+
+    serializer_class = DatasetListSerializer
+    permission_classes = [AllowAny]
+    pagination_class = LimitOffsetPagination
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = DatasetPublicFilter
+
+    def get_queryset(self: "DatasetPublicListView") -> models.QuerySet[Dataset]:
+        """Return latest published dataset versions only."""
+        queryset = (
+            Dataset.objects.select_related(
+                "node",
+                "node__parent",
+                "node__parent__parent",
+                "created_by",
+            )
+            .prefetch_related("shared_with_users")
+            .filter(
+                node__isnull=False,
+            )
+        )
+        return get_latest_published_versions(Dataset, queryset).order_by("-created_at")
+
+
+class DatasetPublicDetailView(RetrieveAPIView):
+    """Public detail endpoint for datasets (latest published versions only)."""
+
+    serializer_class = DatasetDetailSerializer
+    permission_classes = [AllowAny]
+    lookup_field = "id"
+
+    def get_queryset(self: "DatasetPublicDetailView") -> models.QuerySet[Dataset]:
+        """Return latest published dataset versions only."""
+        queryset = (
+            Dataset.objects.select_related(
+                "node",
+                "node__parent",
+                "node__parent__parent",
+            )
+            .prefetch_related("shared_with_users")
+            .filter(
+                node__isnull=False,
+            )
+        )
+        return get_latest_published_versions(Dataset, queryset)
 
 
 class DatasetDataView(APIView):
@@ -493,11 +713,17 @@ class DatasetDataView(APIView):
     def get(self: "DatasetDataView", request: Request, dataset_id: str) -> Response:
         """Get data for a dataset with optional query context."""
         try:
-            # Get the dataset by ULID
+            # Get latest published dataset by ULID
             dataset = get_object_or_404(
-                Dataset,
+                get_latest_published_versions(
+                    Dataset,
+                    Dataset.objects.select_related(
+                        "node",
+                        "node__parent",
+                        "node__parent__parent",
+                    ),
+                ),
                 id=dataset_id,
-                is_published=True,
             )
 
             # Convert superset_dataset_id (string) to int for Superset API
@@ -613,89 +839,99 @@ class DatasetDataView(APIView):
         return data
 
 
-class DashboardListCreateView(ListCreateAPIView):
-    """List and create Dashboards with place-based filtering."""
+class DashboardAdminListCreateView(ListCreateAPIView):
+    """Admin list/create endpoint for dashboards."""
 
     queryset = (
-        Dashboard.objects.all().select_related("content_type").order_by("-created_at")
+        Dashboard.objects.select_related("content_type", "created_by")
+        .prefetch_related("shared_with_users")
+        .filter(
+            is_archived=False,
+        )
+        .order_by("-created_at")
     )
     serializer_class = DashboardListSerializer
     filter_backends = [DjangoFilterBackend]
-    filterset_class = DashboardFilter
+    filterset_class = DashboardAdminFilter
+    pagination_class = LimitOffsetPagination
 
-    def get_queryset(self: "DashboardListCreateView") -> models.QuerySet[Dashboard]:
-        """Return queryset for dashboards."""
-        return super().get_queryset()
+    def get_permissions(self: "DashboardAdminListCreateView") -> list[BasePermission]:
+        """Return permission classes based on method."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "superset_integration.dashboard.read_dashboard",
+                    access_context="EMPLOYEE",
+                ),
+            ]
+        return [
+            HasPermissionWithContext(
+                "superset_integration.dashboard.write_dashboard",
+                access_context="EMPLOYEE",
+            ),
+        ]
 
-    def get(
-        self: "DashboardListCreateView",
-        request: Request,
-        *args: object,
-        **kwargs: object,
-    ) -> Response:
-        """List Dashboards with optional section_id filter."""
-        # Call parent get method (ListAPIView.get)
-        return super().get(request, *args, **kwargs)
-
-    def get_serializer_class(self: "DashboardListCreateView") -> Type[Serializer]:
+    def get_serializer_class(self: "DashboardAdminListCreateView") -> Type[Serializer]:
         """Return appropriate serializer based on HTTP method."""
         if self.request.method == "POST":
             return DashboardCreateUpdateSerializer
         return DashboardListSerializer
 
+    def get_queryset(
+        self: "DashboardAdminListCreateView",
+    ) -> models.QuerySet[Dashboard]:
+        """Return dashboards visible to current user.
+
+        - Open dashboards (no shared users) are visible to users with read permission.
+        - Shared dashboards are visible only to creator/shared users/superuser.
+        """
+        queryset = super().get_queryset()
+        user = self.request.user
+        if not user or not user.is_authenticated:
+            return queryset.filter(shared_with_users__isnull=True)
+        if user.is_superuser:
+            return queryset
+        return queryset.filter(
+            Q(shared_with_users__isnull=True)
+            | Q(created_by=user)
+            | Q(shared_with_users=user),
+        ).distinct()
+
     def create(
-        self: "DashboardListCreateView",
+        self: "DashboardAdminListCreateView",
         request: Request,
         *args: object,
         **kwargs: object,
     ) -> Response:
-        """Create a new Dashboard."""
+        """Create a new dashboard draft and enable embedding in Superset."""
         serializer = self.get_serializer(
             data=request.data,
             context={"request": request},
         )
         serializer.is_valid(raise_exception=True)
 
-        # After validation, enable embedding in Superset and get embed UUID
-        # This logic is duplicated from dashboards/views.py PublishDashboardView
         try:
             validated_data = serializer.validated_data
             superset_dashboard_id = validated_data.get("superset_dashboard_id")
 
             if superset_dashboard_id:
-                # Convert string to int for Superset API
                 try:
                     superset_id = int(superset_dashboard_id)
                 except (ValueError, TypeError):
                     raise ValidationError(
-                        {"superset_dashboard_id": "Invalid Superset dashboard ID"},
+                        {"superset_dashboard_id": _("Invalid Superset dashboard ID")},
                         code="invalid",
                     )
 
-                # Get dashboard details from Superset to ensure it exists
                 dashboard_data = SupersetClientManager.get_dashboard_by_id(superset_id)
-
-                # Check if already published (by superset_dashboard_id)
-                if Dashboard.objects.filter(
-                    superset_dashboard_id=superset_dashboard_id,
-                ).exists():
-                    raise ValidationError(
-                        {"superset_dashboard_id": "Dashboard already published"},
-                        code="invalid",
-                    )
-
-                # Enable embedding in Superset and get embed UUID
                 embed_uuid = SupersetClientManager.enable_dashboard_embedding(
                     superset_id,
                 )
 
-                # Prepare additional fields to save with the dashboard
                 additional_fields = {
                     "embed_uuid": embed_uuid,
-                    "is_published": False,
                 }
 
-                # Set name_en and name_ar from Superset if not provided
                 if not validated_data.get("name_en"):
                     additional_fields["name_en"] = dashboard_data.get(
                         "dashboard_title",
@@ -707,20 +943,44 @@ class DashboardListCreateView(ListCreateAPIView):
                         validated_data.get("name_en", "Untitled Dashboard"),
                     )
 
-                # Save the dashboard with embed_uuid and other fields
                 dashboard = serializer.save(**additional_fields)
             else:
-                # No superset_dashboard_id provided, save without embedding
                 dashboard = serializer.save()
+        except ValidationError:
+            raise
         except Exception as e:
             return Response(
-                {"error": f"Failed to publish dashboard: {str(e)}"},
+                {"error": _(f"Failed to publish dashboard: {str(e)}")},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
-        # Use detail serializer for response
         detail_serializer = DashboardDetailSerializer(dashboard)
         return Response(detail_serializer.data, status=status.HTTP_201_CREATED)
+
+
+class DashboardPublicListView(ListAPIView):
+    """Public list endpoint for dashboards (latest published versions only)."""
+
+    serializer_class = DashboardListSerializer
+    permission_classes = [AllowAny]
+    pagination_class = LimitOffsetPagination
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = DashboardPublicFilter
+
+    def get_queryset(self: "DashboardPublicListView") -> models.QuerySet[Dashboard]:
+        """Return latest published dashboards with embed UUIDs."""
+        queryset = (
+            Dashboard.objects.select_related("content_type", "created_by")
+            .prefetch_related("shared_with_users")
+            .filter(
+                embed_uuid__isnull=False,
+                shared_with_users__isnull=True,
+            )
+            .exclude(embed_uuid="")
+        )
+        return get_latest_published_versions(Dashboard, queryset).order_by(
+            "-created_at",
+        )
 
 
 class AvailableSectionsView(APIView):
@@ -733,10 +993,7 @@ class AvailableSectionsView(APIView):
     def get_permissions(self: "AvailableSectionsView") -> list:
         """Return permission classes for this view."""
         return [
-            HasPermissionWithContext(
-                "superset_integration.dashboard.write_dashboard",
-                access_context="EMPLOYEE",
-            ),
+            HasAccessContext(required_context="EMPLOYEE"),
         ]
 
     def get(self: "AvailableSectionsView", request: Request) -> Response:
@@ -750,10 +1007,13 @@ class AvailableSectionsView(APIView):
         """
         search_term = self._get_search_term(request)
 
-        # Get all sections
+        # Get published sections only
         section_ct = ContentType.objects.get_for_model(ContentNode)
-        sections_queryset = ContentNode.objects.filter(type="section").select_related(
-            "section_meta",
+        sections_queryset = get_latest_published_versions(
+            ContentNode,
+            ContentNode.objects.filter(type="section").select_related(
+                "section_meta",
+            ),
         )
 
         # Apply search filter if provided
@@ -766,6 +1026,7 @@ class AvailableSectionsView(APIView):
         sections_with_dashboards = set(
             Dashboard.objects.filter(
                 content_type=section_ct,
+                is_archived=False,
             )
             .values_list("object_id", flat=True)
             .distinct(),
@@ -805,133 +1066,107 @@ class AvailableSectionsView(APIView):
         return search if search else None
 
 
-class TopicSectionsWithDashboardsView(APIView):
-    """Public API for listing sections that have dashboards, filtered by topic.
+class DashboardAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
+    """Admin retrieve/update/delete endpoint for dashboards."""
 
-    Returns only sections that belong to the specified topic and have at least
-    one dashboard connected to them. This endpoint is lightweight and does not
-    include dashboard data to save bandwidth.
-
-    Query parameters:
-    - topic_id: ID of the topic ContentNode (required)
-
-    Uses cached DB values for fast response. No authentication required.
-    """
-
-    permission_classes = [AllowAny]
-
-    def get(
-        self: "TopicSectionsWithDashboardsView",
-        request: Request,
-    ) -> Response:
-        """Return sections that have dashboards, filtered by topic."""
-        topic_id = request.query_params.get("topic_id")
-
-        # Validate topic_id
-        if not topic_id:
-            raise ValidationError(
-                {
-                    "topic_id": [
-                        "This field is required.",
-                    ],
-                },
-                code="required",
-            )
-
-        # Get topic and verify it exists and is a topic
-        try:
-            topic = ContentNode.objects.get(id=topic_id, type="topic")
-        except ContentNode.DoesNotExist:
-            raise ValidationError(
-                {
-                    "topic_id": [
-                        f"Topic with id '{topic_id}' not found",
-                    ],
-                },
-                code="not_found",
-            )
-
-        # Get all sections that belong to this topic
-        sections_queryset = (
-            ContentNode.objects.filter(
-                parent=topic,
-                type="section",
-            )
-            .select_related("section_meta")
-            .order_by("created_at")
-        )
-
-        if not sections_queryset.exists():
-            return Response(
-                {"sections": []},
-                status=status.HTTP_200_OK,
-            )
-
-        # Get ContentType for sections
-        section_ct = ContentType.objects.get_for_model(ContentNode)
-
-        # Get all section IDs that have dashboards
-        section_ids = list(
-            sections_queryset.values_list("id", flat=True),
-        )
-        section_ids_str = [str(section_id) for section_id in section_ids]
-
-        sections_with_dashboards = set(
-            Dashboard.objects.filter(
-                content_type=section_ct,
-                object_id__in=section_ids_str,
-            )
-            .values_list("object_id", flat=True)
-            .distinct(),
-        )
-
-        # Filter sections to only include those with dashboards
-        sections_data = []
-        for section in sections_queryset:
-            section_id_str = str(section.id)
-            if section_id_str in sections_with_dashboards:
-                section_metadata = getattr(section, "section_meta", None)
-                sections_data.append(
-                    {
-                        "id": section_id_str,
-                        "name_en": section.name_en,
-                        "name_ar": section.name_ar,
-                        "description_en": section.description_en or None,
-                        "description_ar": section.description_ar or None,
-                        "icon": section_metadata.icon if section_metadata else None,
-                    },
-                )
-
-        return Response(
-            {"sections": sections_data},
-            status=status.HTTP_200_OK,
-        )
-
-
-class DashboardRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
-    """Retrieve, update, or delete a specific Dashboard."""
-
-    queryset = Dashboard.objects.all().select_related("content_type")
+    queryset = (
+        Dashboard.objects.all()
+        .select_related("content_type", "created_by")
+        .prefetch_related("shared_with_users")
+    )
     serializer_class = DashboardDetailSerializer
     lookup_field = "id"
 
+    def get_permissions(
+        self: "DashboardAdminRetrieveUpdateDestroyView",
+    ) -> list[BasePermission]:
+        """Return permission classes based on request method."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "superset_integration.dashboard.read_dashboard",
+                    access_context="EMPLOYEE",
+                ),
+            ]
+        return [
+            HasPermissionWithContext(
+                "superset_integration.dashboard.write_dashboard",
+                access_context="EMPLOYEE",
+            ),
+            IsOwnerOrReadOnly(),
+        ]
+
     def get_serializer_class(
-        self: "DashboardRetrieveUpdateDestroyView",
+        self: "DashboardAdminRetrieveUpdateDestroyView",
     ) -> Type[Serializer]:
         """Return appropriate serializer based on HTTP method."""
         if self.request.method in ["PUT", "PATCH"]:
             return DashboardCreateUpdateSerializer
         return DashboardDetailSerializer
 
+    def get_queryset(
+        self: "DashboardAdminRetrieveUpdateDestroyView",
+    ) -> models.QuerySet[Dashboard]:
+        """Return detail queryset constrained by dashboard visibility rules."""
+        queryset = super().get_queryset()
+        user = self.request.user
+        if not user or not user.is_authenticated:
+            return queryset.filter(shared_with_users__isnull=True)
+        if user.is_superuser:
+            return queryset
+        return queryset.filter(
+            Q(shared_with_users__isnull=True)
+            | Q(created_by=user)
+            | Q(shared_with_users=user),
+        ).distinct()
+
     def update(
-        self: "DashboardRetrieveUpdateDestroyView",
+        self: "DashboardAdminRetrieveUpdateDestroyView",
         request: Request,
         *args: object,
         **kwargs: object,
     ) -> Response:
-        """Update a Dashboard."""
+        """Update dashboard with workflow lock guards and versioning."""
         partial = kwargs.pop("partial", False)
         instance = self.get_object()
+
+        workflow_instance = get_workflow_instance_for_content(
+            Dashboard,
+            str(instance.id),
+        )
+        if workflow_instance:
+            if workflow_instance.status == WorkflowExecutionStatusChoices.COMPLETED:
+                serializer = self.get_serializer(
+                    instance,
+                    data=request.data,
+                    partial=partial,
+                    context={"request": request},
+                )
+                serializer.is_valid(raise_exception=True)
+                new_dashboard = create_dashboard_version_for_update(
+                    instance=instance,
+                    user=request.user,
+                    validated_data=serializer.validated_data,
+                    request=request,
+                )
+                detail_serializer = DashboardDetailSerializer(new_dashboard)
+                return Response(detail_serializer.data, status=status.HTTP_200_OK)
+
+            if workflow_instance.status in [
+                WorkflowExecutionStatusChoices.SUBMITTED,
+                WorkflowExecutionStatusChoices.ACTIVE,
+                WorkflowExecutionStatusChoices.PAUSED,
+            ]:
+                raise ValidationError(
+                    {
+                        "detail": _(
+                            "Cannot update Dashboard while it is in workflow review. "
+                            "Withdraw or cancel the workflow first.",
+                        ),
+                    },
+                    code="workflow_locked",
+                )
+
         serializer = self.get_serializer(
             instance,
             data=request.data,
@@ -940,10 +1175,87 @@ class DashboardRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
         )
         serializer.is_valid(raise_exception=True)
         updated_instance = serializer.save()
-
-        # Use detail serializer for response
         detail_serializer = DashboardDetailSerializer(updated_instance)
         return Response(detail_serializer.data)
+
+    def destroy(
+        self: "DashboardAdminRetrieveUpdateDestroyView",
+        request: Request,
+        *args: object,
+        **kwargs: object,
+    ) -> Response:
+        """Delete dashboard with workflow lock guard."""
+        instance = self.get_object()
+        workflow_instance = get_workflow_instance_for_content(
+            Dashboard,
+            str(instance.id),
+        )
+
+        if workflow_instance and workflow_instance.status in [
+            WorkflowExecutionStatusChoices.SUBMITTED,
+            WorkflowExecutionStatusChoices.ACTIVE,
+            WorkflowExecutionStatusChoices.PAUSED,
+        ]:
+            raise ValidationError(
+                {
+                    "detail": _(
+                        "Cannot delete Dashboard while it is in workflow review. "
+                        "Withdraw or cancel the workflow first.",
+                    ),
+                },
+                code="workflow_locked",
+            )
+
+        return super().destroy(request, *args, **kwargs)
+
+
+class DashboardSubmitToWorkflowView(APIView):
+    """Submit dashboard to workflow."""
+
+    def get_permissions(self: "DashboardSubmitToWorkflowView") -> list[BasePermission]:
+        """Require write permission and ownership."""
+        return [
+            HasPermissionWithContext(
+                "superset_integration.dashboard.write_dashboard",
+                access_context="EMPLOYEE",
+            ),
+            IsOwnerOrReadOnly(),
+        ]
+
+    def post(
+        self: "DashboardSubmitToWorkflowView",
+        request: Request,
+        id: str,
+    ) -> Response:
+        """Submit (or resubmit) dashboard to workflow."""
+        dashboard = get_object_or_404(Dashboard, id=id)
+        self.check_object_permissions(request, dashboard)
+        submit_content_to_workflow(dashboard, request.user)
+        return Response(
+            {"detail": "Dashboard submitted to workflow successfully."},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class DashboardPublicDetailView(RetrieveAPIView):
+    """Public detail endpoint for dashboards (latest published versions only)."""
+
+    serializer_class = DashboardDetailSerializer
+    permission_classes = [AllowAny]
+    lookup_field = "id"
+
+    def get_queryset(self: "DashboardPublicDetailView") -> models.QuerySet[Dashboard]:
+        """Return latest published dashboards with embed UUIDs."""
+        queryset = (
+            Dashboard.objects.select_related("content_type", "created_by")
+            .prefetch_related("shared_with_users")
+            .filter(
+                embed_uuid__isnull=False,
+                shared_with_users__isnull=True,
+            )
+            .exclude(embed_uuid="")
+        )
+        return get_latest_published_versions(Dashboard, queryset)
 
 
 # ============================================================
@@ -953,6 +1265,12 @@ class DashboardRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
 
 class AvailableDashboardsView(APIView):
     """List dashboards available from Superset (not yet published)."""
+
+    def get_permissions(self: "AvailableDashboardsView") -> list[BasePermission]:
+        """Restrict available dashboards endpoint to employee context."""
+        return [
+            HasAccessContext(required_context="EMPLOYEE"),
+        ]
 
     def get(self: "AvailableDashboardsView", request: Request) -> Response:
         """Get list of available published dashboards from Superset."""
@@ -977,34 +1295,24 @@ class AvailableDashboardsView(APIView):
             )
 
 
-class PublishedDashboardsView(APIView):
-    """List dashboards published into our app (Public Portal)."""
-
-    def get(self: "PublishedDashboardsView", request: Request) -> Response:
-        """Get list of published dashboards with embed UUIDs for public portal."""
-        # Only return dashboards that have embed UUIDs (successfully published)
-        dashboards = Dashboard.objects.filter(
-            is_published=True,
-            embed_uuid__isnull=False,
-        ).exclude(embed_uuid="")
-
-        serializer = PublishedDashboardSerializer(dashboards, many=True)
-        return Response(serializer.data)
-
-
 class EmbedTokenView(APIView):
     """Generate embed token for a published dashboard."""
 
     def get(self: "EmbedTokenView", request: Request, dashboard_id: str) -> Response:
         """Get embed token for a dashboard."""
         try:
-            # Get the dashboard by its id (ULID)
-            dashboard = get_object_or_404(
+            published_dashboards = get_latest_published_versions(
                 Dashboard,
-                id=dashboard_id,
-                is_published=True,
+                Dashboard.objects.filter(
+                    embed_uuid__isnull=False,
+                    shared_with_users__isnull=True,
+                ).exclude(embed_uuid=""),
             )
-            # Check if dashboard has embed_uuid
+            dashboard = get_object_or_404(
+                published_dashboards,
+                id=dashboard_id,
+            )
+
             if not dashboard.embed_uuid:
                 return Response(
                     {
@@ -1085,7 +1393,7 @@ class DatasetConfigurationRetrieveView(APIView):
             # Validate that dataset is published
             if not dataset.is_published:
                 return Response(
-                    {"error": "Dataset is not published (is_published=False)"},
+                    {"error": "Dataset is not published."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 

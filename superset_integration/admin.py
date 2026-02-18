@@ -44,10 +44,11 @@ class DatasetAdmin(admin.ModelAdmin):
         "name_en",
         "superset_dataset_id",
         "node",
-        "is_published",
+        "version_number",
+        "is_archived",
         "created_at",
     ]
-    list_filter = ["is_published", "created_at"]
+    list_filter = ["is_archived", "created_at"]
     search_fields = [
         "name_en",
         "name_ar",
@@ -67,7 +68,14 @@ class DatasetAdmin(admin.ModelAdmin):
         (
             "Dataset Details",
             {
-                "fields": ["superset_dataset_id", "is_published", "selected_columns"],
+                "fields": [
+                    "superset_dataset_id",
+                    "version_number",
+                    "is_archived",
+                    "previous_version",
+                    "created_by",
+                    "selected_columns",
+                ],
             },
         ),
         (

@@ -399,6 +399,7 @@ class HasAccessContext(permissions.BasePermission):
         Args:
             required_context: Required access context ("CITIZEN" or "EMPLOYEE")
         """
+        print(required_context)
         if required_context not in ("CITIZEN", "EMPLOYEE"):
             raise ValueError(
                 f"Invalid access context: {required_context}. Must be 'CITIZEN' or 'EMPLOYEE'",
@@ -422,7 +423,6 @@ class HasAccessContext(permissions.BasePermission):
         # If permissions are disabled, allow all authenticated users
         if not getattr(settings, "ENABLE_PERMISSIONS", False):
             return True
-
         if not request.user or not request.user.is_authenticated:
             return False
 

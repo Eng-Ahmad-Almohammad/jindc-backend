@@ -3,6 +3,7 @@
 import re
 from typing import Any, Dict, Optional
 
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramWordSimilarity
 from django.db import connection
 from django.db.models import F, FloatField, Q
@@ -11,6 +12,8 @@ from django.db.models.query import QuerySet
 
 from search.utils import get_all_folder_ids_under_nodes
 from superset_integration.models import Dataset
+from workflow.models import WorkflowExecutionStatusChoices, WorkflowInstance
+from workflow.utils import get_latest_published_versions
 
 from .base import BaseSearchProvider
 
@@ -19,6 +22,22 @@ class DatasetSearchProvider(BaseSearchProvider):
     """Dataset search provider."""
 
     name: str = "datasets"
+
+    @staticmethod
+    def _apply_is_published_filter(
+        qs: QuerySet[Dataset],
+        value: bool,
+    ) -> QuerySet[Dataset]:
+        """Apply published/unpublished filter using workflow state."""
+        if value:
+            return get_latest_published_versions(Dataset, qs)
+
+        content_type = ContentType.objects.get_for_model(Dataset)
+        published_ids = WorkflowInstance.objects.filter(
+            content_type=content_type,
+            status=WorkflowExecutionStatusChoices.COMPLETED,
+        ).values_list("object_id", flat=True)
+        return qs.exclude(id__in=published_ids)
 
     def search(
         self: "DatasetSearchProvider",
@@ -148,34 +167,38 @@ class DatasetSearchProvider(BaseSearchProvider):
         )
 
         # 2. Annotation with Coalesce to prevent NULL issues
-        qs = Dataset.objects.annotate(
-            rank_en=Coalesce(
-                SearchRank(vector_en, search_query_en),
-                0.0,
-                output_field=FloatField(),
-            ),
-            rank_ar=Coalesce(
-                SearchRank(vector_ar, search_query_ar),
-                0.0,
-                output_field=FloatField(),
-            ),
-            word_sim_ar=Coalesce(
-                TrigramWordSimilarity(query, "name_ar"),
-                0.0,
-                output_field=FloatField(),
-            ),
-            word_sim_en=Coalesce(
-                TrigramWordSimilarity(query, "name_en"),
-                0.0,
-                output_field=FloatField(),
-            ),
-        ).annotate(
-            total_rank=(
-                (F("rank_en") + F("rank_ar"))
-                * 10.0  # Linguistic matches are top priority
-                + (F("word_sim_ar") + F("word_sim_en"))
-                * 3.0  # Word similarity is secondary
-            ),
+        qs = (
+            Dataset.objects.filter(node__isnull=False)
+            .annotate(
+                rank_en=Coalesce(
+                    SearchRank(vector_en, search_query_en),
+                    0.0,
+                    output_field=FloatField(),
+                ),
+                rank_ar=Coalesce(
+                    SearchRank(vector_ar, search_query_ar),
+                    0.0,
+                    output_field=FloatField(),
+                ),
+                word_sim_ar=Coalesce(
+                    TrigramWordSimilarity(query, "name_ar"),
+                    0.0,
+                    output_field=FloatField(),
+                ),
+                word_sim_en=Coalesce(
+                    TrigramWordSimilarity(query, "name_en"),
+                    0.0,
+                    output_field=FloatField(),
+                ),
+            )
+            .annotate(
+                total_rank=(
+                    (F("rank_en") + F("rank_ar"))
+                    * 10.0  # Linguistic matches are top priority
+                    + (F("word_sim_ar") + F("word_sim_en"))
+                    * 3.0  # Word similarity is secondary
+                ),
+            )
         )
 
         # 3. Filtering - higher threshold to filter out prefix-only matches
@@ -197,7 +220,7 @@ class DatasetSearchProvider(BaseSearchProvider):
         if "is_published" in filters:
             val = filters["is_published"]
             is_published = val.lower() == "true" if isinstance(val, str) else val
-            qs = qs.filter(is_published=is_published)
+            qs = self._apply_is_published_filter(qs, is_published)
 
         qs = self._apply_category_filter(qs, filters)
         return qs.select_related("node", "node__parent").order_by("-total_rank")[:limit]
@@ -213,6 +236,8 @@ class DatasetSearchProvider(BaseSearchProvider):
     ) -> QuerySet[Dataset]:
         """Fallback for SQLite: simple icontains search."""
         qs = Dataset.objects.filter(
+            node__isnull=False,
+        ).filter(
             Q(name_en__icontains=query)
             | Q(name_ar__icontains=query)
             | Q(node__name_en__icontains=query)
@@ -225,7 +250,7 @@ class DatasetSearchProvider(BaseSearchProvider):
         if "is_published" in filters:
             val = filters["is_published"]
             is_published = val.lower() == "true" if isinstance(val, str) else val
-            qs = qs.filter(is_published=is_published)
+            qs = self._apply_is_published_filter(qs, is_published)
 
         qs = self._apply_category_filter(qs, filters)
         return qs.select_related(
@@ -247,9 +272,15 @@ class DatasetSearchProvider(BaseSearchProvider):
             return []
 
         # Simple prefix/contains match for speed
-        qs = Dataset.objects.filter(
-            Q(name_en__icontains=query) | Q(name_ar__icontains=query)  # noqa: C812
-        ).only("id", "name_en", "name_ar")[:limit]
+        qs = (
+            Dataset.objects.filter(
+                node__isnull=False,
+            )
+            .filter(
+                Q(name_en__icontains=query) | Q(name_ar__icontains=query)  # noqa: C812
+            )
+            .only("id", "name_en", "name_ar")[:limit]
+        )
 
         return [
             {

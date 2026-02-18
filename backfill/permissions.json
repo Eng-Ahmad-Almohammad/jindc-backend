@@ -34,17 +34,6 @@
   },
   {
     "model": "identity.permission",
-    "pk": "01JDQKPERM000000000004",
-    "fields": {
-      "code": "superset_integration.chart.read_superset_chart",
-      "description_en": "Permission to list charts available in Superset (filtered by chart type and search)",
-      "description_ar": "صلاحية عرض قائمة المخططات المتاحة في Superset (مفلترة حسب نوع المخطط والبحث)",
-      "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
-    }
-  },
-  {
-    "model": "identity.permission",
     "pk": "01JDQKPERM000000000005",
     "fields": {
       "code": "kpi.kpi.read_kpi",
@@ -303,6 +292,50 @@
       "code": "content.contentnode.write_contentnode",
       "description_en": "Permission to create, update, and delete ContentNodes (topics, sections, folders) (includes read permission)",
       "description_ar": "صلاحية إنشاء وتحديث وحذف عقد المحتوى (المواضيع والأقسام والمجلدات) (تشمل صلاحية القراءة)",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000028",
+    "fields": {
+      "code": "superset_integration.dataset.read_dataset",
+      "description_en": "Permission to read/list Datasets (admin view)",
+      "description_ar": "صلاحية قراءة/عرض قائمة مجموعات البيانات (واجهة الإدارة)",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000029",
+    "fields": {
+      "code": "superset_integration.dataset.write_dataset",
+      "description_en": "Permission to create, update, and delete Datasets (includes read permission)",
+      "description_ar": "صلاحية إنشاء وتحديث وحذف مجموعات البيانات (تشمل صلاحية القراءة)",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000030",
+    "fields": {
+      "code": "superset_integration.dashboard.read_dashboard",
+      "description_en": "Permission to read/list Dashboards (admin view)",
+      "description_ar": "صلاحية قراءة/عرض قائمة لوحات التحكم (واجهة الإدارة)",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000031",
+    "fields": {
+      "code": "superset_integration.dashboard.write_dashboard",
+      "description_en": "Permission to create, update, and delete Dashboards (includes read permission)",
+      "description_ar": "صلاحية إنشاء وتحديث وحذف لوحات التحكم (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
       "updated_at": "2025-12-17T12:00:00Z"
     }

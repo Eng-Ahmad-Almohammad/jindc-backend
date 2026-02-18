@@ -533,6 +533,21 @@ class KPICreateUpdateSerializer(serializers.ModelSerializer):
                 )
                 if result:
                     content_type, entity, place = result
+                    # Validate that ContentNode placements are published
+                    if place in ["topic", "section"]:
+                        # Entity is a ContentNode when place is topic or section
+                        content_node = entity
+                        if not content_node.is_published:
+                            raise serializers.ValidationError(
+                                {
+                                    "placements": [
+                                        _(
+                                            f"Cannot place KPI on an unpublished {place}. "
+                                            f"The {place} must be published first.",
+                                        ),
+                                    ],
+                                },
+                            )
                     # Check KPI limit for this placement
                     self._check_kpi_limit_for_placement(
                         content_type,
@@ -1287,18 +1302,32 @@ class KPIWithTrendsPlacementDataSerializer(serializers.Serializer):
                         },
                         code="invalid",
                     )
-                if content_node.parent_id != place_id:
-                    raise serializers.ValidationError(
-                        {
-                            "topic_id": [
-                                _(
-                                    f"Section with id '{topic_id}' must be a child of topic "
-                                    f"'{place_id}', but its parent is '{content_node.parent_id}'",
-                                ),
-                            ],
-                        },
-                        code="invalid",
-                    )
+                    if content_node.parent_id != place_id:
+                        raise serializers.ValidationError(
+                            {
+                                "topic_id": [
+                                    _(
+                                        f"Section with id '{topic_id}' must be a child of topic "
+                                        f"'{place_id}', but its parent is '{content_node.parent_id}'",
+                                    ),
+                                ],
+                            },
+                            code="invalid",
+                        )
+            # Validate that ContentNode (topic or section) is published
+            if not content_node.is_published:
+                node_type = "topic" if content_node.type == "topic" else "section"
+                raise serializers.ValidationError(
+                    {
+                        "topic_id": [
+                            _(
+                                f"Cannot place KPI With Trends on an unpublished {node_type}. "
+                                f"The {node_type} must be published first.",
+                            ),
+                        ],
+                    },
+                    code="invalid",
+                )
         except ContentNode.DoesNotExist:
             raise serializers.ValidationError(
                 {
