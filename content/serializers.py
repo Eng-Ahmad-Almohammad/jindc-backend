@@ -1,11 +1,22 @@
 """Serializers for content app models."""
 
 import re
+from typing import Any
 
 from django.contrib.contenttypes.models import ContentType
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
+from workflow.utils import get_latest_published_versions
+
 from .models import ContentNode, District, Governorate, Region, SectionMetadata, TopicMetadata
+
+
+def _get_published_dashboards_queryset(queryset: Any) -> Any:
+    """Return latest published dashboards from a base queryset."""
+    from superset_integration.models import Dashboard
+
+    return get_latest_published_versions(Dashboard, queryset)
 
 
 class TopicMetadataListSerializer(serializers.ModelSerializer):
@@ -261,10 +272,11 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
                                     "superset_dashboard_id": dashboard.superset_dashboard_id,
                                     "is_published": dashboard.is_published,
                                 }
-                                for dashboard in Dashboard.objects.filter(
-                                    content_type=contentnode_ct,
-                                    object_id=str(folder.id),
-                                    is_published=True,
+                                for dashboard in _get_published_dashboards_queryset(
+                                    Dashboard.objects.filter(
+                                        content_type=contentnode_ct,
+                                        object_id=str(folder.id),
+                                    ),
                                 )
                             ],
                         }
@@ -278,10 +290,11 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
                             "superset_dashboard_id": dashboard.superset_dashboard_id,
                             "is_published": dashboard.is_published,
                         }
-                        for dashboard in Dashboard.objects.filter(
-                            content_type=contentnode_ct,
-                            object_id=str(section.id),
-                            is_published=True,
+                        for dashboard in _get_published_dashboards_queryset(
+                            Dashboard.objects.filter(
+                                content_type=contentnode_ct,
+                                object_id=str(section.id),
+                            ),
                         )
                     ],
                 }
@@ -314,10 +327,11 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
                             "superset_dashboard_id": dashboard.superset_dashboard_id,
                             "is_published": dashboard.is_published,
                         }
-                        for dashboard in Dashboard.objects.filter(
-                            content_type=contentnode_ct,
-                            object_id=str(folder.id),
-                            is_published=True,
+                        for dashboard in _get_published_dashboards_queryset(
+                            Dashboard.objects.filter(
+                                content_type=contentnode_ct,
+                                object_id=str(folder.id),
+                            ),
                         )
                     ],
                 }
@@ -326,10 +340,11 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
         elif obj.type == "folder":
             # Return datasets and dashboards
             datasets = obj.datasets.all()
-            dashboards = Dashboard.objects.filter(
-                content_type=contentnode_ct,
-                object_id=str(obj.id),
-                is_published=True,
+            dashboards = _get_published_dashboards_queryset(
+                Dashboard.objects.filter(
+                    content_type=contentnode_ct,
+                    object_id=str(obj.id),
+                ),
             )
             return {
                 "datasets": [
@@ -420,6 +435,18 @@ class ContentNodeCreateSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {"parent": ["Sections can only belong to topics."]},
                 )
+            # Validate that parent topic is published
+            if not parent.is_published:
+                raise serializers.ValidationError(
+                    {
+                        "parent": [
+                            _(
+                                "Cannot create a section under an unpublished topic. "
+                                "The parent topic must be published first.",
+                            ),
+                        ],
+                    },
+                )
 
     def _validate_folder(
         self: "ContentNodeCreateSerializer",
@@ -445,6 +472,18 @@ class ContentNodeCreateSerializer(serializers.ModelSerializer):
             if parent.type != "section":
                 raise serializers.ValidationError(
                     {"parent": ["Folders can only belong to sections."]},
+                )
+            # Validate that parent section is published
+            if not parent.is_published:
+                raise serializers.ValidationError(
+                    {
+                        "parent": [
+                            _(
+                                "Cannot create a folder under an unpublished section. "
+                                "The parent section must be published first.",
+                            ),
+                        ],
+                    },
                 )
 
     def _validate_name_uniqueness(
@@ -761,10 +800,11 @@ class ContentTreeSerializer(serializers.ModelSerializer):
         # Get ContentType for ContentNode to query dashboards
         contentnode_ct = ContentType.objects.get_for_model(ContentNode)
 
-        dashboards = Dashboard.objects.filter(
-            content_type=contentnode_ct,
-            object_id=str(obj.id),
-            is_published=True,
+        dashboards = _get_published_dashboards_queryset(
+            Dashboard.objects.filter(
+                content_type=contentnode_ct,
+                object_id=str(obj.id),
+            ),
         )
 
         return [
@@ -840,9 +880,11 @@ class ContentTreeSerializer(serializers.ModelSerializer):
                                 "superset_dashboard_id": dashboard.superset_dashboard_id,
                                 "is_published": dashboard.is_published,
                             }
-                            for dashboard in Dashboard.objects.filter(
-                                content_type=contentnode_ct,
-                                object_id=str(folder.id),
+                            for dashboard in _get_published_dashboards_queryset(
+                                Dashboard.objects.filter(
+                                    content_type=contentnode_ct,
+                                    object_id=str(folder.id),
+                                ),
                             )
                         ],
                     }
@@ -856,9 +898,11 @@ class ContentTreeSerializer(serializers.ModelSerializer):
                         "superset_dashboard_id": dashboard.superset_dashboard_id,
                         "is_published": dashboard.is_published,
                     }
-                    for dashboard in Dashboard.objects.filter(
-                        content_type=contentnode_ct,
-                        object_id=str(section.id),
+                    for dashboard in _get_published_dashboards_queryset(
+                        Dashboard.objects.filter(
+                            content_type=contentnode_ct,
+                            object_id=str(section.id),
+                        ),
                     )
                 ],
             }
@@ -916,10 +960,11 @@ class ContentTreeRangeSerializer(serializers.ModelSerializer):
 
         # Topics (level 1)
         if obj.type == "topic" and 1 >= from_level and 1 <= to_level:
-            dashboards = Dashboard.objects.filter(
-                content_type=contentnode_ct,
-                object_id=str(obj.id),
-                is_published=True,
+            dashboards = _get_published_dashboards_queryset(
+                Dashboard.objects.filter(
+                    content_type=contentnode_ct,
+                    object_id=str(obj.id),
+                ),
             )
             return [
                 {
@@ -934,10 +979,11 @@ class ContentTreeRangeSerializer(serializers.ModelSerializer):
 
         # Sections (level 2)
         if obj.type == "section" and 2 >= from_level and 2 <= to_level:
-            dashboards = Dashboard.objects.filter(
-                content_type=contentnode_ct,
-                object_id=str(obj.id),
-                is_published=True,
+            dashboards = _get_published_dashboards_queryset(
+                Dashboard.objects.filter(
+                    content_type=contentnode_ct,
+                    object_id=str(obj.id),
+                ),
             )
             return [
                 {
@@ -952,10 +998,11 @@ class ContentTreeRangeSerializer(serializers.ModelSerializer):
 
         # Folders (level 3)
         if obj.type == "folder" and 3 >= from_level and 3 <= to_level:
-            dashboards = Dashboard.objects.filter(
-                content_type=contentnode_ct,
-                object_id=str(obj.id),
-                is_published=True,
+            dashboards = _get_published_dashboards_queryset(
+                Dashboard.objects.filter(
+                    content_type=contentnode_ct,
+                    object_id=str(obj.id),
+                ),
             )
             return [
                 {
@@ -1180,10 +1227,11 @@ class ContentTreeRangeSerializer(serializers.ModelSerializer):
                         "superset_dashboard_id": dashboard.superset_dashboard_id,
                         "is_published": dashboard.is_published,
                     }
-                    for dashboard in Dashboard.objects.filter(
-                        content_type=contentnode_ct,
-                        object_id=str(folder.id),
-                        is_published=True,
+                    for dashboard in _get_published_dashboards_queryset(
+                        Dashboard.objects.filter(
+                            content_type=contentnode_ct,
+                            object_id=str(folder.id),
+                        ),
                     )
                 ],
             }
@@ -1237,10 +1285,11 @@ class ContentTreeRangeSerializer(serializers.ModelSerializer):
         """Get dashboards for a section (level 2)."""
         from superset_integration.models import Dashboard
 
-        dashboards = Dashboard.objects.filter(
-            content_type=contentnode_ct,
-            object_id=str(section.id),
-            is_published=True,
+        dashboards = _get_published_dashboards_queryset(
+            Dashboard.objects.filter(
+                content_type=contentnode_ct,
+                object_id=str(section.id),
+            ),
         )
         return [
             {

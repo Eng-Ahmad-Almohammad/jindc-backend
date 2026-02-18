@@ -1120,10 +1120,12 @@ class ContentTreeRangeView(APIView):
             node._prefetched_dashboards = []
             return
 
-        dashboards = Dashboard.objects.filter(
-            content_type=contentnode_ct,
-            object_id__in=node_ids,
-            is_published=True,
+        dashboards = get_latest_published_versions(
+            Dashboard,
+            Dashboard.objects.filter(
+                content_type=contentnode_ct,
+                object_id__in=node_ids,
+            ),
         )
 
         # Group dashboards by node_id
@@ -1174,7 +1176,8 @@ class ContentTreeRangeView(APIView):
             "node",
             "node__parent",
             "node__parent__parent",
-        ).filter(is_published=True)
+        ).filter(node__isnull=False)
+        datasets = get_latest_published_versions(Dataset, datasets)
 
         # Return datasets as flat list with same structure as serializer
         return Response(
@@ -1490,7 +1493,10 @@ class StatisticsView(APIView):
         topics_count = ContentNode.objects.filter(type="topic").count()
 
         # 2. Count of published datasets
-        published_datasets_count = Dataset.objects.filter(is_published=True).count()
+        published_datasets_count = get_latest_published_versions(
+            Dataset,
+            Dataset.objects.filter(node__isnull=False),
+        ).count()
 
         # 3. Year from the last topic's updated_at date
         last_topic = (

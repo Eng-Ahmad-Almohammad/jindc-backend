@@ -8,15 +8,32 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from content.models import ContentNode
+from identity.models import User
 from superset_integration.models import Dashboard, Dataset, DatasetConfiguration
+from workflow.models import WorkflowExecutionStatusChoices
+from workflow.utils import get_latest_published_versions
 
 logger = logging.getLogger(__name__)
+
+
+class UserSerializer(serializers.ModelSerializer):
+    """Serializer for User model."""
+
+    class Meta:
+        """Meta options."""
+
+        model = User
+        fields = ["email", "full_name"]
+        read_only_fields = ["id"]
 
 
 class DatasetListSerializer(serializers.ModelSerializer):
     """Lightweight serializer for listing datasets."""
 
     node_hierarchy = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
+    created_by = UserSerializer(read_only=True)
+    shared_with_users = UserSerializer(many=True, read_only=True)
 
     class Meta:
         """Meta options."""
@@ -27,10 +44,12 @@ class DatasetListSerializer(serializers.ModelSerializer):
             "superset_dataset_id",
             "name_en",
             "name_ar",
-            "is_published",
             "node",
             "node_hierarchy",
             "selected_columns",
+            "status",
+            "created_by",
+            "shared_with_users",
             "created_at",
             "updated_at",
         ]
@@ -41,11 +60,18 @@ class DatasetListSerializer(serializers.ModelSerializer):
         node = getattr(obj, "node", None)
         return _serialize_node_with_parents(node) if node else None
 
+    def get_status(self: "DatasetListSerializer", obj: Dataset) -> str | None:
+        """Get workflow status for dataset."""
+        return obj.workflow_status or WorkflowExecutionStatusChoices.DRAFT
+
 
 class DatasetDetailSerializer(serializers.ModelSerializer):
     """Detailed serializer for datasets."""
 
     node_hierarchy = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
+    created_by = UserSerializer(read_only=True)
+    shared_with_users = UserSerializer(many=True, read_only=True)
 
     class Meta:
         """Meta options."""
@@ -58,8 +84,10 @@ class DatasetDetailSerializer(serializers.ModelSerializer):
             "superset_dataset_id",
             "name_en",
             "name_ar",
-            "is_published",
             "selected_columns",
+            "status",
+            "created_by",
+            "shared_with_users",
             "created_at",
             "updated_at",
         ]
@@ -72,6 +100,10 @@ class DatasetDetailSerializer(serializers.ModelSerializer):
         """Return folder -> section -> topic as a nested object with parent recursion."""
         node = getattr(obj, "node", None)
         return _serialize_node_with_parents(node) if node else None
+
+    def get_status(self: "DatasetDetailSerializer", obj: Dataset) -> str | None:
+        """Get workflow status for dataset."""
+        return obj.workflow_status or WorkflowExecutionStatusChoices.DRAFT
 
     def validate_node(
         self: "DatasetDetailSerializer",
@@ -89,30 +121,239 @@ class DatasetDetailSerializer(serializers.ModelSerializer):
 class DatasetCreateSerializer(serializers.ModelSerializer):
     """Serializer for creating datasets."""
 
+    shared_with_users = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=User.objects.all(),
+        required=False,
+    )
+
     class Meta:
         """Meta options."""
 
         model = Dataset
         fields = [
             "node",
+            "shared_with_users",
             "superset_dataset_id",
             "name_en",
             "name_ar",
-            "is_published",
             "selected_columns",
         ]
 
     def validate_node(
         self: "DatasetCreateSerializer",
-        value: ContentNode,
-    ) -> ContentNode:
-        """Ensure the node is a folder."""
+        value: ContentNode | None,
+    ) -> ContentNode | None:
+        """Ensure the node is a folder and is published."""
+        if value is None:
+            return value
         if value.type != "folder":
             raise serializers.ValidationError(
                 [_("Datasets can only be linked to folders.")],
                 code="invalid",
             )
+        # Validate that folder is published
+        if not value.is_published:
+            raise serializers.ValidationError(
+                [
+                    _(
+                        "Cannot create a dataset under an unpublished folder. "
+                        "The folder must be published first.",
+                    ),
+                ],
+                code="invalid",
+            )
         return value
+
+    def validate(
+        self: "DatasetCreateSerializer",
+        attrs: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """Validate dataset placement mode and selected columns."""
+        self._validate_node_or_shared_users(attrs)
+        self._validate_selected_columns(attrs)
+        return attrs
+
+    def _validate_node_or_shared_users(
+        self: "DatasetCreateSerializer",
+        attrs: Dict[str, Any],
+    ) -> None:
+        """Validate that dataset is either node-linked or user-shared."""
+        node = attrs.get(
+            "node",
+            self.instance.node if self.instance else None,
+        )
+        shared_users_input = attrs.get("shared_with_users")
+        if shared_users_input is None:
+            has_shared_users = (
+                self.instance.shared_with_users.exists() if self.instance else False
+            )
+        else:
+            has_shared_users = len(list(shared_users_input)) > 0
+        has_node = node is not None
+        if has_node == has_shared_users:
+            raise serializers.ValidationError(
+                {
+                    "non_field_errors": [
+                        _(
+                            "Dataset must be linked to exactly one mode: node or shared users.",
+                        ),
+                    ],
+                },
+                code="invalid",
+            )
+
+    def validate_superset_dataset_id(
+        self: "DatasetCreateSerializer",
+        value: str,
+    ) -> str:
+        """Ensure the dataset exists in Superset."""
+        from .superset_client import SupersetClientManager
+
+        try:
+            superset_id = int(value)
+        except (ValueError, TypeError):
+            raise serializers.ValidationError(
+                [_("Superset dataset ID must be a valid integer.")],
+                code="invalid",
+            )
+
+        try:
+            SupersetClientManager.get_dataset_by_id(superset_id)
+        except Exception as exc:  # pragma: no cover - relies on external service
+            raise serializers.ValidationError(
+                [_("Dataset not found in Superset")],
+                code="invalid",
+            ) from exc
+
+        return value
+
+    def _get_available_column_names(
+        self: "DatasetCreateSerializer",
+        superset_id: int,
+    ) -> set[str] | None:
+        """Fetch dataset from Superset and extract available column names."""
+        from .superset_client import SupersetClientManager
+
+        try:
+            dataset_details = SupersetClientManager.get_dataset_by_id(superset_id)
+        except Exception:  # pragma: no cover - relies on external service
+            # If we can't fetch dataset, skip this validation
+            # The dataset existence will be validated in validate_superset_dataset_id
+            return None
+
+        available_columns = dataset_details.get("columns", [])
+        return {
+            col.get("column_name")
+            for col in available_columns
+            if col.get("column_name")
+        }
+
+    def _validate_column_structure(
+        self: "DatasetCreateSerializer",
+        col: dict[str, Any],
+    ) -> str:
+        """Validate column structure and return column name."""
+        if not isinstance(col, dict):
+            raise serializers.ValidationError(
+                {
+                    "selected_columns": [
+                        _(
+                            "Each selected column must be a dictionary with 'name' and optional 'label' fields.",
+                        ),
+                    ],
+                },
+                code="invalid",
+            )
+        column_name = col.get("name")
+        if not column_name:
+            raise serializers.ValidationError(
+                {
+                    "selected_columns": [
+                        _(
+                            "Each selected column must have a 'name' field specifying the Superset column name.",
+                        ),
+                    ],
+                },
+                code="invalid",
+            )
+        return column_name
+
+    def _validate_selected_columns(
+        self: "DatasetCreateSerializer",
+        attrs: Dict[str, Any],
+    ) -> None:
+        """Validate that selected columns exist in the Superset dataset."""
+        selected_columns = attrs.get("selected_columns")
+        if not selected_columns:
+            return
+
+        superset_dataset_id = attrs.get(
+            "superset_dataset_id",
+            self.instance.superset_dataset_id if self.instance else None,
+        )
+        if not superset_dataset_id:
+            # If no superset_dataset_id is provided, skip validation
+            # It will be validated in validate_superset_dataset_id
+            return
+
+        try:
+            superset_id = int(superset_dataset_id)
+        except (ValueError, TypeError):
+            # Invalid superset_dataset_id will be caught by validate_superset_dataset_id
+            return
+
+        available_column_names = self._get_available_column_names(superset_id)
+        if available_column_names is None:
+            return
+
+        # Validate each selected column
+        invalid_columns = []
+        for col in selected_columns:
+            column_name = self._validate_column_structure(col)
+            if column_name not in available_column_names:
+                invalid_columns.append(column_name)
+
+        if invalid_columns:
+            raise serializers.ValidationError(
+                {
+                    "selected_columns": [
+                        _(
+                            "The following columns do not exist in the Superset dataset: {columns}",
+                        ).format(columns=", ".join(invalid_columns)),
+                    ],
+                },
+                code="invalid",
+            )
+
+    def create(
+        self: "DatasetCreateSerializer",
+        validated_data: Dict[str, Any],
+    ) -> Dataset:
+        """Create dataset with creator and version defaults."""
+        shared_with_users = validated_data.pop("shared_with_users", [])
+        request = self.context.get("request")
+        if request and getattr(request, "user", None) and request.user.is_authenticated:
+            validated_data["created_by"] = request.user
+        validated_data.setdefault("version_number", 1)
+        validated_data.setdefault("is_archived", False)
+        validated_data.setdefault("previous_version", None)
+        dataset = super().create(validated_data)
+        if shared_with_users:
+            dataset.shared_with_users.set(shared_with_users)
+        return dataset
+
+    def update(
+        self: "DatasetCreateSerializer",
+        instance: Dataset,
+        validated_data: Dict[str, Any],
+    ) -> Dataset:
+        """Update dataset and shared users relation."""
+        shared_with_users = validated_data.pop("shared_with_users", None)
+        dataset = super().update(instance, validated_data)
+        if shared_with_users is not None:
+            dataset.shared_with_users.set(shared_with_users)
+        return dataset
 
 
 class SupersetDatasetSerializer(serializers.Serializer):
@@ -216,9 +457,16 @@ class PublishDatasetSerializer(serializers.Serializer):
         self: "PublishDatasetSerializer",
         attrs: Dict[str, Any],
     ) -> Dict[str, Any]:
-        """Ensure dataset is not already published."""
+        """Ensure there is no published dataset with same Superset ID."""
         superset_id = str(attrs["superset_id"])
-        if Dataset.objects.filter(superset_dataset_id=superset_id).exists():
+        published_datasets = get_latest_published_versions(
+            Dataset,
+            Dataset.objects.filter(
+                superset_dataset_id=superset_id,
+                is_archived=False,
+            ),
+        )
+        if published_datasets.exists():
             raise serializers.ValidationError(
                 {"superset_id": [_("Dataset already published")]},
                 code="invalid",
@@ -273,7 +521,7 @@ class DatasetConfigurationCreateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 [
                     _(
-                        "Dataset must be published (is_published=True) to create a configuration.",
+                        "Dataset must be published to create a configuration.",
                     ),
                 ],
                 code="invalid",
@@ -439,6 +687,9 @@ class DashboardListSerializer(serializers.ModelSerializer):
     entity_type = serializers.SerializerMethodField()
     entity_id = serializers.CharField(source="object_id", read_only=True)
     entity_info = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
+    created_by = UserSerializer(read_only=True)
+    shared_with_users = UserSerializer(many=True, read_only=True)
 
     class Meta:
         """Meta options."""
@@ -452,7 +703,9 @@ class DashboardListSerializer(serializers.ModelSerializer):
             "description_ar",
             "superset_dashboard_id",
             "embed_uuid",
-            "is_published",
+            "status",
+            "created_by",
+            "shared_with_users",
             "entity_type",
             "entity_id",
             "entity_info",
@@ -504,6 +757,10 @@ class DashboardListSerializer(serializers.ModelSerializer):
             }
         return None
 
+    def get_status(self: "DashboardListSerializer", obj: Dashboard) -> str | None:
+        """Get workflow status for dashboard."""
+        return obj.workflow_status or WorkflowExecutionStatusChoices.DRAFT
+
 
 class DashboardDetailSerializer(serializers.ModelSerializer):
     """Detailed serializer for Dashboards."""
@@ -511,6 +768,9 @@ class DashboardDetailSerializer(serializers.ModelSerializer):
     entity_type = serializers.SerializerMethodField()
     entity_id = serializers.CharField(source="object_id", read_only=True)
     entity_info = serializers.SerializerMethodField()
+    status = serializers.SerializerMethodField()
+    created_by = UserSerializer(read_only=True)
+    shared_with_users = UserSerializer(many=True, read_only=True)
 
     class Meta:
         """Meta options."""
@@ -524,7 +784,9 @@ class DashboardDetailSerializer(serializers.ModelSerializer):
             "description_ar",
             "superset_dashboard_id",
             "embed_uuid",
-            "is_published",
+            "status",
+            "created_by",
+            "shared_with_users",
             "entity_type",
             "entity_id",
             "entity_info",
@@ -578,6 +840,10 @@ class DashboardDetailSerializer(serializers.ModelSerializer):
             }
         return None
 
+    def get_status(self: "DashboardDetailSerializer", obj: Dashboard) -> str | None:
+        """Get workflow status for dashboard."""
+        return obj.workflow_status or WorkflowExecutionStatusChoices.DRAFT
+
 
 class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
     """Serializer for creating and updating Dashboards with direct entity relationship."""
@@ -592,6 +858,11 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
             "Optional for partial update (PATCH). Section ContentNode ID (ULID format)"
         ),
     )
+    shared_with_users = serializers.PrimaryKeyRelatedField(
+        many=True,
+        queryset=User.objects.all(),
+        required=False,
+    )
 
     class Meta:
         """Meta options."""
@@ -603,8 +874,8 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
             "description_en",
             "description_ar",
             "superset_dashboard_id",
-            "is_published",
             "entity_id",
+            "shared_with_users",
         ]
 
     def validate(
@@ -626,12 +897,16 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
         if not entity_id:
             if is_create:
                 raise serializers.ValidationError(
-                    {"entity_id": ["Entity ID is required for creating a dashboard"]},
+                    {
+                        "entity_id": [
+                            _("Entity ID is required for creating a dashboard"),
+                        ],
+                    },
                 )
             else:
                 # PUT request without entity_id
                 raise serializers.ValidationError(
-                    {"entity_id": ["Entity ID is required for full update (PUT)"]},
+                    {"entity_id": [_("Entity ID is required for full update (PUT)")]},
                 )
 
         # Get section entity and content_type
@@ -642,13 +917,25 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {
                         "entity_id": [
-                            f"ContentNode with id '{entity_id}' is not a section",
+                            _(f"ContentNode with id '{entity_id}' is not a section"),
+                        ],
+                    },
+                )
+            # Validate that section is published
+            if not entity.is_published:
+                raise serializers.ValidationError(
+                    {
+                        "entity_id": [
+                            _(
+                                "Cannot create a dashboard under an unpublished section. "
+                                "The section must be published first.",
+                            ),
                         ],
                     },
                 )
         except ContentNode.DoesNotExist:
             raise serializers.ValidationError(
-                {"entity_id": [f"ContentNode with id '{entity_id}' not found"]},
+                {"entity_id": [_("ContentNode with id '{entity_id}' not found")]},
             )
         content_type = ContentType.objects.get_for_model(ContentNode)
 
@@ -661,17 +948,31 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
             Dashboard.objects.filter(
                 content_type=content_type,
                 object_id=str(entity.id),
+                is_archived=False,
             )
             .exclude(id=self.instance.id if self.instance else None)
             .first()
         )
 
         if existing_dashboard:
+            allow_entity_conflict_for_version = self.context.get(
+                "allow_entity_conflict_for_version",
+                False,
+            )
+            source_dashboard_id = self.context.get("source_dashboard_id")
+            if (
+                allow_entity_conflict_for_version
+                and source_dashboard_id
+                and str(existing_dashboard.id) == str(source_dashboard_id)
+            ):
+                return attrs
             raise serializers.ValidationError(
                 {
                     "entity_id": [
-                        "This section already has a dashboard. "
-                        "Each section can only have one dashboard.",
+                        _(
+                            "This section already has a dashboard. "
+                            "Each section can only have one dashboard.",
+                        ),
                     ],
                 },
             )
@@ -690,15 +991,29 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
             dashboard_id = int(value)
         except (ValueError, TypeError):
             raise serializers.ValidationError(
-                ["Dashboard ID must be a valid integer."],
+                [_("Dashboard ID must be a valid integer.")],
             )
 
         try:
             SupersetClientManager.get_dashboard_by_id(dashboard_id)
         except Exception as exc:  # pragma: no cover - relies on external service
             raise serializers.ValidationError(
-                ["Dashboard not found in Superset"],
+                [_("Dashboard not found in Superset")],
             ) from exc
+
+        if not self.context.get("skip_published_id_conflict_validation", False):
+            published_dashboards = get_latest_published_versions(
+                Dashboard,
+                Dashboard.objects.filter(is_archived=False),
+            ).exclude(id=self.instance.id if self.instance else None)
+            if published_dashboards.filter(superset_dashboard_id=value).exists():
+                raise serializers.ValidationError(
+                    [
+                        _(
+                            "Another published dashboard already uses this Superset dashboard ID.",
+                        ),
+                    ],
+                )
 
         return value
 
@@ -714,6 +1029,7 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
             "entity_id",
             None,
         )  # Remove entity_id if present (not stored in model)
+        shared_with_users = validated_data.pop("shared_with_users", [])
         entity = validated_data.pop("_entity")
         content_type = validated_data.pop("_content_type")
 
@@ -733,9 +1049,17 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
         # Set entity relationship
         validated_data["content_type"] = content_type
         validated_data["object_id"] = str(entity.id)
+        request = self.context.get("request")
+        if request and getattr(request, "user", None) and request.user.is_authenticated:
+            validated_data["created_by"] = request.user
+        validated_data.setdefault("version_number", 1)
+        validated_data.setdefault("is_archived", False)
+        validated_data.setdefault("previous_version", None)
 
         # Create the Dashboard
         dashboard = Dashboard.objects.create(**validated_data)
+        if shared_with_users:
+            dashboard.shared_with_users.set(shared_with_users)
 
         return dashboard
 
@@ -744,14 +1068,13 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
         instance: Dashboard,
         validated_data: dict,
     ) -> Dashboard:
-        """Update Dashboard - allows updating name_en, name_ar, description_en, description_ar, and is_published."""
+        """Update Dashboard mutable fields."""
         # Only allow updating specific fields
         allowed_fields = [
             "name_en",
             "name_ar",
             "description_en",
             "description_ar",
-            "is_published",
         ]
 
         # Filter validated_data to only include allowed fields
@@ -762,11 +1085,14 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
         filtered_data.pop("entity_id", None)
         filtered_data.pop("_entity", None)
         filtered_data.pop("_content_type", None)
+        shared_with_users = validated_data.get("shared_with_users")
 
         # Update only allowed Dashboard fields
         for attr, value in filtered_data.items():
             setattr(instance, attr, value)
         instance.save()
+        if shared_with_users is not None:
+            instance.shared_with_users.set(shared_with_users)
 
         return instance
 

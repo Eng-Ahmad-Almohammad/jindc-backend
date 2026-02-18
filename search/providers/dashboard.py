@@ -12,6 +12,8 @@ from django.db.models.query import QuerySet
 
 from content.models import ContentNode
 from superset_integration.models import Dashboard
+from workflow.models import WorkflowExecutionStatusChoices, WorkflowInstance
+from workflow.utils import get_latest_published_versions
 
 from ..utils import get_descendant_node_ids
 from .base import BaseSearchProvider
@@ -21,6 +23,22 @@ class DashboardSearchProvider(BaseSearchProvider):
     """Dashboard search provider."""
 
     name: str = "dashboards"
+
+    @staticmethod
+    def _apply_is_published_filter(
+        qs: QuerySet[Dashboard],
+        value: bool,
+    ) -> QuerySet[Dashboard]:
+        """Apply published/unpublished filter using workflow state."""
+        if value:
+            return get_latest_published_versions(Dashboard, qs)
+
+        content_type = ContentType.objects.get_for_model(Dashboard)
+        published_ids = WorkflowInstance.objects.filter(
+            content_type=content_type,
+            status=WorkflowExecutionStatusChoices.COMPLETED,
+        ).values_list("object_id", flat=True)
+        return qs.exclude(id__in=published_ids)
 
     def search(
         self: "DashboardSearchProvider",
@@ -199,11 +217,12 @@ class DashboardSearchProvider(BaseSearchProvider):
             | Q(word_sim_ar__gt=similarity_threshold)
             | Q(word_sim_en__gt=similarity_threshold)  # noqa: C812
         )
+        qs = qs.filter(shared_with_users__isnull=True)
 
         if "is_published" in filters:
             val = filters["is_published"]
             is_published = val.lower() == "true" if isinstance(val, str) else val
-            qs = qs.filter(is_published=is_published)
+            qs = self._apply_is_published_filter(qs, is_published)
 
         qs = self._apply_category_filter(qs, filters)
         qs = qs.select_related("content_type")
@@ -222,11 +241,12 @@ class DashboardSearchProvider(BaseSearchProvider):
         qs = Dashboard.objects.filter(
             Q(name_en__icontains=query) | Q(name_ar__icontains=query)  # noqa: C812
         )
+        qs = qs.filter(shared_with_users__isnull=True)
 
         if "is_published" in filters:
             val = filters["is_published"]
             is_published = val.lower() == "true" if isinstance(val, str) else val
-            qs = qs.filter(is_published=is_published)
+            qs = self._apply_is_published_filter(qs, is_published)
 
         qs = self._apply_category_filter(qs, filters)
         qs = qs.select_related("content_type")
@@ -247,6 +267,7 @@ class DashboardSearchProvider(BaseSearchProvider):
         qs = Dashboard.objects.filter(
             Q(name_en__icontains=query) | Q(name_ar__icontains=query)  # noqa: C812
         ).only("id", "name_en", "name_ar")[:limit]
+        qs = qs.filter(shared_with_users__isnull=True)
 
         return [
             {

@@ -1,43 +1,71 @@
 """URL configuration for superset_integration app."""
 
-from django.urls import include, path
-from rest_framework.routers import SimpleRouter
+from django.urls import path
 
 from .views import (
     AvailableChartsView,
     AvailableDashboardsView,
     AvailableDatasetsView,
     AvailableSectionsView,
-    DashboardListCreateView,
-    DashboardRetrieveUpdateDestroyView,
+    DashboardAdminListCreateView,
+    DashboardAdminRetrieveUpdateDestroyView,
+    DashboardPublicDetailView,
+    DashboardPublicListView,
+    DashboardSubmitToWorkflowView,
+    DatasetAdminListCreateView,
+    DatasetAdminRetrieveUpdateDestroyView,
     DatasetColumnsView,
     DatasetConfigurationCreateView,
     DatasetDataView,
-    DatasetViewSet,
+    DatasetPublicDetailView,
+    DatasetPublicListView,
+    DatasetSubmitToWorkflowView,
     EmbedTokenView,
-    PublishedDashboardsView,
-    TopicSectionsWithDashboardsView,
 )
 
-# Create router
-router = SimpleRouter()
-router.register(r"datasets", DatasetViewSet, basename="dataset")
-
 urlpatterns = [
+    # Dataset admin endpoints
     path(
-        "datasets/available/",
+        "admin/datasets/",
+        DatasetAdminListCreateView.as_view(),
+        name="admin-dataset-list-create",
+    ),
+    path(
+        "admin/datasets/available/",
         AvailableDatasetsView.as_view(),
         name="available-datasets",
     ),
     path(
-        "datasets/available/<int:superset_id>/",
+        "admin/datasets/available/<int:superset_id>/",
         DatasetColumnsView.as_view(),
         name="available-dataset-details",
     ),
     path(
+        "admin/datasets/<str:id>/",
+        DatasetAdminRetrieveUpdateDestroyView.as_view(),
+        name="admin-dataset-detail",
+    ),
+    path(
+        "admin/datasets/<str:id>/submit-to-workflow/",
+        DatasetSubmitToWorkflowView.as_view(),
+        name="admin-dataset-submit-to-workflow",
+    ),
+    # Dataset public endpoints
+    path(
+        "datasets/",
+        DatasetPublicListView.as_view(),
+        name="dataset-public-list",
+    ),
+    # Dataset utility endpoints
+    path(
         "datasets/<str:dataset_id>/data/",
         DatasetDataView.as_view(),
         name="dataset-data",
+    ),
+    path(
+        "datasets/<str:id>/",
+        DatasetPublicDetailView.as_view(),
+        name="dataset-public-detail",
     ),
     # Chart endpoints
     path(
@@ -45,31 +73,37 @@ urlpatterns = [
         AvailableChartsView.as_view(),
         name="available-charts",
     ),
-    # Dashboard endpoints using generics
+    # Dashboard admin endpoints
     path(
-        "dashboards/",
-        DashboardListCreateView.as_view(),
-        name="dashboard-list-create",
+        "admin/dashboards/",
+        DashboardAdminListCreateView.as_view(),
+        name="admin-dashboard-list-create",
     ),
     path(
-        "dashboards/available/",
+        "admin/dashboards/available/",
         AvailableDashboardsView.as_view(),
         name="available_dashboards",
     ),
     path(
-        "dashboards/available-sections/",
+        "admin/dashboards/available-sections/",
         AvailableSectionsView.as_view(),
         name="available-sections",
     ),
     path(
-        "dashboards/topic-sections/",
-        TopicSectionsWithDashboardsView.as_view(),
-        name="topic-sections-with-dashboards",
+        "admin/dashboards/<str:id>/",
+        DashboardAdminRetrieveUpdateDestroyView.as_view(),
+        name="admin-dashboard-detail",
     ),
     path(
-        "dashboards/published/",
-        PublishedDashboardsView.as_view(),
-        name="published_dashboards",
+        "admin/dashboards/<str:id>/submit-to-workflow/",
+        DashboardSubmitToWorkflowView.as_view(),
+        name="admin-dashboard-submit-to-workflow",
+    ),
+    # Dashboard public endpoints
+    path(
+        "dashboards/",
+        DashboardPublicListView.as_view(),
+        name="dashboard-public-list",
     ),
     path(
         "dashboards/<str:dashboard_id>/embed-token/",
@@ -78,15 +112,13 @@ urlpatterns = [
     ),
     path(
         "dashboards/<str:id>/",
-        DashboardRetrieveUpdateDestroyView.as_view(),
-        name="dashboard-retrieve-update-destroy",
+        DashboardPublicDetailView.as_view(),
+        name="dashboard-public-detail",
     ),
-    # Dashboard endpoints (from dashboards app)
     # Dataset Configuration endpoints
     path(
         "dataset-configurations/",
         DatasetConfigurationCreateView.as_view(),
         name="dataset-configuration-create",
     ),
-    path("", include(router.urls)),
 ]

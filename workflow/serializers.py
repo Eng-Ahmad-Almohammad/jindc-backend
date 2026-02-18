@@ -438,14 +438,14 @@ class WorkflowReviewDetailSerializer(serializers.ModelSerializer):
             return KPIWithTrendsDetailSerializer(content).data
 
         elif content_type == "dataset":
-            from superset_integration.serializers import DatasetSerializer
+            from superset_integration.serializers import DatasetDetailSerializer
 
-            return DatasetSerializer(content).data
+            return DatasetDetailSerializer(content).data
 
         elif content_type == "dashboard":
-            from superset_integration.serializers import DashboardSerializer
+            from superset_integration.serializers import DashboardDetailSerializer
 
-            return DashboardSerializer(content).data
+            return DashboardDetailSerializer(content).data
 
         elif content_type == "contentnode":
             from content.serializers import ContentNodeDetailSerializer

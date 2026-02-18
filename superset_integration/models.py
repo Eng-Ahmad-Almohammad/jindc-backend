@@ -1,13 +1,16 @@
 """Superset integration models for configuration, datasets, and dashboards."""
 
+from django.apps import apps
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.postgres.indexes import GinIndex
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from content.models import ContentNode
 from core.models import BaseModel, MultiLangMixin
+from identity.models import User
 
 # ============================================================
 # =============== Superset Configuration =====================
@@ -40,7 +43,7 @@ class SupersetConfig(BaseModel):
 
 
 class Dataset(BaseModel):
-    """Represents a dataset/table from Superset linked to a folder node."""
+    """Represents a dataset/table from Superset linked to a folder or shared users."""
 
     node = models.ForeignKey(
         ContentNode,
@@ -48,15 +51,50 @@ class Dataset(BaseModel):
         related_name="datasets",
         limit_choices_to={"type": "folder"},
         verbose_name=_("Content Node"),
+        null=True,
+        blank=True,
     )
     superset_dataset_id = models.CharField(
         _("Superset Dataset ID"),
         max_length=100,
-        unique=True,
+        unique=False,
     )
     name_en = models.CharField(_("Dataset Name (English)"), max_length=255)
     name_ar = models.CharField(_("Dataset Name (Arabic)"), max_length=255)
-    is_published = models.BooleanField(_("Is Published"), default=False)
+    previous_version = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="next_versions",
+        help_text=_("Previous version of this dataset (for versioning)."),
+    )
+    version_number = models.IntegerField(
+        default=1,
+        help_text=_(
+            "Version number of this dataset. Increments when creating new versions.",
+        ),
+    )
+    is_archived = models.BooleanField(
+        default=False,
+        help_text=_("Whether this version is archived (replaced by newer version)."),
+    )
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="dataset_created_by",
+    )
+    shared_with_users = models.ManyToManyField(
+        User,
+        blank=True,
+        related_name="shared_datasets",
+        verbose_name=_("Shared with users"),
+        help_text=_(
+            "Users who can access this dataset when it's not linked to a node.",
+        ),
+    )
     selected_columns = models.JSONField(
         default=list,
         blank=True,
@@ -89,6 +127,60 @@ class Dataset(BaseModel):
     def __str__(self: "Dataset") -> str:
         """Return string representation."""
         return f"{self.name_en} ({self.superset_dataset_id})"
+
+    def clean(self: "Dataset") -> None:
+        """Validate placement mode: either node-linked or user-shared, not both."""
+        super().clean()
+        # For unsaved instances M2M relation cannot be read, this is fully enforced in serializer.
+        shared_count = self.shared_with_users.count() if self.pk else 0
+        has_node = self.node_id is not None
+        has_shared_users = shared_count > 0
+
+        if has_node == has_shared_users:
+            raise ValidationError(
+                _("Dataset must be linked to exactly one mode: node or shared users."),
+            )
+
+    @property
+    def is_published(self: "Dataset") -> bool:
+        """Check if Dataset is published via workflow."""
+        workflow_instance_model = apps.get_model("workflow", "WorkflowInstance")
+        try:
+            instance = workflow_instance_model.objects.get(
+                content_type=ContentType.objects.get_for_model(Dataset),
+                object_id=str(self.id),
+            )
+            return instance.is_published
+        except workflow_instance_model.DoesNotExist:
+            return False
+
+    @property
+    def workflow_status(self: "Dataset") -> str | None:
+        """Get workflow status if exists."""
+        workflow_instance_model = apps.get_model("workflow", "WorkflowInstance")
+        try:
+            instance = workflow_instance_model.objects.get(
+                content_type=ContentType.objects.get_for_model(Dataset),
+                object_id=str(self.id),
+            )
+            return instance.status
+        except workflow_instance_model.DoesNotExist:
+            return None
+
+    def get_latest_published_version(self: "Dataset") -> "Dataset | None":
+        """Get the latest published version (may be self or a newer version)."""
+        newer_versions = self.next_versions.filter(is_archived=False).order_by(
+            "-version_number",
+        )
+
+        for version in newer_versions:
+            if version.is_published:
+                return version.get_latest_published_version()
+
+        if self.is_published:
+            return self
+
+        return None
 
     def get_column_names(self: "Dataset") -> list[str]:
         """Extract column names from selected_columns for Superset queries.
@@ -178,17 +270,48 @@ class Dashboard(MultiLangMixin, BaseModel):
     superset_dashboard_id = models.CharField(
         _("Superset Dashboard ID"),
         max_length=100,
-        unique=True,
+        unique=False,
     )
     embed_uuid = models.CharField(
         _("Embed UUID"),
         max_length=255,
-        unique=True,
+        unique=False,
         blank=True,
         null=True,
         help_text="Superset embed UUID for embedding",
     )
-    is_published = models.BooleanField(_("Is Published"), default=False)
+    previous_version = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="next_versions",
+        help_text=_("Previous version of this dashboard (for versioning)."),
+    )
+    version_number = models.IntegerField(
+        default=1,
+        help_text=_(
+            "Version number of this dashboard. Increments when creating new versions.",
+        ),
+    )
+    is_archived = models.BooleanField(
+        default=False,
+        help_text=_("Whether this version is archived (replaced by newer version)."),
+    )
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="dashboard_created_by",
+    )
+    shared_with_users = models.ManyToManyField(
+        User,
+        blank=True,
+        related_name="shared_dashboards",
+        verbose_name=_("Shared with users"),
+        help_text=_("Users who can access this dashboard when sharing is restricted."),
+    )
     # Direct entity relationship (replaces DashboardPlacement)
     content_type = models.ForeignKey(
         ContentType,
@@ -225,3 +348,44 @@ class Dashboard(MultiLangMixin, BaseModel):
     def __str__(self: "Dashboard") -> str:
         """Return string representation."""
         return f"{self.superset_dashboard_id} - {self.name_en}"
+
+    @property
+    def is_published(self: "Dashboard") -> bool:
+        """Check if Dashboard is published via workflow."""
+        workflow_instance_model = apps.get_model("workflow", "WorkflowInstance")
+        try:
+            instance = workflow_instance_model.objects.get(
+                content_type=ContentType.objects.get_for_model(Dashboard),
+                object_id=str(self.id),
+            )
+            return instance.is_published
+        except workflow_instance_model.DoesNotExist:
+            return False
+
+    @property
+    def workflow_status(self: "Dashboard") -> str | None:
+        """Get workflow status if exists."""
+        workflow_instance_model = apps.get_model("workflow", "WorkflowInstance")
+        try:
+            instance = workflow_instance_model.objects.get(
+                content_type=ContentType.objects.get_for_model(Dashboard),
+                object_id=str(self.id),
+            )
+            return instance.status
+        except workflow_instance_model.DoesNotExist:
+            return None
+
+    def get_latest_published_version(self: "Dashboard") -> "Dashboard | None":
+        """Get the latest published version (may be self or a newer version)."""
+        newer_versions = self.next_versions.filter(is_archived=False).order_by(
+            "-version_number",
+        )
+
+        for version in newer_versions:
+            if version.is_published:
+                return version.get_latest_published_version()
+
+        if self.is_published:
+            return self
+
+        return None
