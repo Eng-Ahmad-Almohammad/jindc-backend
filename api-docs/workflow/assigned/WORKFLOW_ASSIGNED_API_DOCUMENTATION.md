@@ -96,9 +96,10 @@ Retrieve all workflow instances assigned to the current user. Returns a paginate
 #### Filter Parameters:
 
 - `content_type` (String)
-  - Filter by content type
+  - Filter by content type model name
   - Optional
   - Must be one of: `kpi`, `kpiwithtrends`, `dataset`, `dashboard`, `topic`, `section`, `folder`
+  - Note: This is the model name (string), not the ContentType ID (integer)
   - Returns only workflow instances for the specified content type
   - Example: `?content_type=kpi` - Get only KPI workflow instances
   - Example: `?content_type=dataset` - Get only Dataset workflow instances
@@ -140,7 +141,7 @@ Retrieve all workflow instances assigned to the current user. Returns a paginate
     "results": [
       {
         "id": "01JDQKWI0000000001",
-        "content_type": "kpi",
+        "content_type": 1,
         "content_type_display": "kpi",
         "object_id": "01JDQKKPI0000000001",
         "content_name_en": "Total Population",
@@ -155,7 +156,7 @@ Retrieve all workflow instances assigned to the current user. Returns a paginate
       },
       {
         "id": "01JDQKWI0000000002",
-        "content_type": "dataset",
+        "content_type": 2,
         "content_type_display": "dataset",
         "object_id": "01JDQKDS0000000001",
         "content_name_en": "Employment Data",
@@ -167,6 +168,21 @@ Retrieve all workflow instances assigned to the current user. Returns a paginate
         "submitted_at": "2024-01-02T00:00:00Z",
         "submitted_by": "01JDQKUSR0000000002",
         "last_activity": "2024-01-15T09:00:00Z"
+      },
+      {
+        "id": "01JDQKWI0000000003",
+        "content_type": 3,
+        "content_type_display": "topic",
+        "object_id": "01JDQKTOPIC0000000001",
+        "content_name_en": "Economic Indicators",
+        "content_name_ar": "المؤشرات الاقتصادية",
+        "workflow": "01JDQKWF0000000003",
+        "current_step": "01JDQKSE0000000003",
+        "status": "active",
+        "assignment_status": "assigned",
+        "submitted_at": "2024-01-03T00:00:00Z",
+        "submitted_by": "01JDQKUSR0000000001",
+        "last_activity": "2024-01-15T08:00:00Z"
       }
     ]
   }
@@ -197,8 +213,8 @@ Retrieve all workflow instances assigned to the current user. Returns a paginate
 **Field Descriptions:**
 
 - `id`: String (ULID) - Unique identifier for the workflow instance
-- `content_type`: String - Content type model name (e.g., "kpi", "dataset") - read-only
-- `content_type_display`: String - Content type display name - read-only
+- `content_type`: Integer - Content type ID (Django ContentType table ID, e.g., 1, 2, 3) - read-only
+- `content_type_display`: String - Content type display name. For ContentNode (where `content_type` is "contentnode"), returns the actual type ("topic", "section", or "folder"). For other content types, returns the model name (e.g., "kpi", "dataset", "dashboard") - read-only
 - `object_id`: String (ULID) - ID of the content object being reviewed
 - `content_name_en`: String or null - English name of the content object - read-only
 - `content_name_ar`: String or null - Arabic name of the content object - read-only
@@ -283,7 +299,7 @@ Retrieve full details of a workflow instance assigned to the current user. Shows
     "started_at": "2024-01-01T00:00:00Z",
     "completed_at": null,
     "published_at": null,
-    "content_type": "kpi",
+    "content_type": 1,
     "content_type_display": "kpi",
     "object_id": "01JDQKKPI0000000001",
     "content_object_detail": {
@@ -356,8 +372,8 @@ Retrieve full details of a workflow instance assigned to the current user. Shows
 - `started_at`: String or null - ISO 8601 datetime when workflow started
 - `completed_at`: String or null - ISO 8601 datetime when workflow completed
 - `published_at`: String or null - ISO 8601 datetime when content was published
-- `content_type`: String - Content type model name
-- `content_type_display`: String - Content type display name
+- `content_type`: Integer - Content type ID (Django ContentType table ID, e.g., 1, 2, 3)
+- `content_type_display`: String - Content type display name. For ContentNode (where `content_type` is "contentnode"), returns the actual type ("topic", "section", or "folder"). For other content types, returns the model name (e.g., "kpi", "dataset", "dashboard")
 - `object_id`: String (ULID) - ID of the content object being reviewed
 - `content_object_detail`: Object or null - Full serialized content object (structure varies by content type)
 - `notes`: Array - List of all notes/feedback for this workflow instance (same structure as review pool)
@@ -455,7 +471,7 @@ No request body required. The endpoint uses the authenticated user from the JWT 
   "success": true,
   "data": {
     "id": "01JDQKWI0000000001",
-    "content_type": "kpi",
+    "content_type": 1,
     "object_id": "01JDQKKPI0000000001",
     "workflow": "01JDQKWF0000000001",
     "workflow_version": 1,
@@ -619,7 +635,7 @@ Take an action on a workflow instance assigned to the current user. This execute
   "success": true,
   "data": {
     "id": "01JDQKWI0000000001",
-    "content_type": "kpi",
+    "content_type": 1,
     "object_id": "01JDQKKPI0000000001",
     "workflow": "01JDQKWF0000000001",
     "workflow_version": 1,

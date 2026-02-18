@@ -12,6 +12,7 @@ from workflow.views import (
     WorkflowActionView,
     WorkflowAssignedDetailView,
     WorkflowAssignedListView,
+    WorkflowAuditLogView,
     WorkflowClaimView,
     WorkflowDetailView,
     WorkflowListCreateView,
@@ -100,5 +101,11 @@ urlpatterns = [
         "assigned/<str:pk>/",
         WorkflowAssignedDetailView.as_view(),
         name="workflow-assigned-detail",
+    ),
+    # Audit log endpoint
+    path(
+        "audit-log/<str:content_type>/<str:object_id>/",
+        WorkflowAuditLogView.as_view(),
+        name="workflow-audit-log",
     ),
 ]

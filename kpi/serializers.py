@@ -230,6 +230,10 @@ class KPIAdminDetailSerializer(serializers.ModelSerializer):
     placements = KPIPlacementSerializer(many=True, read_only=True)
     created_by = UserSerializer(read_only=True)
     status = serializers.SerializerMethodField()
+    refresh_period_display = serializers.CharField(
+        source="get_refresh_period_display",
+        read_only=True,
+    )
 
     class Meta:
         """Meta options."""
@@ -243,6 +247,7 @@ class KPIAdminDetailSerializer(serializers.ModelSerializer):
             "description_ar",
             "superset_chart_id",
             "refresh_period",
+            "refresh_period_display",
             "positive_change_color",
             "negative_change_color",
             "current_value",

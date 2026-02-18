@@ -252,10 +252,7 @@ class ContentWorkflowMappingSerializer(serializers.ModelSerializer):
 class WorkflowInstanceListSerializer(serializers.ModelSerializer):
     """Lightweight serializer for review pool."""
 
-    content_type_display = serializers.CharField(
-        source="content_type.model",
-        read_only=True,
-    )
+    content_type_display = serializers.SerializerMethodField()
     content_name_en = serializers.SerializerMethodField()
     content_name_ar = serializers.SerializerMethodField()
 
@@ -279,6 +276,28 @@ class WorkflowInstanceListSerializer(serializers.ModelSerializer):
             "last_activity",
         ]
         read_only_fields = fields
+
+    def get_content_type_display(
+        self: "WorkflowInstanceListSerializer",
+        obj: WorkflowInstance,
+    ) -> str:
+        """Get content type display name.
+
+        For ContentNode, returns the actual type (topic, section, folder).
+        For other content types, returns the model name.
+        """
+        content_type_model = obj.content_type.model
+
+        # If it's a ContentNode, get the actual type (topic, section, folder)
+        if content_type_model == "contentnode":
+            content = obj.content_object
+            if content and hasattr(content, "type"):
+                return content.type
+            # Fallback if content object not available
+            return content_type_model
+
+        # For other content types, return the model name
+        return content_type_model
 
     def get_content_name_en(
         self: "WorkflowInstanceListSerializer",
@@ -362,10 +381,7 @@ class WorkflowReviewDetailSerializer(serializers.ModelSerializer):
     """Full serializer for review details - includes content object."""
 
     content_object_detail = serializers.SerializerMethodField()
-    content_type_display = serializers.CharField(
-        source="content_type.model",
-        read_only=True,
-    )
+    content_type_display = serializers.SerializerMethodField()
     notes = serializers.SerializerMethodField()
 
     class Meta:
@@ -399,6 +415,28 @@ class WorkflowReviewDetailSerializer(serializers.ModelSerializer):
             "last_activity",
         ]
         read_only_fields = fields
+
+    def get_content_type_display(
+        self: "WorkflowReviewDetailSerializer",
+        obj: WorkflowInstance,
+    ) -> str:
+        """Get content type display name.
+
+        For ContentNode, returns the actual type (topic, section, folder).
+        For other content types, returns the model name.
+        """
+        content_type_model = obj.content_type.model
+
+        # If it's a ContentNode, get the actual type (topic, section, folder)
+        if content_type_model == "contentnode":
+            content = obj.content_object
+            if content and hasattr(content, "type"):
+                return content.type
+            # Fallback if content object not available
+            return content_type_model
+
+        # For other content types, return the model name
+        return content_type_model
 
     def get_notes(
         self: "WorkflowReviewDetailSerializer",
@@ -491,3 +529,179 @@ class WorkflowActionSerializer(serializers.Serializer):
         help_text="ActionExecution ID (frozen snapshot of the action)",
     )
     notes = serializers.CharField(required=False, allow_blank=True)
+
+
+class WorkflowAuditLogSerializer(serializers.ModelSerializer):
+    """Serializer for workflow audit log with all data needed for frontend message generation.
+
+    Provides all necessary fields for the frontend to:
+    - Generate human-readable messages in English/Arabic
+    - Display audit log entries in tables
+    - Show actor information, action details, step information, and notes
+    """
+
+    actor_name = serializers.SerializerMethodField()
+    actor_email = serializers.SerializerMethodField()
+    action_name_en = serializers.SerializerMethodField()
+    action_name_ar = serializers.SerializerMethodField()
+    action_type_display = serializers.CharField(
+        source="get_action_type_display",
+        read_only=True,
+    )
+    action_execution_type = serializers.SerializerMethodField()
+    action_execution_type_display = serializers.SerializerMethodField()
+    action_execution_status = serializers.SerializerMethodField()
+    action_execution_status_display = serializers.SerializerMethodField()
+    step_name_en = serializers.SerializerMethodField()
+    step_name_ar = serializers.SerializerMethodField()
+    next_step_name_en = serializers.SerializerMethodField()
+    next_step_name_ar = serializers.SerializerMethodField()
+    is_actor_submitter = serializers.SerializerMethodField()
+
+    class Meta:
+        """Meta options."""
+
+        model = WorkflowAudit
+        fields = [
+            "id",
+            "action_type",
+            "action_type_display",
+            "actor",
+            "actor_name",
+            "actor_email",
+            "action_execution",
+            "action_name_en",
+            "action_name_ar",
+            "action_execution_type",
+            "action_execution_type_display",
+            "action_execution_status",
+            "action_execution_status_display",
+            "target_step",
+            "step_name_en",
+            "step_name_ar",
+            "next_step_name_en",
+            "next_step_name_ar",
+            "notes",
+            "timestamp",
+            "additional_data",
+            "is_actor_submitter",
+        ]
+        read_only_fields = fields
+
+    def get_actor_name(
+        self: "WorkflowAuditLogSerializer",
+        obj: WorkflowAudit,
+    ) -> str | None:
+        """Get actor's full name."""
+        if obj.actor:
+            return obj.actor.full_name
+        return None
+
+    def get_actor_email(
+        self: "WorkflowAuditLogSerializer",
+        obj: WorkflowAudit,
+    ) -> str | None:
+        """Get actor's email."""
+        if obj.actor:
+            return obj.actor.email
+        return None
+
+    def get_action_name_en(
+        self: "WorkflowAuditLogSerializer",
+        obj: WorkflowAudit,
+    ) -> str | None:
+        """Get action name in English."""
+        if obj.action_execution:
+            return obj.action_execution.action_name_en
+        return None
+
+    def get_action_name_ar(
+        self: "WorkflowAuditLogSerializer",
+        obj: WorkflowAudit,
+    ) -> str | None:
+        """Get action name in Arabic."""
+        if obj.action_execution:
+            return obj.action_execution.action_name_ar
+        return None
+
+    def get_action_execution_type(
+        self: "WorkflowAuditLogSerializer",
+        obj: WorkflowAudit,
+    ) -> str | None:
+        """Get action execution type."""
+        if obj.action_execution:
+            return obj.action_execution.action_type
+        return None
+
+    def get_action_execution_type_display(
+        self: "WorkflowAuditLogSerializer",
+        obj: WorkflowAudit,
+    ) -> str | None:
+        """Get action execution type display."""
+        if obj.action_execution:
+            return obj.action_execution.get_action_type_display()
+        return None
+
+    def get_action_execution_status(
+        self: "WorkflowAuditLogSerializer",
+        obj: WorkflowAudit,
+    ) -> str | None:
+        """Get action execution status."""
+        if obj.action_execution:
+            return obj.action_execution.action_status
+        return None
+
+    def get_action_execution_status_display(
+        self: "WorkflowAuditLogSerializer",
+        obj: WorkflowAudit,
+    ) -> str | None:
+        """Get action execution status display."""
+        if obj.action_execution:
+            return obj.action_execution.get_action_status_display()
+        return None
+
+    def get_step_name_en(
+        self: "WorkflowAuditLogSerializer",
+        obj: WorkflowAudit,
+    ) -> str | None:
+        """Get step name in English."""
+        if obj.target_step:
+            return obj.target_step.step_name_en
+        return None
+
+    def get_step_name_ar(
+        self: "WorkflowAuditLogSerializer",
+        obj: WorkflowAudit,
+    ) -> str | None:
+        """Get step name in Arabic."""
+        if obj.target_step:
+            return obj.target_step.step_name_ar
+        return None
+
+    def get_next_step_name_en(
+        self: "WorkflowAuditLogSerializer",
+        obj: WorkflowAudit,
+    ) -> str | None:
+        """Get next step name in English."""
+        if obj.action_execution and obj.action_execution.next_step:
+            return obj.action_execution.next_step.step_name_en
+        return None
+
+    def get_next_step_name_ar(
+        self: "WorkflowAuditLogSerializer",
+        obj: WorkflowAudit,
+    ) -> str | None:
+        """Get next step name in Arabic."""
+        if obj.action_execution and obj.action_execution.next_step:
+            return obj.action_execution.next_step.step_name_ar
+        return None
+
+    def get_is_actor_submitter(
+        self: "WorkflowAuditLogSerializer",
+        obj: WorkflowAudit,
+    ) -> bool:
+        """Check if actor is the submitter."""
+        workflow_instance = obj.workflow_instance
+        if workflow_instance.submitted_by and obj.actor:
+            return workflow_instance.submitted_by_id == obj.actor_id
+        return False
