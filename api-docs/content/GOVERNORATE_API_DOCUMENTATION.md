@@ -41,6 +41,26 @@ The error format follows DRF Standardized Errors handler structure.
 
 ---
 
+## Authentication Overview
+
+This API uses **JWT (JSON Web Tokens)** for authentication. Endpoint requirements vary:
+
+- **List and Retrieve**: Public access (no authentication required)
+- **Update (PUT/PATCH)**: Requires authentication with `EMPLOYEE` access context
+  - **Access Token**: Short-lived token (1 hour) used for API requests
+  - **Access Context**: Must be `EMPLOYEE` context
+  - **Permission**: `config.populationglobalvariables.write_populationglobalvariables` with `EMPLOYEE` access context
+
+### Authentication Header
+
+All authenticated requests must include:
+
+```
+Authorization: Bearer <access_token>
+```
+
+---
+
 ## Governorate Endpoints
 
 ---
@@ -53,7 +73,9 @@ The error format follows DRF Standardized Errors handler structure.
 
 **Query Parameters:**
 
-- `code` (optional, string): Filter by governorate code (exact match). Example: `code=JO-AM` for Amman.
+- `code` (optional, string)
+  - Filter by governorate code (exact match)
+  - Example: `code=JO-AM` for Amman
 
 **Response (200 OK):**
 
@@ -134,7 +156,7 @@ The error format follows DRF Standardized Errors handler structure.
 
 **Error Responses:**
 
-- **401 Unauthorized** – Not expected (endpoint uses `AllowAny` by default).
+- **401 Unauthorized** – Not expected (endpoint uses `AllowAny` by default)
 
 ---
 
@@ -146,7 +168,11 @@ The error format follows DRF Standardized Errors handler structure.
 
 **Path Parameters:**
 
-- `id`: String (ULID format) - The ID of the governorate to retrieve
+- `id` (String, required)
+  - Governorate ID (ULID format)
+  - Must be a valid governorate ID that exists in the system
+  - Error codes:
+    - `not_found`: "Not found." (404)
 
 **Response (200 OK):**
 
@@ -200,23 +226,23 @@ The error format follows DRF Standardized Errors handler structure.
 
 **Error Responses:**
 
-- **404 Not Found** - Governorate does not exist:
+#### 404 Not Found - Governorate does not exist:
 
-  ```json
-  {
-    "success": false,
-    "error": {
-      "type": "client_error",
-      "errors": [
-        {
-          "attr": null,
-          "code": "not_found",
-          "detail": "Not found."
-        }
-      ]
-    }
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "not_found",
+        "detail": "Not found."
+      }
+    ]
   }
-  ```
+}
+```
 
 ---
 
@@ -228,43 +254,47 @@ The error format follows DRF Standardized Errors handler structure.
 
 **Error Responses:**
 
-- **405 Method Not Allowed**:
+#### 405 Method Not Allowed:
 
-  ```json
-  {
-    "success": false,
-    "error": {
-      "type": "client_error",
-      "errors": [
-        {
-          "attr": null,
-          "code": "method_not_allowed",
-          "detail": "Create operation is not allowed for governorates."
-        }
-      ]
-    }
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "method_not_allowed",
+        "detail": "Create operation is not allowed for governorates."
+      }
+    ]
   }
-  ```
+}
+```
 
 ---
 
 ### 4. Update Governorate (Full)
 
-**PUT** `/governorate/{id}/`
+**PUT** `/governorate/{id}/` (Full Update)
 
-**Authentication:** Required (JWT Token with EMPLOYEE context)
+**Authentication:** Required (EMPLOYEE context)
 
-**Headers:**
+**Permission:** `config.populationglobalvariables.write_populationglobalvariables` with `EMPLOYEE` access context
 
-```
-Authorization: Bearer <access_token>
-```
+Update a specific governorate. PUT requires all fields.
 
 **Path Parameters:**
 
-- `id`: String (ULID format) - The ID of the governorate to update
+- `id` (String, required)
+  - Governorate ID (ULID format)
+  - Must be a valid governorate ID that exists in the system
+  - Error codes:
+    - `not_found`: "Not found." (404)
 
 **Request Body:**
+
+#### PUT (Full Update) - All fields required:
 
 ```json
 {
@@ -278,8 +308,7 @@ Authorization: Bearer <access_token>
 #### Required Fields:
 
 - `number_of_population_in_end_of_year` (Integer)
-
-  - Must be provided
+  - Required for PUT
   - Must be a valid integer
   - Cannot be null
   - Must be a non-negative number (0 or greater)
@@ -289,8 +318,7 @@ Authorization: Bearer <access_token>
     - `invalid`: "Population count must be a non-negative number."
 
 - `growth_rate_of_population` (Float)
-
-  - Must be provided
+  - Required for PUT
   - Must be a valid floating-point number
   - Cannot be null
   - Must be between -1 and 1 (inclusive)
@@ -302,134 +330,155 @@ Authorization: Bearer <access_token>
 
 #### Optional Fields:
 
-None - all fields in the update serializer are required.
+None - all fields in the update serializer are required for PUT.
 
-#### Forbidden Fields:
+#### Read-Only Fields (Cannot be updated):
 
-- `id`: MUST NOT be provided (read-only, auto-generated)
-- `name_en`: MUST NOT be provided (read-only)
-- `name_ar`: MUST NOT be provided (read-only)
-- `description_en`: MUST NOT be provided (read-only)
-- `description_ar`: MUST NOT be provided (read-only)
-- `code`: MUST NOT be provided (read-only)
-- `area`: MUST NOT be provided (read-only)
-- `region`: MUST NOT be provided (read-only)
-- `districts`: MUST NOT be provided (read-only)
-- `nearest_governorates`: MUST NOT be provided (read-only)
-- `created_at`: MUST NOT be provided (read-only)
-- `updated_at`: MUST NOT be provided (read-only)
+- `id` - Governorate identifier
+- `name_en` - English name (read-only)
+- `name_ar` - Arabic name (read-only)
+- `description_en` - English description (read-only)
+- `description_ar` - Arabic description (read-only)
+- `code` - Governorate code (read-only)
+- `area` - Area in square kilometers (read-only)
+- `region` - Region information (read-only)
+- `districts` - List of districts (read-only)
+- `nearest_governorates` - List of nearest governorates (read-only)
+- `created_at` - Creation timestamp (read-only)
+- `updated_at` - Last update timestamp (automatically updated, read-only)
+
+#### Business Rules:
+
+1. **Full Update (PUT)**:
+   - All fields must be provided
+   - Missing fields will cause validation errors
+
+2. **Population Data Only**:
+   - Only `number_of_population_in_end_of_year` and `growth_rate_of_population` can be updated
+   - All other fields are read-only and cannot be modified
+
+3. **Growth Rate Validation**:
+   - Growth rate must be between -1 and 1 (inclusive)
+   - Represents a decimal rate (e.g., 0.025 = 2.5%, -0.01 = -1%)
+
+4. **Population Count Validation**:
+   - Population count must be a non-negative integer (0 or greater)
 
 **Response (200 OK):** Same format as Retrieve
 
 **Error Responses:**
 
-- **400 Bad Request** - Validation errors:
+#### 400 Bad Request - Validation Error:
 
-  ```json
-  {
-    "success": false,
-    "error": {
-      "type": "validation_error",
-      "errors": [
-        {
-          "attr": "number_of_population_in_end_of_year",
-          "code": "required",
-          "detail": "This field is required."
-        }
-      ]
-    }
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": "number_of_population_in_end_of_year",
+        "code": "required",
+        "detail": "This field is required."
+      }
+    ]
   }
-  ```
+}
+```
 
-  ```json
-  {
-    "success": false,
-    "error": {
-      "type": "validation_error",
-      "errors": [
-        {
-          "attr": "growth_rate_of_population",
-          "code": "invalid_percentage",
-          "detail": "Growth rate must be between -1 and 1."
-        }
-      ]
-    }
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": "growth_rate_of_population",
+        "code": "invalid_percentage",
+        "detail": "Growth rate must be between -1 and 1."
+      }
+    ]
   }
-  ```
+}
+```
 
-- **401 Unauthorized** - Not authenticated:
+#### 404 Not Found - Governorate does not exist:
 
-  ```json
-  {
-    "success": false,
-    "error": {
-      "type": "client_error",
-      "errors": [
-        {
-          "attr": null,
-          "code": "not_authenticated",
-          "detail": "Authentication credentials were not provided."
-        }
-      ]
-    }
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "not_found",
+        "detail": "Not found."
+      }
+    ]
   }
-  ```
+}
+```
 
-- **403 Forbidden** - Permission denied:
+#### 401 Unauthorized - Missing or invalid authentication:
 
-  ```json
-  {
-    "success": false,
-    "error": {
-      "type": "client_error",
-      "errors": [
-        {
-          "attr": null,
-          "code": "permission_denied",
-          "detail": "You do not have permission to perform this action."
-        }
-      ]
-    }
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "authentication_failed",
+        "detail": "Authentication credentials were not provided."
+      }
+    ]
   }
-  ```
+}
+```
 
-- **404 Not Found** - Governorate does not exist:
+#### 403 Forbidden - Missing permission:
 
-  ```json
-  {
-    "success": false,
-    "error": {
-      "type": "client_error",
-      "errors": [
-        {
-          "attr": null,
-          "code": "not_found",
-          "detail": "Not found."
-        }
-      ]
-    }
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "permission_denied",
+        "detail": "You do not have permission to perform this action."
+      }
+    ]
   }
-  ```
+}
+```
 
 ---
 
 ### 5. Partial Update Governorate
 
-**PATCH** `/governorate/{id}/`
+**PATCH** `/governorate/{id}/` (Partial Update)
 
-**Authentication:** Required (JWT Token with EMPLOYEE context)
+**Authentication:** Required (EMPLOYEE context)
 
-**Headers:**
+**Permission:** `config.populationglobalvariables.write_populationglobalvariables` with `EMPLOYEE` access context
 
-```
-Authorization: Bearer <access_token>
-```
+Update a specific governorate. PATCH allows partial updates.
 
 **Path Parameters:**
 
-- `id`: String (ULID format) - The ID of the governorate to update
+- `id` (String, required)
+  - Governorate ID (ULID format)
+  - Must be a valid governorate ID that exists in the system
+  - Error codes:
+    - `not_found`: "Not found." (404)
 
 **Request Body:** Only include fields to update
+
+#### PATCH (Partial Update) - Only include fields to update:
 
 ```json
 {
@@ -443,14 +492,26 @@ Authorization: Bearer <access_token>
 - Only provided fields are validated
 - Missing required fields are allowed (uses existing values)
 
+#### Business Rules:
+
+1. **Partial Update (PATCH)**:
+   - Only provided fields are updated
+   - Omitted fields remain unchanged
+
+2. **Field Validation**:
+   - Same validation rules apply as PUT for any provided fields
+
 **Response (200 OK):** Same format as Retrieve
 
 **Error Responses:**
 
-- **400 Bad Request** - Validation errors (same as Update)
-- **401 Unauthorized** - Not authenticated (same as Update)
-- **403 Forbidden** - Permission denied (same as Update)
-- **404 Not Found** - Governorate does not exist (same as Update)
+#### 400 Bad Request - Validation Error (same as Update)
+
+#### 404 Not Found - Governorate does not exist (same as Update)
+
+#### 401 Unauthorized - Missing or invalid authentication (same as Update)
+
+#### 403 Forbidden - Missing permission (same as Update)
 
 ---
 
@@ -462,27 +523,28 @@ Authorization: Bearer <access_token>
 
 **Path Parameters:**
 
-- `id`: String (ULID format) - The ID of the governorate (ignored)
+- `id` (String, required)
+  - Governorate ID (ULID format, ignored)
 
 **Error Responses:**
 
-- **405 Method Not Allowed**:
+#### 405 Method Not Allowed:
 
-  ```json
-  {
-    "success": false,
-    "error": {
-      "type": "client_error",
-      "errors": [
-        {
-          "attr": null,
-          "code": "method_not_allowed",
-          "detail": "Delete operation is not allowed for governorates."
-        }
-      ]
-    }
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "method_not_allowed",
+        "detail": "Delete operation is not allowed for governorates."
+      }
+    ]
   }
-  ```
+}
+```
 
 ---
 
@@ -537,16 +599,16 @@ When filtering by code, the response follows the same format as the list endpoin
 
 The following permission is defined for Governorate operations:
 
-1. **Update Permission**: `content.governorate.update_governorate`
+1. **Update Permission**: `config.populationglobalvariables.write_populationglobalvariables`
 
    - Required for: Updating existing Governorate records (both PUT and PATCH)
    - Access Context: `EMPLOYEE` only
-   - Description: Permission to update governorate population data
+   - Description: Permission to update governorate population data (shared with population global variables)
 
 ### Permission Status
 
 - **List and Retrieve**: Public access (no authentication required) - uses `AllowAny` permission
-- **Update (PUT/PATCH)**: Requires `content.governorate.update_governorate` permission with `EMPLOYEE` access context
+- **Update (PUT/PATCH)**: Requires `config.populationglobalvariables.write_populationglobalvariables` permission with `EMPLOYEE` access context
 - **Create**: Not allowed (endpoint disabled)
 - **Delete**: Not allowed (endpoint disabled)
 
@@ -670,7 +732,7 @@ For multiple field errors:
 
 2. **Permissions:**
 
-   - Update operations require the `content.governorate.update_governorate` permission with EMPLOYEE access context
+   - Update operations require the `config.populationglobalvariables.write_populationglobalvariables` permission with EMPLOYEE access context
    - System admin role bypasses all permission checks
 
 3. **Data Validation:**
@@ -690,20 +752,139 @@ For multiple field errors:
 
 ---
 
+## Example Use Cases
+
+### 1. List Governorates
+
+```javascript
+fetch("/api/v1/content/governorate/", {
+  headers: {
+    "Content-Type": "application/json",
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Governorates:", data.data);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+### 2. Retrieve a Governorate
+
+```javascript
+const governorateId = "01JDQKGOV000000000001";
+fetch(`/api/v1/content/governorate/${governorateId}/`, {
+  headers: {
+    "Content-Type": "application/json",
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Governorate:", data.data);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+### 3. Update a Governorate (Full Update - PUT)
+
+```javascript
+const governorateId = "01JDQKGOV000000000001";
+const updateData = {
+  number_of_population_in_end_of_year: 4600000,
+  growth_rate_of_population: 0.027,
+};
+
+fetch(`/api/v1/content/governorate/${governorateId}/`, {
+  method: "PUT",
+  headers: {
+    Authorization: "Bearer <access_token>",
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify(updateData),
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Governorate updated:", data.data);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+### 4. Partial Update a Governorate (PATCH)
+
+```javascript
+const governorateId = "01JDQKGOV000000000001";
+const partialUpdate = {
+  growth_rate_of_population: 0.027,
+};
+
+fetch(`/api/v1/content/governorate/${governorateId}/`, {
+  method: "PATCH",
+  headers: {
+    Authorization: "Bearer <access_token>",
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify(partialUpdate),
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Governorate partially updated:", data.data);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+### 5. Filter Governorates by Code
+
+```javascript
+fetch("/api/v1/content/governorate/?code=JO-AM", {
+  headers: {
+    "Content-Type": "application/json",
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Amman Governorate:", data.data);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+---
+
 ## Notes
 
 1. All datetime fields are in ISO 8601 format (UTC)
-2. Governorate IDs use ULID format (26 characters, alphanumeric)
+2. Governorate IDs are ULIDs (Universally Unique Lexicographically Sortable Identifiers)
 3. The `code` field is case-sensitive
 4. When filtering by `code`, the match is exact (not case-insensitive)
 5. List endpoint returns all related data (districts, nearest governorates, region)
 6. Detail endpoint returns the same data as list endpoint (same serializer)
-7. **Update limitations**: Only `number_of_population_in_end_of_year` and `growth_rate_of_population` fields can be updated. All other fields are read-only.
-8. `growth_rate_of_population` must be between -1 and 1 (inclusive) and represents a decimal rate (e.g., 0.025 = 2.5%, -0.01 = -1%)
-9. All numeric fields must be numbers, not strings
-10. All population count fields must be non-negative integers
-11. All responses are wrapped by middleware:
+7. **PUT vs PATCH**:
+   - PUT requires all fields (full update)
+   - PATCH allows partial updates (only provided fields are updated)
+8. **Read-only fields**: `id`, `name_en`, `name_ar`, `description_en`, `description_ar`, `code`, `area`, `region`, `districts`, `nearest_governorates`, `created_at`, `updated_at` cannot be updated via this endpoint
+9. **Update limitations**: Only `number_of_population_in_end_of_year` and `growth_rate_of_population` fields can be updated. All other fields are read-only.
+10. `growth_rate_of_population` must be between -1 and 1 (inclusive) and represents a decimal rate (e.g., 0.025 = 2.5%, -0.01 = -1%)
+11. All numeric fields must be numbers, not strings
+12. All population count fields must be non-negative integers
+13. **Public access**: List and retrieve endpoints are publicly accessible (no authentication required)
+14. **Immutable operations**: Create and delete operations are not allowed - these endpoints return 405 Method Not Allowed
+15. All responses are wrapped by middleware:
     - Success responses: `{success: true, data: ...}`
     - Error responses: `{success: false, error: ...}`
-12. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
-13. Create and delete operations are not allowed - these endpoints return 405 Method Not Allowed
+16. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
+17. **Permissions**: Update operations require `config.populationglobalvariables.write_populationglobalvariables` permission with `EMPLOYEE` access context
+18. **System admin role**: Users with the "admin" role automatically bypass all permission checks and have access to all operations

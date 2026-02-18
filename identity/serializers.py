@@ -140,6 +140,8 @@ class PermissionSerializer(serializers.ModelSerializer):
             "code",
             "description_en",
             "description_ar",
+            "group_name_en",
+            "group_name_ar",
             "app",
             "model",
             "action",
@@ -437,6 +439,8 @@ class UserPermissionDetailSerializer(serializers.ModelSerializer):
                     "code": perm.code,
                     "description_en": perm.description_en,
                     "description_ar": perm.description_ar,
+                    "group_name_en": perm.group_name_en,
+                    "group_name_ar": perm.group_name_ar,
                     "source": self._get_permission_source(obj, perm.code),
                 },
             )

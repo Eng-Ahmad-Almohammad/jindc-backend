@@ -5,9 +5,11 @@
     "fields": {
       "code": "config.populationglobalvariables.write_populationglobalvariables",
       "description_en": "Permission to read and write population global variables for the population clock feature",
-      "description_ar": "صلاحية قراءة وكتابة المتغيرات العامة للسكان لميزة ساعة السكان",
+      "description_ar": "صلاحية قراءة وكتابة المتغيرات العامة للسكان  لساعة السكان",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Population Clock",
+      "group_name_ar": "ساعة السكان"
     }
   },
   {
@@ -18,18 +20,9 @@
       "description_en": "Permission to read population global variables for the population clock feature",
       "description_ar": "صلاحية قراءة المتغيرات العامة للسكان لميزة ساعة السكان",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
-    }
-  },
-  {
-    "model": "identity.permission",
-    "pk": "01JDQKPERM000000000003",
-    "fields": {
-      "code": "content.governorate.write_governorate",
-      "description_en": "Permission to read and write governorate data (including population fields)",
-      "description_ar": "صلاحية قراءة وكتابة بيانات المحافظة (بما في ذلك حقول السكان)",
-      "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Population Clock",
+      "group_name_ar": "ساعة السكان"
     }
   },
   {
@@ -40,7 +33,9 @@
       "description_en": "Permission to read/list KPIs (admin view)",
       "description_ar": "صلاحية قراءة/عرض قائمة مؤشرات الأداء الرئيسية (واجهة الإدارة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "KPIs",
+      "group_name_ar": "مؤشرات الأداء الرئيسية"
     }
   },
   {
@@ -51,7 +46,9 @@
       "description_en": "Permission to create, update, and delete KPIs (includes read permission)",
       "description_ar": "صلاحية إنشاء وتحديث وحذف مؤشرات الأداء الرئيسية (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "KPIs",
+      "group_name_ar": "مؤشرات الأداء الرئيسية"
     }
   },
   {
@@ -60,9 +57,11 @@
     "fields": {
       "code": "kpi.kpiwithtrends.read_kpiwithtrends",
       "description_en": "Permission to read/list KPI With Trends (admin view)",
-      "description_ar": "صلاحية قراءة/عرض قائمة مؤشرات الأداء الرئيسية مع الاتجاهات (واجهة الإدارة)",
+      "description_ar": "صلاحية قراءة/عرض قائمة مؤشرات الأداء الرئيسية مع رسم بياني  (واجهة الإدارة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "KPIs With Trends",
+      "group_name_ar": "مؤشرات الأداء الرئيسية مع رسم بياني"
     }
   },
   {
@@ -71,9 +70,11 @@
     "fields": {
       "code": "kpi.kpiwithtrends.write_kpiwithtrends",
       "description_en": "Permission to create, update, and delete KPI With Trends (includes read permission)",
-      "description_ar": "صلاحية إنشاء وتحديث وحذف مؤشرات الأداء الرئيسية مع الاتجاهات (تشمل صلاحية القراءة)",
+      "description_ar": "صلاحية إنشاء وتحديث وحذف مؤشرات الأداء الرئيسية مع رسم بياني (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "KPIs With Trends",
+      "group_name_ar": "مؤشرات الأداء الرئيسية مع رسم بياني"
     }
   },
   {
@@ -84,7 +85,9 @@
       "description_en": "Permission to read/list feedback submissions",
       "description_ar": "صلاحية قراءة/عرض قائمة طلبات الملاحظات",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Feedback",
+      "group_name_ar": "ادارة الملاحظات"
     }
   },
   {
@@ -93,9 +96,11 @@
     "fields": {
       "code": "cms.feedback.export_feedback",
       "description_en": "Permission to export feedback submissions as CSV",
-      "description_ar": "صلاحية تصدير طلبات الملاحظات كملف CSV",
+      "description_ar": "صلاحية تصدير طلبات الملاحظات كملف Excel",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Feedback",
+      "group_name_ar": "ادارة الملاحظات"
     }
   },
   {
@@ -106,7 +111,9 @@
       "description_en": "Permission to reply to and manage feedback (includes read permission)",
       "description_ar": "صلاحية الرد على وإدارة الملاحظات (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Feedback",
+      "group_name_ar": "ادارة الملاحظات"
     }
   },
   {
@@ -117,7 +124,9 @@
       "description_en": "Permission to create and update contact us information (includes read permission)",
       "description_ar": "صلاحية إنشاء وتحديث معلومات التواصل (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Contact Us",
+      "group_name_ar": "ادارة التواصل"
     }
   },
   {
@@ -128,7 +137,9 @@
       "description_en": "Permission to create, update, and delete policy pages (includes read permission)",
       "description_ar": "صلاحية إنشاء وتحديث وحذف صفحات السياسات (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Policy Pages",
+      "group_name_ar": "صفحات السياسات"
     }
   },
   {
@@ -139,7 +150,9 @@
       "description_en": "Permission to create, update, and delete platforms (includes read permission)",
       "description_ar": "صلاحية إنشاء وتحديث وحذف المنصات (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Platforms",
+      "group_name_ar": "المنصات"
     }
   },
   {
@@ -150,7 +163,9 @@
       "description_en": "Permission to create, update, and delete social media entries (includes read permission)",
       "description_ar": "صلاحية إنشاء وتحديث وحذف حسابات وسائل التواصل الاجتماعي (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Social Media",
+      "group_name_ar": "التواصل الاجتماعي"
     }
   },
   {
@@ -161,7 +176,9 @@
       "description_en": "Permission to create, update, and delete service instructions (includes read permission)",
       "description_ar": "صلاحية إنشاء وتحديث وحذف تعليمات الخدمة (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Service Instructions",
+      "group_name_ar": "تعليمات الخدمة"
     }
   },
   {
@@ -172,7 +189,9 @@
       "description_en": "Permission to create, update, and delete FAQs (includes read permission)",
       "description_ar": "صلاحية إنشاء وتحديث وحذف الأسئلة الشائعة (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "FAQs",
+      "group_name_ar": "الأسئلة الشائعة"
     }
   },
   {
@@ -183,7 +202,9 @@
       "description_en": "Permission to create and update right to access information (includes read permission)",
       "description_ar": "صلاحية إنشاء وتحديث حق الوصول إلى المعلومات (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Right to Access Information",
+      "group_name_ar": "حق الوصول إلى المعلومات"
     }
   },
   {
@@ -194,7 +215,9 @@
       "description_en": "Permission to create, update, and delete calendar events (includes read permission)",
       "description_ar": "صلاحية إنشاء وتحديث وحذف أحداث التقويم (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Calendar Events",
+      "group_name_ar": "أحداث التقويم"
     }
   },
   {
@@ -205,7 +228,9 @@
       "description_en": "Permission to read/list roles",
       "description_ar": "صلاحية قراءة/عرض قائمة الأدوار",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Roles",
+      "group_name_ar": "الأدوار"
     }
   },
   {
@@ -216,7 +241,9 @@
       "description_en": "Permission to create, update, and delete roles (includes read permission)",
       "description_ar": "صلاحية إنشاء وتحديث وحذف الأدوار (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Roles",
+      "group_name_ar": "الأدوار"
     }
   },
   {
@@ -227,7 +254,9 @@
       "description_en": "Permission to read/list permissions",
       "description_ar": "صلاحية قراءة/عرض قائمة الصلاحيات",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Permissions",
+      "group_name_ar": "الصلاحيات"
     }
   },
   {
@@ -238,7 +267,9 @@
       "description_en": "Permission to assign and remove roles from users (includes read permission)",
       "description_ar": "صلاحية تعيين وإزالة الأدوار من المستخدمين (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "User Roles",
+      "group_name_ar": "الأدوار المستخدمين"
     }
   },
   {
@@ -249,7 +280,9 @@
       "description_en": "Permission to assign and remove permissions from roles (includes read permission)",
       "description_ar": "صلاحية تعيين وإزالة الصلاحيات من الأدوار (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Role Permissions",
+      "group_name_ar": "الصلاحيات الأدوار"
     }
   },
   {
@@ -260,7 +293,9 @@
       "description_en": "Permission to read/list users and their role/permission information",
       "description_ar": "صلاحية قراءة/عرض قائمة المستخدمين ومعلومات أدوارهم وصلاحياتهم",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Users",
+      "group_name_ar": "المستخدمين"
     }
   },
   {
@@ -271,7 +306,9 @@
       "description_en": "Permission to create, update, and delete help center content (includes read permission)",
       "description_ar": "صلاحية إنشاء وتحديث وحذف محتوى مركز المساعدة (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Help Center",
+      "group_name_ar": "مركز المساعدة"
     }
   },
   {
@@ -282,7 +319,9 @@
       "description_en": "Permission to read/list ContentNodes (topics, sections, folders) (admin view)",
       "description_ar": "صلاحية قراءة/عرض قائمة عقد المحتوى (المواضيع والأقسام والمجلدات) (واجهة الإدارة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Content Nodes",
+      "group_name_ar":"المواضيع و المحتويات"
     }
   },
   {
@@ -293,7 +332,9 @@
       "description_en": "Permission to create, update, and delete ContentNodes (topics, sections, folders) (includes read permission)",
       "description_ar": "صلاحية إنشاء وتحديث وحذف عقد المحتوى (المواضيع والأقسام والمجلدات) (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Content Nodes",
+      "group_name_ar":"المواضيع و المحتويات"
     }
   },
   {
@@ -302,9 +343,11 @@
     "fields": {
       "code": "superset_integration.dataset.read_dataset",
       "description_en": "Permission to read/list Datasets (admin view)",
-      "description_ar": "صلاحية قراءة/عرض قائمة مجموعات البيانات (واجهة الإدارة)",
+      "description_ar": "صلاحية قراءة/عرض قائمة جداول البيانات (واجهة الإدارة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Datasets",
+      "group_name_ar": "جداول البيانات"
     }
   },
   {
@@ -313,9 +356,11 @@
     "fields": {
       "code": "superset_integration.dataset.write_dataset",
       "description_en": "Permission to create, update, and delete Datasets (includes read permission)",
-      "description_ar": "صلاحية إنشاء وتحديث وحذف مجموعات البيانات (تشمل صلاحية القراءة)",
+      "description_ar": "صلاحية إنشاء وتحديث وحذف جداول البيانات (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Datasets",
+      "group_name_ar": "جداول البيانات"
     }
   },
   {
@@ -324,9 +369,11 @@
     "fields": {
       "code": "superset_integration.dashboard.read_dashboard",
       "description_en": "Permission to read/list Dashboards (admin view)",
-      "description_ar": "صلاحية قراءة/عرض قائمة لوحات التحكم (واجهة الإدارة)",
+      "description_ar": "صلاحية قراءة/عرض قائمة لوحات البيانات (واجهة الإدارة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Dashboards",
+      "group_name_ar": "لوحات البيانات"
     }
   },
   {
@@ -335,9 +382,11 @@
     "fields": {
       "code": "superset_integration.dashboard.write_dashboard",
       "description_en": "Permission to create, update, and delete Dashboards (includes read permission)",
-      "description_ar": "صلاحية إنشاء وتحديث وحذف لوحات التحكم (تشمل صلاحية القراءة)",
+      "description_ar": "صلاحية إنشاء وتحديث وحذف لوحات البيانات (تشمل صلاحية القراءة)",
       "created_at": "2025-12-17T12:00:00Z",
-      "updated_at": "2025-12-17T12:00:00Z"
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Dashboards",
+      "group_name_ar": "لوحات البيانات"
     }
   }
 ]

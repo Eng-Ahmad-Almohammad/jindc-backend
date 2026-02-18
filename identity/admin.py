@@ -377,6 +377,8 @@ class PermissionAdmin(admin.ModelAdmin):
         "code",
         "description_en",
         "description_ar",
+        "group_name_en",
+        "group_name_ar",
         "role_count",
         "created_at",
     )
@@ -385,6 +387,8 @@ class PermissionAdmin(admin.ModelAdmin):
         "code",
         "description_en",
         "description_ar",
+        "group_name_en",
+        "group_name_ar",
     )
     readonly_fields = (
         "code",
@@ -399,6 +403,8 @@ class PermissionAdmin(admin.ModelAdmin):
                     "code",
                     "description_en",
                     "description_ar",
+                    "group_name_en",
+                    "group_name_ar",
                 ),
                 "description": _(
                     "⚠️ Permissions are defined in code and cannot be created "
