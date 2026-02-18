@@ -29,7 +29,7 @@ from identity.serializers import (
     IdentityProviderAccountSerializer,
     LogoutSerializer,
     SSOLogoutSerializer,
-    UserSerializer,
+    UserPermissionDetailSerializer,
 )
 
 logger = logging.getLogger(__name__)
@@ -198,11 +198,11 @@ def _perform_keycloak_backchannel_logout(refresh_token: str) -> None:
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def user_profile(request: Request) -> Response:
-    """Get current user profile.
+    """Get current user profile with detailed permission information.
 
     GET /api/v1/auth/profile/
     """
-    serializer = UserSerializer(request.user)
+    serializer = UserPermissionDetailSerializer(request.user)
     return Response(serializer.data, status=status.HTTP_200_OK)
 
 

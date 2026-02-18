@@ -155,7 +155,11 @@ class CalendarEventAdminSerializer(serializers.ModelSerializer):
             )
         return value
 
-    def update(self: "CalendarEventAdminSerializer", instance: CalendarEvent, validated_data: dict) -> CalendarEvent:
+    def update(
+        self: "CalendarEventAdminSerializer",
+        instance: CalendarEvent,
+        validated_data: dict,
+    ) -> CalendarEvent:
         """Update calendar event."""
         validated_data.pop("event_date", None)
         return super().update(instance, validated_data)

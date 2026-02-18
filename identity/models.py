@@ -238,6 +238,18 @@ class Permission(BaseModel):
     code = models.CharField(max_length=255, unique=True)
     description_ar = models.TextField()
     description_en = models.TextField()
+    group_name_ar = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        help_text=_("The Arabic name of the group that this permission belongs to"),
+    )
+    group_name_en = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        help_text=_("The English name of the group that this permission belongs to"),
+    )
 
     def __str__(self: "Permission") -> str:
         """Return string representation."""

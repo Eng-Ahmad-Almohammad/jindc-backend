@@ -49,7 +49,7 @@ class PermissionFilter(django_filters.FilterSet):
     - app: string (optional) - Filter by app name
     - model: string (optional) - Filter by model name (requires app)
     - action: string (optional) - Filter by action type
-    - search: string (optional) - Search in code, description_en, description_ar
+    - search: string (optional) - Search in code, description_en, description_ar, group_name_en, group_name_ar
     """
 
     app = django_filters.CharFilter(method="filter_app")
@@ -105,7 +105,7 @@ class PermissionFilter(django_filters.FilterSet):
         name: str,
         value: str,
     ) -> QuerySet[Permission]:
-        """Search in code, description_en, and description_ar."""
+        """Search in code, description_en, description_ar, group_name_en, and group_name_ar."""
         if not value:
             return queryset
 
@@ -116,7 +116,9 @@ class PermissionFilter(django_filters.FilterSet):
         return queryset.filter(
             Q(code__icontains=search_term)
             | Q(description_en__icontains=search_term)
-            | Q(description_ar__icontains=search_term),
+            | Q(description_ar__icontains=search_term)
+            | Q(group_name_en__icontains=search_term)
+            | Q(group_name_ar__icontains=search_term),
         )
 
 
