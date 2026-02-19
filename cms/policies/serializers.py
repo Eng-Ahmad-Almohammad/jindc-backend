@@ -1,5 +1,6 @@
 """Serializers for CMS policies."""
 
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from cms.policies.models import PolicyPage
@@ -69,8 +70,10 @@ class PolicyPageAdminSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {
                     "slug": [
-                        "Maximum 6 policies allowed. Please delete an existing policy before "
-                        "creating a new one.",
+                        _(
+                            "Maximum 6 policies allowed. Please delete an existing policy before "
+                            "creating a new one.",
+                        ),
                     ],
                 },
             )

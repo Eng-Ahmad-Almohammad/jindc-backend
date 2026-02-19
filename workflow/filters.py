@@ -2,6 +2,7 @@
 
 import django_filters
 from django.db.models import Q, QuerySet
+from django.utils.translation import gettext_lazy as _
 
 from workflow.models import Action, ContentTypeChoices, ContentWorkflowMapping, Step, WorkflowInstance
 
@@ -48,15 +49,15 @@ class WorkflowReviewPoolFilter(django_filters.FilterSet):
     content_type = django_filters.ChoiceFilter(
         field_name="content_type__model",
         choices=ContentTypeChoices.choices,
-        help_text="Filter by content type (e.g., 'kpi', 'dataset', 'dashboard')",
+        help_text=_("Filter by content type (e.g., 'kpi', 'dataset', 'dashboard')"),
     )
     search = django_filters.CharFilter(
         method="filter_search",
-        help_text="Search in content names (name_en, name_ar)",
+        help_text=_("Search in content names (name_en, name_ar)"),
     )
     submitted_by = django_filters.CharFilter(
         field_name="submitted_by_id",
-        help_text="Filter by submitter user ID (ULID)",
+        help_text=_("Filter by submitter user ID (ULID)"),
     )
 
     class Meta:

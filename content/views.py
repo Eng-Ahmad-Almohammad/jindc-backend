@@ -89,7 +89,7 @@ class TopicViewSet(viewsets.ModelViewSet):
     ) -> Response:
         """Create operation is not allowed for public endpoints."""
         return Response(
-            {"detail": "Create operation is not allowed for topics."},
+            {"detail": _("Create operation is not allowed for topics.")},
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
 
@@ -101,7 +101,7 @@ class TopicViewSet(viewsets.ModelViewSet):
     ) -> Response:
         """Update operation is not allowed for public endpoints."""
         return Response(
-            {"detail": "Update operation is not allowed for topics."},
+            {"detail": _("Update operation is not allowed for topics.")},
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
 
@@ -125,7 +125,7 @@ class TopicViewSet(viewsets.ModelViewSet):
     ) -> Response:
         """Delete operation is not allowed for public endpoints."""
         return Response(
-            {"detail": "Delete operation is not allowed for topics."},
+            {"detail": _("Delete operation is not allowed for topics.")},
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
 
@@ -187,7 +187,7 @@ class SectionViewSet(viewsets.ModelViewSet):
     ) -> Response:
         """Create operation is not allowed for public endpoints."""
         return Response(
-            {"detail": "Create operation is not allowed for sections."},
+            {"detail": _("Create operation is not allowed for sections.")},
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
 
@@ -199,7 +199,7 @@ class SectionViewSet(viewsets.ModelViewSet):
     ) -> Response:
         """Update operation is not allowed for public endpoints."""
         return Response(
-            {"detail": "Update operation is not allowed for sections."},
+            {"detail": _("Update operation is not allowed for sections.")},
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
 
@@ -211,7 +211,7 @@ class SectionViewSet(viewsets.ModelViewSet):
     ) -> Response:
         """Partial update operation is not allowed for public endpoints."""
         return Response(
-            {"detail": "Update operation is not allowed for sections."},
+            {"detail": _("Update operation is not allowed for sections.")},
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
 
@@ -223,7 +223,7 @@ class SectionViewSet(viewsets.ModelViewSet):
     ) -> Response:
         """Delete operation is not allowed for public endpoints."""
         return Response(
-            {"detail": "Delete operation is not allowed for sections."},
+            {"detail": _("Delete operation is not allowed for sections.")},
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
 
@@ -283,7 +283,7 @@ class FolderViewSet(viewsets.ModelViewSet):
     ) -> Response:
         """Create operation is not allowed for public endpoints."""
         return Response(
-            {"detail": "Create operation is not allowed for folders."},
+            {"detail": _("Create operation is not allowed for folders.")},
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
 
@@ -295,7 +295,7 @@ class FolderViewSet(viewsets.ModelViewSet):
     ) -> Response:
         """Update operation is not allowed for public endpoints."""
         return Response(
-            {"detail": "Update operation is not allowed for folders."},
+            {"detail": _("Update operation is not allowed for folders.")},
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
 
@@ -307,7 +307,7 @@ class FolderViewSet(viewsets.ModelViewSet):
     ) -> Response:
         """Partial update operation is not allowed for public endpoints."""
         return Response(
-            {"detail": "Update operation is not allowed for folders."},
+            {"detail": _("Update operation is not allowed for folders.")},
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
 
@@ -319,7 +319,7 @@ class FolderViewSet(viewsets.ModelViewSet):
     ) -> Response:
         """Delete operation is not allowed for public endpoints."""
         return Response(
-            {"detail": "Delete operation is not allowed for folders."},
+            {"detail": _("Delete operation is not allowed for folders.")},
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
 
@@ -412,7 +412,7 @@ class ContentNodeAdminListCreateView(BaseContentNodeTypedView, ListCreateAPIView
         if node_type == "section":
             if not parent or parent.type != "topic":
                 raise ValidationError(
-                    {"parent": ["Sections must have a topic parent."]},
+                    {"parent": [_("Sections must have a topic parent.")]},
                     code="invalid_parent",
                 )
             serializer.save(type=node_type, parent=parent)
@@ -420,7 +420,7 @@ class ContentNodeAdminListCreateView(BaseContentNodeTypedView, ListCreateAPIView
         if node_type == "folder":
             if not parent or parent.type != "section":
                 raise ValidationError(
-                    {"parent": ["Folders must have a section parent."]},
+                    {"parent": [_("Folders must have a section parent.")]},
                     code="invalid_parent",
                 )
             serializer.save(type=node_type, parent=parent)
@@ -603,7 +603,7 @@ class ContentNodeSubmitToWorkflowView(BaseContentNodeTypedView, APIView):
         self.check_object_permissions(request, node)
         submit_content_to_workflow(node, request.user)
         return Response(
-            {"detail": "Content node submitted to workflow successfully."},
+            {"detail": _("Content node submitted to workflow successfully.")},
             status=status.HTTP_201_CREATED,
         )
 
@@ -718,7 +718,10 @@ class ContentTreeView(ListCreateAPIView):
             node_id = request.query_params.get("node_id")
             if node_id:
                 return Response(
-                    {"detail": f"Node with id '{node_id}' not found."},
+                    {
+                        "detail": _("Node with id '%(node_id)s' not found.")
+                        % {"node_id": node_id},
+                    },
                     status=status.HTTP_404_NOT_FOUND,
                 )
             return Response([])
@@ -755,7 +758,7 @@ def _parse_and_validate_level_range(
             from_level = int(from_param)
             if from_level < 1 or from_level > 4:
                 raise serializers.ValidationError(
-                    {"detail": ["From level must be between 1 and 4."]},
+                    {"detail": [_("From level must be between 1 and 4.")]},
                     code="invalid",
                 )
         else:
@@ -766,7 +769,7 @@ def _parse_and_validate_level_range(
             to_level = int(to_param)
             if to_level < 1 or to_level > 4:
                 raise serializers.ValidationError(
-                    {"detail": ["To level must be between 1 and 4."]},
+                    {"detail": [_("To level must be between 1 and 4.")]},
                     code="invalid",
                 )
         else:
@@ -776,13 +779,13 @@ def _parse_and_validate_level_range(
         # Validate range
         if from_level > to_level:
             raise serializers.ValidationError(
-                {"detail": ["From level must be less than or equal to to level."]},
+                {"detail": [_("From level must be less than or equal to to level.")]},
                 code="invalid",
             )
 
     except (ValueError, TypeError):
         raise serializers.ValidationError(
-            {"detail": ["Level parameters must be valid integers between 1 and 4."]},
+            {"detail": [_("Level parameters must be valid integers between 1 and 4.")]},
             code="invalid",
         )
 
@@ -1460,7 +1463,7 @@ class GovernorateViewSet(viewsets.ModelViewSet):
     ) -> Response:
         """Create operation is not allowed."""
         return Response(
-            {"detail": "Create operation is not allowed for governorates."},
+            {"detail": _("Create operation is not allowed for governorates.")},
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
 
@@ -1472,7 +1475,7 @@ class GovernorateViewSet(viewsets.ModelViewSet):
     ) -> Response:
         """Delete operation is not allowed."""
         return Response(
-            {"detail": "Delete operation is not allowed for governorates."},
+            {"detail": _("Delete operation is not allowed for governorates.")},
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
 

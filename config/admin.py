@@ -1,6 +1,7 @@
 """Admin configuration for config app models."""
 
 from django.contrib import admin
+from django.utils.translation import gettext_lazy as _
 
 from .models import PopulationGlobalVariables
 
@@ -23,13 +24,13 @@ class PopulationGlobalVariablesAdmin(admin.ModelAdmin):
     readonly_fields = ["id", "created_at", "updated_at"]
     fieldsets = [
         (
-            "Basic Information",
+            _("Basic Information"),
             {
                 "fields": ["id"],
             },
         ),
         (
-            "Jordanian Population Variables",
+            _("Jordanian Population Variables"),
             {
                 "fields": [
                     "growth_rate_of_jordanian_population",
@@ -38,7 +39,7 @@ class PopulationGlobalVariablesAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Population Percentages",
+            _("Population Percentages"),
             {
                 "fields": [
                     "male_population_percentage",
@@ -47,7 +48,7 @@ class PopulationGlobalVariablesAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Non-Jordanian Population Variables",
+            _("Non-Jordanian Population Variables"),
             {
                 "fields": [
                     "growth_rate_of_non_jordanian_population",
@@ -56,7 +57,7 @@ class PopulationGlobalVariablesAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Timestamps",
+            _("Timestamps"),
             {
                 "fields": ["created_at", "updated_at"],
                 "classes": ["collapse"],

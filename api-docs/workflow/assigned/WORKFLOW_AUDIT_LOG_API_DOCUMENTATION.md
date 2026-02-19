@@ -47,10 +47,6 @@ This API uses **JWT (JSON Web Tokens)** for authentication. The endpoint require
 
 - **Access Token**: Short-lived token (1 hour) used for API requests
 - **Access Context**: Must be `EMPLOYEE` context
-- **Access Control**: Users can only view audit logs for content objects where they are:
-  - The submitter (user who submitted the content)
-  - The assigned reviewer (user currently assigned to review)
-  - A superuser or admin
 
 ### Authentication Header
 
@@ -63,7 +59,7 @@ Authorization: Bearer <access_token>
 ### Security Model
 
 - **User-specific access**: Users can only view audit logs for content objects they have access to
-- **Permission checks**: The endpoint verifies if the user is the submitter, assigned reviewer, or has admin privileges
+- **Permission checks**: The endpoint verifies if the user is an employee
 - **Content-based access**: Access is determined by the content object (KPI, Dataset, etc.) rather than the workflow instance ID
 
 ---
@@ -76,9 +72,7 @@ The endpoint supports the following content types (case-insensitive):
 - `kpiwithtrends` - KPI With Trends content type
 - `dataset` - Dataset content type
 - `dashboard` - Dashboard content type
-- `topic` - ContentNode with type='topic'
-- `section` - ContentNode with type='section'
-- `folder` - ContentNode with type='folder'
+- `contentnode` - For the topic, section, and folder
 
 **Note:** The content type parameter is case-insensitive and will be converted to lowercase before lookup.
 
@@ -166,7 +160,7 @@ The audit log tracks various types of actions and state changes in the workflow.
 
 - `content_type` (String, required)
   - Content type model name (case-insensitive)
-  - Must be one of the allowed content types: `kpi`, `kpiwithtrends`, `dataset`, `dashboard`, `topic`, `section`, `folder`
+  - Must be one of the allowed content types: `kpi`, `kpiwithtrends`, `dataset`, `dashboard`, `contentnode`
   - Will be converted to lowercase before lookup
   - Error codes:
     - `client_error`: "Invalid content type: {content_type}" (400 Bad Request)
@@ -583,7 +577,7 @@ fetch(`/api/v1/workflow/audit-log/${contentType}/${objectId}/`, {
 ### 4. Display Audit Log Table
 
 ```javascript
-const contentType = "topic";
+const contentType = "contentnode";
 const objectId = "01JDQKTOPIC0000000001";
 
 fetch(`/api/v1/workflow/audit-log/${contentType}/${objectId}/`, {
@@ -663,7 +657,7 @@ fetch(`/api/v1/workflow/audit-log/${contentType}/${objectId}/`, {
 - **Required**: Yes
 - **Type**: String
 - **Case**: Case-insensitive (converted to lowercase)
-- **Allowed values**: `kpi`, `kpiwithtrends`, `dataset`, `dashboard`, `topic`, `section`, `folder`
+- **Allowed values**: `kpi`, `kpiwithtrends`, `dataset`, `dashboard`, `contentnode`
 - **Error codes**:
   - `invalid`: "Invalid content type: {content_type}" (400 Bad Request)
 
@@ -680,9 +674,7 @@ fetch(`/api/v1/workflow/audit-log/${contentType}/${objectId}/`, {
 
 Users can only view audit logs if they are:
 
-1. **The submitter**: User who submitted the content (`submitted_by` matches current user)
-2. **The assigned reviewer**: User currently assigned to review (`assigned_to` matches current user)
-3. **Superuser or admin**: User has superuser privileges or belongs to admin group
+1. **Employee**:
 
 **Error codes**:
 - `permission_denied`: "You do not have permission to view this audit log." (403 Forbidden)
@@ -710,7 +702,6 @@ Users can only view audit logs if they are:
 9. **Authentication**:
    - All requests require authentication with JWT token
    - All requests require `EMPLOYEE` access context
-   - Users can only access audit logs for content objects they have permission to view
 
 10. **Response Format**: All responses are wrapped by middleware:
     - Success responses: `{success: true, data: ...}`
@@ -727,9 +718,9 @@ Users can only view audit logs if they are:
     - KPI With Trends (`kpiwithtrends`)
     - Dataset (`dataset`)
     - Dashboard (`dashboard`)
-    - Topic (`topic`) - ContentNode with type='topic'
-    - Section (`section`) - ContentNode with type='section'
-    - Folder (`folder`) - ContentNode with type='folder'
+    - Topic (`contentnode`) - ContentNode with type='topic'
+    - Section (`contentnode`) - ContentNode with type='section'
+    - Folder (`contentnode`) - ContentNode with type='folder'
 
 15. **Action Audit Types**: The audit log tracks various action types (see Action Audit Types section above). The most common types are:
     - `workflow_started`: When content is first submitted

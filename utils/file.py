@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import IO, Optional
 
 import filetype
+from django.utils.translation import gettext_lazy as _
 
 from utils.constants import FRIENDLY_FILE_TYPE_MIME_MAP
 from utils.exceptions import FileSizeExceededError, InvalidFileTypeError
@@ -88,7 +89,10 @@ def _build_allowed_mime_types(allowed_types: list[str]) -> list[str]:
             invalid_types.append(file_type)
 
     if invalid_types:
-        raise ValueError(f"Invalid file types passed: {', '.join(invalid_types)}")
+        raise ValueError(
+            _("Invalid file types passed: %(types)s")
+            % {"types": ", ".join(invalid_types)},
+        )
 
     return allowed_mime_types
 

@@ -1,6 +1,7 @@
 """Admin configuration for superset_integration app models."""
 
 from django.contrib import admin
+from django.utils.translation import gettext_lazy as _
 
 from .models import Dataset, DatasetConfiguration, SupersetConfig
 
@@ -15,19 +16,19 @@ class SupersetConfigAdmin(admin.ModelAdmin):
     readonly_fields = ["id", "created_at", "updated_at"]
     fieldsets = [
         (
-            "Basic Information",
+            _("Basic Information"),
             {
                 "fields": ["id", "name", "is_active"],
             },
         ),
         (
-            "Connection Details",
+            _("Connection Details"),
             {
                 "fields": ["base_url", "username", "password"],
             },
         ),
         (
-            "Timestamps",
+            _("Timestamps"),
             {
                 "fields": ["created_at", "updated_at"],
                 "classes": ["collapse"],
@@ -60,13 +61,13 @@ class DatasetAdmin(admin.ModelAdmin):
     readonly_fields = ["id", "created_at", "updated_at"]
     fieldsets = [
         (
-            "Basic Information",
+            _("Basic Information"),
             {
                 "fields": ["id", "node"],
             },
         ),
         (
-            "Dataset Details",
+            _("Dataset Details"),
             {
                 "fields": [
                     "superset_dataset_id",
@@ -79,13 +80,13 @@ class DatasetAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Names",
+            _("Names"),
             {
                 "fields": ["name_en", "name_ar"],
             },
         ),
         (
-            "Timestamps",
+            _("Timestamps"),
             {
                 "fields": ["created_at", "updated_at"],
                 "classes": ["collapse"],
@@ -114,19 +115,19 @@ class DatasetConfigurationAdmin(admin.ModelAdmin):
     readonly_fields = ["id", "created_at", "updated_at"]
     fieldsets = [
         (
-            "Basic Information",
+            _("Basic Information"),
             {
                 "fields": ["id", "dataset"],
             },
         ),
         (
-            "Configuration",
+            _("Configuration"),
             {
                 "fields": ["columns"],
             },
         ),
         (
-            "Timestamps",
+            _("Timestamps"),
             {
                 "fields": ["created_at", "updated_at"],
                 "classes": ["collapse"],
@@ -143,4 +144,4 @@ class DatasetConfigurationAdmin(admin.ModelAdmin):
             return len(obj.columns)
         return 0
 
-    columns_count.short_description = "Columns Count"
+    columns_count.short_description = _("Columns Count")

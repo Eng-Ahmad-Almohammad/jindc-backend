@@ -1,5 +1,7 @@
 """Exceptions used in the application."""
 
+from django.utils.translation import gettext_lazy as _
+
 
 class FileSizeExceededError(Exception):
     """Exception raised when an uploaded file exceeds the maximum allowed size.
@@ -10,7 +12,9 @@ class FileSizeExceededError(Exception):
 
     def __init__(self: "FileSizeExceededError", max_size_mb: int) -> None:
         """Initialize the exception with a message indicating the maximum size."""
-        self.message = f"The file size must not exceed {max_size_mb} MB."
+        self.message = _("The file size must not exceed %(max_size_mb)s MB.") % {
+            "max_size_mb": max_size_mb,
+        }
         super().__init__(self.message)
 
 
@@ -23,6 +27,8 @@ class InvalidFileTypeError(Exception):
 
     def __init__(self: "InvalidFileTypeError", allowed_types: list[str]) -> None:
         """Initialize the exception with a message indicating the allowed file types."""
-        base_message: str = "Invalid file type. Only the following types are allowed: "
-        self.message = base_message + ", ".join(allowed_types)
+        base_message = _(
+            "Invalid file type. Only the following types are allowed: %(types)s",
+        )
+        self.message = base_message % {"types": ", ".join(allowed_types)}
         super().__init__(self.message)

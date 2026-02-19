@@ -4,6 +4,7 @@ from collections import defaultdict
 
 from django.db.models import Count, QuerySet
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import serializers, status
 from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveAPIView, RetrieveUpdateDestroyAPIView
@@ -40,7 +41,7 @@ class RoleListCreateView(ListCreateAPIView):
     queryset = Role.objects.annotate(
         permission_count=Count("role_permissions"),
         user_count=Count("role_users"),
-    )
+    ).order_by("-created_at")
     serializer_class = RoleListSerializer
     filter_backends = [DjangoFilterBackend]
     filterset_class = RoleFilter
@@ -95,6 +96,21 @@ class RoleRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
             ),
         ]
 
+    def update(
+        self: "RoleRetrieveUpdateDestroyView",
+        request: Request,
+        *args: object,
+        **kwargs: object,
+    ) -> Response:
+        """Update a role (prevent updating protected roles)."""
+        role = self.get_object()
+        if role.is_protected:
+            raise serializers.ValidationError(
+                {"error": _("Protected roles cannot be updated")},
+                code="protected_role_cannot_be_updated",
+            )
+        return super().update(request, *args, **kwargs)
+
     def destroy(
         self: "RoleRetrieveUpdateDestroyView",
         request: Request,
@@ -105,7 +121,7 @@ class RoleRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
         role = self.get_object()
         if role.is_protected:
             raise serializers.ValidationError(
-                {"error": "Protected roles cannot be deleted"},
+                {"error": _("Protected roles cannot be deleted")},
                 code="protected_role_cannot_be_deleted",
             )
         return super().destroy(request, *args, **kwargs)
@@ -152,7 +168,7 @@ class RoleCloneView(APIView):
 class PermissionListView(ListAPIView):
     """List permissions."""
 
-    queryset = Permission.objects.all()
+    queryset = Permission.objects.all().order_by("-created_at")
     serializer_class = PermissionSerializer
     filter_backends = [DjangoFilterBackend]
     pagination_class = LimitOffsetPagination
@@ -210,7 +226,7 @@ class PermissionTreeView(APIView):
         **kwargs: object,
     ) -> Response:
         """Get permission tree."""
-        queryset = Permission.objects.all()
+        queryset = Permission.objects.all().order_by("-created_at")
 
         # Apply filters if provided
         app = request.query_params.get("app")
@@ -352,6 +368,12 @@ class RolePermissionsAssignmentView(APIView):
         """
         role = get_object_or_404(Role, id=role_id)
 
+        if role.is_protected:
+            raise serializers.ValidationError(
+                {"error": _("Cannot assign permissions to protected roles")},
+                code="protected_role_cannot_assign_permissions",
+            )
+
         serializer = AssignPermissionsToRoleSerializer(
             data=request.data,
             context={"role": role},
@@ -407,7 +429,7 @@ class PermissionRolesAssignmentView(APIView):
 class UserListView(ListAPIView):
     """List users with role information."""
 
-    queryset = User.objects.all()
+    queryset = User.objects.all().order_by("-created_at")
     pagination_class = LimitOffsetPagination
     serializer_class = UserWithRolesSerializer
     filter_backends = [DjangoFilterBackend]

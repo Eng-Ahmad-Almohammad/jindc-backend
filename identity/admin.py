@@ -173,7 +173,10 @@ class UserAdmin(BaseUserAdmin):
         """Display count of identity accounts."""
         count = obj.identity_accounts.count()
         if count == 0:
-            return format_html('<span style="color: #999;">No identities</span>')
+            return format_html(
+                '<span style="color: #999;">%s</span>',
+                _("No identities"),
+            )
         return str(count)
 
     identity_count.short_description = _("Identities")
@@ -182,7 +185,7 @@ class UserAdmin(BaseUserAdmin):
         """Display user roles."""
         roles = obj.user_roles.select_related("role").all()
         if not roles:
-            return format_html('<span style="color: #999;">No roles</span>')
+            return format_html('<span style="color: #999;">%s</span>', _("No roles"))
         role_names = [role.role.name for role in roles]
         return ", ".join(role_names)
 

@@ -12,6 +12,7 @@ from django.contrib.auth import logout as django_logout
 from django.core.cache import cache
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
+from django.utils.translation import gettext_lazy as _
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -315,7 +316,9 @@ class KeycloakLogoutView(APIView):
         with suppress(Exception):
             RefreshToken(refresh_token).blacklist()
 
-        return Response({"success": True, "message": "Logged out successfully"})
+        return Response(
+            {"success": True, "message": _("Logged out successfully")},
+        )
 
 
 class KeycloakSSOLogoutView(APIView):
@@ -378,5 +381,8 @@ class KeycloakSSOLogoutView(APIView):
         django_logout(request)
 
         return Response(
-            {"success": True, "message": "Logged out successfully from Keycloak"},
+            {
+                "success": True,
+                "message": _("Logged out successfully from Keycloak"),
+            },
         )

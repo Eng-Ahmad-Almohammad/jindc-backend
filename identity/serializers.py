@@ -1,6 +1,7 @@
 """Serializers for identity app."""
 
 from django.db import transaction
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
@@ -104,7 +105,7 @@ class LogoutSerializer(serializers.Serializer):
 
     refresh_token = serializers.CharField(
         required=True,
-        help_text="JWT refresh token to blacklist",
+        help_text=_("JWT refresh token to blacklist"),
     )
 
 
@@ -113,7 +114,9 @@ class SSOLogoutSerializer(serializers.Serializer):
 
     refresh_token = serializers.CharField(
         required=True,
-        help_text="JWT refresh token used to identify user and retrieve Keycloak refresh token from database",
+        help_text=_(
+            "JWT refresh token used to identify user and retrieve Keycloak refresh token from database",
+        ),
     )
 
 
@@ -237,9 +240,14 @@ class RoleListSerializer(serializers.ModelSerializer):
             if user_count > 1:
                 raise serializers.ValidationError(
                     {
-                        "one_user_only": f"Cannot set 'one_user_only' to True. "
-                        f"This role is currently assigned to {user_count} users. "
-                        f"Please remove users until only one remains.",
+                        "one_user_only": (
+                            _(
+                                "Cannot set 'one_user_only' to True. "
+                                "This role is currently assigned to %(user_count)s users. "
+                                "Please remove users until only one remains.",
+                            )
+                            % {"user_count": user_count}
+                        ),
                     },
                     code="invalid",
                 )
@@ -495,7 +503,7 @@ class BulkAssignRoleToUsersSerializer(serializers.Serializer):
         user_ids = validated_data["user_ids"]
         role = self.context.get("role")
         if not role:
-            raise serializers.ValidationError("Role context is required")
+            raise serializers.ValidationError(_("Role context is required"))
 
         # Remove all existing user assignments for this role
         existing_user_roles = UserRole.objects.filter(role=role)
@@ -509,8 +517,13 @@ class BulkAssignRoleToUsersSerializer(serializers.Serializer):
             if role.one_user_only and len(user_ids) > 1:
                 raise serializers.ValidationError(
                     {
-                        "user_ids": f"Role '{role.name}' can only be assigned to one user at a time. "
-                        f"Please provide only one user ID.",
+                        "user_ids": (
+                            _(
+                                "Role '%(role_name)s' can only be assigned to one user at a time. "
+                                "Please provide only one user ID.",
+                            )
+                            % {"role_name": role.name}
+                        ),
                     },
                 )
             users = User.objects.filter(id__in=user_ids)
@@ -543,7 +556,7 @@ class AssignRolesToUserSerializer(serializers.Serializer):
         """Replace all role assignments for the user in a single transaction."""
         user = self.context.get("user")
         if not user:
-            raise serializers.ValidationError("User context is required")
+            raise serializers.ValidationError(_("User context is required"))
 
         role_ids = validated_data["role_ids"]
 
@@ -592,7 +605,7 @@ class AssignPermissionsToRoleSerializer(serializers.Serializer):
         """Replace all permission assignments for the role in a single transaction."""
         role = self.context.get("role")
         if not role:
-            raise serializers.ValidationError("Role context is required")
+            raise serializers.ValidationError(_("Role context is required"))
 
         permission_ids = validated_data["permission_ids"]
 
@@ -636,9 +649,27 @@ class AssignPermissionToRolesSerializer(serializers.Serializer):
         """Assign one permission to multiple roles in a single transaction."""
         permission = self.context.get("permission")
         if not permission:
-            raise serializers.ValidationError("Permission context is required")
+            raise serializers.ValidationError(_("Permission context is required"))
 
         role_ids = validated_data["role_ids"]
+
+        # Check if any of the roles are protected
+        if role_ids:
+            protected_roles = Role.objects.filter(
+                id__in=role_ids,
+                is_protected=True,
+            )
+            if protected_roles.exists():
+                protected_role_names = [role.name for role in protected_roles]
+                raise serializers.ValidationError(
+                    {
+                        "error": _(
+                            "Cannot assign permissions to protected roles: %(roles)s",
+                        )
+                        % {"roles": ", ".join(protected_role_names)},
+                    },
+                    code="protected_role_cannot_assign_permissions",
+                )
 
         # Remove all existing role assignments for this permission
         existing_role_permissions = RolePermission.objects.filter(permission=permission)
@@ -669,7 +700,10 @@ class AssignPermissionToRolesSerializer(serializers.Serializer):
 class UserRoleAssignmentSerializer(serializers.Serializer):
     """Serializer for assigning a role to a user."""
 
-    role_id = serializers.CharField(required=True, help_text="Role ID to assign")
+    role_id = serializers.CharField(
+        required=True,
+        help_text=_("Role ID to assign"),
+    )
 
     def validate_role_id(
         self: "UserRoleAssignmentSerializer",
@@ -680,7 +714,7 @@ class UserRoleAssignmentSerializer(serializers.Serializer):
             Role.objects.get(id=value, is_active=True)
         except Role.DoesNotExist:
             raise serializers.ValidationError(
-                "Role not found or is inactive",
+                _("Role not found or is inactive"),
                 code="role_not_found",
             )
         return value
@@ -695,14 +729,14 @@ class UserRoleAssignmentSerializer(serializers.Serializer):
 
         if not user:
             raise serializers.ValidationError(
-                {"role_id": ["User context is required"]},
+                {"role_id": [_("User context is required")]},
                 code="missing_user_context",
             )
 
         # Check if user already has this role
         if UserRole.objects.filter(user=user, role_id=role_id).exists():
             raise serializers.ValidationError(
-                {"role_id": ["User already has this role"]},
+                {"role_id": [_("User already has this role")]},
                 code="role_already_assigned",
             )
 
@@ -733,13 +767,17 @@ class RoleCloneSerializer(serializers.ModelSerializer):
     name = serializers.CharField(
         required=False,
         allow_blank=False,
-        help_text="Name for the cloned role. If not provided, defaults to '{original_name} (Copy)'",
+        help_text=_(
+            "Name for the cloned role. If not provided, defaults to '{original_name} (Copy)'",
+        ),
     )
     description = serializers.CharField(
         required=False,
         allow_blank=True,
         allow_null=True,
-        help_text="Description for the cloned role. If not provided, uses the original role's description",
+        help_text=_(
+            "Description for the cloned role. If not provided, uses the original role's description",
+        ),
     )
 
     class Meta:
@@ -761,7 +799,7 @@ class RoleCloneSerializer(serializers.ModelSerializer):
 
         if not original_role:
             raise serializers.ValidationError(
-                {"name": ["Original role context is required"]},
+                {"name": [_("Original role context is required")]},
                 code="missing_original_role_context",
             )
 
@@ -781,7 +819,12 @@ class RoleCloneSerializer(serializers.ModelSerializer):
             # Validate that provided name is unique
             if Role.objects.filter(name=name).exists():
                 raise serializers.ValidationError(
-                    {"name": [f"Role with name '{name}' already exists."]},
+                    {
+                        "name": [
+                            _("Role with name '%(name)s' already exists.")
+                            % {"name": name},
+                        ],
+                    },
                     code="unique",
                 )
 
