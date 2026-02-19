@@ -120,7 +120,8 @@ class AvailableChartsView(APIView):
         if chart_type not in self.CHART_TYPE_CHOICES:
             valid_types = ", ".join(self.CHART_TYPE_CHOICES.keys())
             raise ValidationError(
-                f"Invalid chart_type. Must be one of: {valid_types}",
+                _("Invalid chart_type. Must be one of: %(valid_types)s")
+                % {"valid_types": valid_types},
                 code="invalid_chart_type",
             )
 

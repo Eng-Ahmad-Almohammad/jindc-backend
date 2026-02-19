@@ -1,6 +1,7 @@
 """Admin configuration for workflow app."""
 
 from django.contrib import admin
+from django.utils.translation import gettext_lazy as _
 
 from workflow.models import Action, ContentWorkflowMapping, Step, Workflow
 
@@ -33,7 +34,7 @@ class StepAdmin(admin.ModelAdmin):
     readonly_fields = ["id", "created_at", "updated_at"]
     fieldsets = (
         (
-            "Basic Information",
+            _("Basic Information"),
             {
                 "fields": (
                     "workflow",
@@ -45,17 +46,17 @@ class StepAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Position",
+            _("Position"),
             {
                 "fields": (
                     "x_position",
                     "y_position",
                 ),
-                "description": "Position coordinates for frontend visualization",
+                "description": _("Position coordinates for frontend visualization"),
             },
         ),
         (
-            "Metadata",
+            _("Metadata"),
             {
                 "fields": (
                     "id",
@@ -102,7 +103,7 @@ class ContentWorkflowMappingAdmin(admin.ModelAdmin):
     readonly_fields = ["id", "created_at", "updated_at"]
     fieldsets = (
         (
-            "Mapping Configuration",
+            _("Mapping Configuration"),
             {
                 "fields": (
                     "content_type",
@@ -111,7 +112,7 @@ class ContentWorkflowMappingAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Metadata",
+            _("Metadata"),
             {
                 "fields": (
                     "id",

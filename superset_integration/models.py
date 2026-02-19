@@ -278,7 +278,7 @@ class Dashboard(MultiLangMixin, BaseModel):
         unique=False,
         blank=True,
         null=True,
-        help_text="Superset embed UUID for embedding",
+        help_text=_("Superset embed UUID for embedding"),
     )
     previous_version = models.ForeignKey(
         "self",
@@ -316,11 +316,11 @@ class Dashboard(MultiLangMixin, BaseModel):
     content_type = models.ForeignKey(
         ContentType,
         on_delete=models.CASCADE,
-        help_text="Type of entity this dashboard belongs to",
+        help_text=_("Type of entity this dashboard belongs to"),
     )
     object_id = models.CharField(
         max_length=26,
-        help_text="ID of the entity this dashboard belongs to",
+        help_text=_("ID of the entity this dashboard belongs to"),
     )
     entity = GenericForeignKey("content_type", "object_id")
 

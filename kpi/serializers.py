@@ -282,13 +282,13 @@ class PlacementDataSerializer(serializers.Serializer):
 
     place = serializers.ChoiceField(
         choices=["main", "gov", "topic", "section"],
-        help_text="Place type: 'main', 'gov', 'topic', or 'section'",
+        help_text=_("Place type: 'main', 'gov', 'topic', or 'section'"),
     )
     id = serializers.CharField(
         required=False,
         allow_blank=False,
         allow_null=True,
-        help_text="Required if place='gov', 'topic', or 'section'. Entity ID",
+        help_text=_("Required if place='gov', 'topic', or 'section'. Entity ID"),
     )
 
     def validate(self: "PlacementDataSerializer", attrs: dict) -> dict:
@@ -298,7 +298,12 @@ class PlacementDataSerializer(serializers.Serializer):
 
         if place in ["gov", "topic", "section"] and not entity_id:
             raise serializers.ValidationError(
-                {"id": [_(f"Entity ID is required when place='{place}'")]},
+                {
+                    "id": [
+                        _("Entity ID is required when place='%(place)s'")
+                        % {"place": place},
+                    ],
+                },
                 code="invalid_placement",
             )
 
@@ -852,9 +857,9 @@ class KPIAdminRefreshSerializer(serializers.Serializer):
 
     save_current_as_previous = serializers.BooleanField(
         default=True,
-        help_text=(
+        help_text=_(
             "If true: Move current_value → previous_value, then fetch new from Superset → current_value. "
-            "If false: Only fetch new from Superset → current_value (previous_value unchanged)."
+            "If false: Only fetch new from Superset → current_value (previous_value unchanged).",
         ),
     )
 
@@ -1146,21 +1151,21 @@ class KPIWithTrendsPlacementDataSerializer(serializers.Serializer):
 
     place = serializers.ChoiceField(
         choices=["main", "gov", "topic"],
-        help_text="Place type: 'main', 'gov', or 'topic'",
+        help_text=_("Place type: 'main', 'gov', or 'topic'"),
     )
     place_id = serializers.CharField(
         required=False,
         allow_blank=False,
         allow_null=True,
-        help_text=(
+        help_text=_(
             "ID of MainPage, Governorate, or Topic ContentNode "
-            "(optional for 'main', required for 'gov' and 'topic')"
+            "(optional for 'main', required for 'gov' and 'topic')",
         ),
     )
     topic_id = serializers.CharField(
         required=True,
         allow_blank=False,
-        help_text="ID of the topic or section ContentNode",
+        help_text=_("ID of the topic or section ContentNode"),
     )
 
     def validate(self: "KPIWithTrendsPlacementDataSerializer", attrs: dict) -> dict:

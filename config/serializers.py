@@ -1,5 +1,6 @@
 """Serializers for config app models."""
 
+from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from .models import PopulationGlobalVariables
@@ -32,7 +33,7 @@ class PopulationGlobalVariablesSerializer(serializers.ModelSerializer):
         """Validate male population percentage is between 0 and 1."""
         if value < 0 or value > 1:
             raise serializers.ValidationError(
-                "Male population percentage must be between 0 and 1.",
+                _("Male population percentage must be between 0 and 1."),
                 code="invalid_percentage",
             )
 
@@ -45,7 +46,7 @@ class PopulationGlobalVariablesSerializer(serializers.ModelSerializer):
         """Validate female population percentage is between 0 and 1."""
         if value < 0 or value > 1:
             raise serializers.ValidationError(
-                "Female population percentage must be between 0 and 1.",
+                _("Female population percentage must be between 0 and 1."),
                 code="invalid_percentage",
             )
 
@@ -58,7 +59,7 @@ class PopulationGlobalVariablesSerializer(serializers.ModelSerializer):
         """Validate population count is non-negative."""
         if value < 0:
             raise serializers.ValidationError(
-                "Population count must be a non-negative number.",
+                _("Population count must be a non-negative number."),
                 code="invalid",
             )
         return value
@@ -95,12 +96,16 @@ class PopulationGlobalVariablesSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {
                         "male_population_percentage": [
-                            f"Male and female population percentages must sum to 1.0. "
-                            f"Current sum: {total}",
+                            _(
+                                f"Male and female population percentages must sum to 1.0. "
+                                f"Current sum: {total}",
+                            ),
                         ],
                         "female_population_percentage": [
-                            f"Male and female population percentages must sum to 1.0. "
-                            f"Current sum: {total}",
+                            _(
+                                f"Male and female population percentages must sum to 1.0. "
+                                f"Current sum: {total}",
+                            ),
                         ],
                     },
                 )

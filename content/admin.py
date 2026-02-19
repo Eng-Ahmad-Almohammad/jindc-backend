@@ -1,6 +1,7 @@
 """Admin configuration for content app models."""
 
 from django.contrib import admin
+from django.utils.translation import gettext_lazy as _
 
 from .models import ContentNode, District, Governorate, MainPage, Region, SectionMetadata, TopicMetadata
 
@@ -16,7 +17,7 @@ class ContentNodeAdmin(admin.ModelAdmin):
     readonly_fields = ["id", "created_at", "updated_at"]
     fieldsets = [
         (
-            "Basic Information",
+            _("Basic Information"),
             {
                 "fields": [
                     "id",
@@ -26,25 +27,25 @@ class ContentNodeAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "English Content",
+            _("English Content"),
             {
                 "fields": ["name_en", "description_en"],
             },
         ),
         (
-            "Arabic Content",
+            _("Arabic Content"),
             {
                 "fields": ["name_ar", "description_ar"],
             },
         ),
         (
-            "Metadata",
+            _("Metadata"),
             {
                 "fields": ["metadata"],
             },
         ),
         (
-            "Timestamps",
+            _("Timestamps"),
             {
                 "fields": ["created_at", "updated_at"],
                 "classes": ["collapse"],
@@ -64,19 +65,19 @@ class TopicMetadataAdmin(admin.ModelAdmin):
     readonly_fields = ["id", "created_at", "updated_at"]
     fieldsets = [
         (
-            "Basic Information",
+            _("Basic Information"),
             {
                 "fields": ["id", "node"],
             },
         ),
         (
-            "Metadata",
+            _("Metadata"),
             {
                 "fields": ["icon"],
             },
         ),
         (
-            "Timestamps",
+            _("Timestamps"),
             {
                 "fields": ["created_at", "updated_at"],
                 "classes": ["collapse"],
@@ -99,19 +100,19 @@ class SectionMetadataAdmin(admin.ModelAdmin):
     readonly_fields = ["id", "created_at", "updated_at"]
     fieldsets = [
         (
-            "Basic Information",
+            _("Basic Information"),
             {
                 "fields": ["id", "node"],
             },
         ),
         (
-            "Metadata",
+            _("Metadata"),
             {
                 "fields": ["icon"],
             },
         ),
         (
-            "Timestamps",
+            _("Timestamps"),
             {
                 "fields": ["created_at", "updated_at"],
                 "classes": ["collapse"],
@@ -130,25 +131,25 @@ class RegionAdmin(admin.ModelAdmin):
     readonly_fields = ["id", "created_at", "updated_at"]
     fieldsets = [
         (
-            "Basic Information",
+            _("Basic Information"),
             {
                 "fields": ["id"],
             },
         ),
         (
-            "English Content",
+            _("English Content"),
             {
                 "fields": ["name_en", "description_en"],
             },
         ),
         (
-            "Arabic Content",
+            _("Arabic Content"),
             {
                 "fields": ["name_ar", "description_ar"],
             },
         ),
         (
-            "Timestamps",
+            _("Timestamps"),
             {
                 "fields": ["created_at", "updated_at"],
                 "classes": ["collapse"],
@@ -189,13 +190,13 @@ class GovernorateAdmin(admin.ModelAdmin):
     inlines = [DistrictInline]
     fieldsets = [
         (
-            "Basic Information",
+            _("Basic Information"),
             {
                 "fields": ["id", "code", "region", "area"],
             },
         ),
         (
-            "Population Information",
+            _("Population Information"),
             {
                 "fields": [
                     "number_of_population_in_end_of_year",
@@ -204,25 +205,25 @@ class GovernorateAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "English Content",
+            _("English Content"),
             {
                 "fields": ["name_en", "description_en"],
             },
         ),
         (
-            "Arabic Content",
+            _("Arabic Content"),
             {
                 "fields": ["name_ar", "description_ar"],
             },
         ),
         (
-            "Relationships",
+            _("Relationships"),
             {
                 "fields": ["nearest_governorate"],
             },
         ),
         (
-            "Timestamps",
+            _("Timestamps"),
             {
                 "fields": ["created_at", "updated_at"],
                 "classes": ["collapse"],

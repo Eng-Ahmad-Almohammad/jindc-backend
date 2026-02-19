@@ -407,7 +407,7 @@ class ContentNodeCreateSerializer(serializers.ModelSerializer):
         """
         if parent:
             raise serializers.ValidationError(
-                {"parent": ["Topics cannot have a parent."]},
+                {"parent": [_("Topics cannot have a parent.")]},
             )
 
     def _validate_section(
@@ -429,11 +429,11 @@ class ContentNodeCreateSerializer(serializers.ModelSerializer):
         if parent_in_attrs:
             if not parent:
                 raise serializers.ValidationError(
-                    {"parent": ["Sections must have a topic parent."]},
+                    {"parent": [_("Sections must have a topic parent.")]},
                 )
             if parent.type != "topic":
                 raise serializers.ValidationError(
-                    {"parent": ["Sections can only belong to topics."]},
+                    {"parent": [_("Sections can only belong to topics.")]},
                 )
             # Validate that parent topic is published
             if not parent.is_published:
@@ -467,11 +467,11 @@ class ContentNodeCreateSerializer(serializers.ModelSerializer):
         if parent_in_attrs:
             if not parent:
                 raise serializers.ValidationError(
-                    {"parent": ["Folders must have a section parent."]},
+                    {"parent": [_("Folders must have a section parent.")]},
                 )
             if parent.type != "section":
                 raise serializers.ValidationError(
-                    {"parent": ["Folders can only belong to sections."]},
+                    {"parent": [_("Folders can only belong to sections.")]},
                 )
             # Validate that parent section is published
             if not parent.is_published:
@@ -512,13 +512,23 @@ class ContentNodeCreateSerializer(serializers.ModelSerializer):
         # Check English name uniqueness
         if queryset.filter(name_en=name_en).exists():
             raise serializers.ValidationError(
-                {"name_en": [f"A {node_type} with this English name already exists."]},
+                {
+                    "name_en": [
+                        _("A %(node_type)s with this English name already exists.")
+                        % {"node_type": node_type},
+                    ],
+                },
             )
 
         # Check Arabic name uniqueness
         if queryset.filter(name_ar=name_ar).exists():
             raise serializers.ValidationError(
-                {"name_ar": [f"A {node_type} with this Arabic name already exists."]},
+                {
+                    "name_ar": [
+                        _("A %(node_type)s with this Arabic name already exists.")
+                        % {"node_type": node_type},
+                    ],
+                },
             )
 
     def _get_effective_values(
@@ -590,7 +600,7 @@ class ContentNodeCreateSerializer(serializers.ModelSerializer):
         # Check if context type (from endpoint) differs from instance type
         if self.instance and context_type and context_type != self.instance.type:
             raise serializers.ValidationError(
-                {"type": ["Cannot change the type of an existing content node."]},
+                {"type": [_("Cannot change the type of an existing content node.")]},
             )
 
         # Validate hierarchy constraints based on node type
@@ -642,20 +652,22 @@ class TopicMetadataSerializer(serializers.ModelSerializer):
         value = value.strip() if value else value
 
         if not value:
-            raise serializers.ValidationError(["Icon name is required."])
+            raise serializers.ValidationError([_("Icon name is required.")])
 
         # Basic validation: icon name should be alphanumeric with hyphens/underscores
         # This matches Lucide icon naming convention
         if not re.match(r"^[a-z0-9_-]+$", value.lower()):
             raise serializers.ValidationError(
                 [
-                    "Icon name must contain only lowercase letters, numbers, hyphens, and underscores.",
+                    _(
+                        "Icon name must contain only lowercase letters, numbers, hyphens, and underscores.",
+                    ),
                 ],
             )
 
         if len(value) > 100:
             raise serializers.ValidationError(
-                ["Icon name must be 100 characters or less."],
+                [_("Icon name must be 100 characters or less.")],
             )
 
         return value
@@ -675,7 +687,7 @@ class TopicMetadataSerializer(serializers.ModelSerializer):
         # Validate node type
         if node and node.type != "topic":
             raise serializers.ValidationError(
-                {"node": ["Metadata can only be created for topic nodes."]},
+                {"node": [_("Metadata can only be created for topic nodes.")]},
             )
 
         # Validate uniqueness: check if metadata already exists for this topic
@@ -685,7 +697,7 @@ class TopicMetadataSerializer(serializers.ModelSerializer):
             and TopicMetadata.objects.filter(node=node).exists()
         ):
             raise serializers.ValidationError(
-                {"node": ["Metadata already exists for this topic."]},
+                {"node": [_("Metadata already exists for this topic.")]},
             )
 
         return attrs
@@ -719,20 +731,22 @@ class SectionMetadataSerializer(serializers.ModelSerializer):
         value = value.strip() if value else value
 
         if not value:
-            raise serializers.ValidationError(["Icon name is required."])
+            raise serializers.ValidationError([_("Icon name is required.")])
 
         # Basic validation: icon name should be alphanumeric with hyphens/underscores
         # This matches Lucide icon naming convention
         if not re.match(r"^[a-z0-9_-]+$", value.lower()):
             raise serializers.ValidationError(
                 [
-                    "Icon name must contain only lowercase letters, numbers, hyphens, and underscores.",
+                    _(
+                        "Icon name must contain only lowercase letters, numbers, hyphens, and underscores.",
+                    ),
                 ],
             )
 
         if len(value) > 100:
             raise serializers.ValidationError(
-                ["Icon name must be 100 characters or less."],
+                [_("Icon name must be 100 characters or less.")],
             )
 
         return value
@@ -752,7 +766,7 @@ class SectionMetadataSerializer(serializers.ModelSerializer):
         # Validate node type
         if node and node.type != "section":
             raise serializers.ValidationError(
-                {"node": ["Metadata can only be created for section nodes."]},
+                {"node": [_("Metadata can only be created for section nodes.")]},
             )
 
         # Validate uniqueness: check if metadata already exists for this section
@@ -762,7 +776,7 @@ class SectionMetadataSerializer(serializers.ModelSerializer):
             and SectionMetadata.objects.filter(node=node).exists()
         ):
             raise serializers.ValidationError(
-                {"node": ["Metadata already exists for this section."]},
+                {"node": [_("Metadata already exists for this section.")]},
             )
 
         return attrs
@@ -1458,7 +1472,7 @@ class GovernorateUpdateSerializer(serializers.ModelSerializer):
         """Validate population count is non-negative."""
         if value < 0:
             raise serializers.ValidationError(
-                "Population count must be a non-negative number.",
+                _("Population count must be a non-negative number."),
                 code="invalid",
             )
         return value

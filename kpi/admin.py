@@ -1,6 +1,7 @@
 """Admin configuration for kpi app models."""
 
 from django.contrib import admin
+from django.utils.translation import gettext_lazy as _
 
 from .models import KPI, KPIPlacement, KPIRefreshJob, KPIRefreshJobLog
 
@@ -19,7 +20,7 @@ class KPIPlacementInline(admin.TabularInline):
             return str(obj.entity)
         return f"{obj.content_type} - {obj.object_id}"
 
-    entity_display.short_description = "Entity"
+    entity_display.short_description = _("Entity")
 
 
 @admin.register(KPI)
@@ -58,31 +59,31 @@ class KPIAdmin(admin.ModelAdmin):
     inlines = [KPIPlacementInline]
     fieldsets = [
         (
-            "Basic Information",
+            _("Basic Information"),
             {
                 "fields": ["id"],
             },
         ),
         (
-            "English Content",
+            _("English Content"),
             {
                 "fields": ["name_en", "description_en", "unit_en"],
             },
         ),
         (
-            "Arabic Content",
+            _("Arabic Content"),
             {
                 "fields": ["name_ar", "description_ar", "unit_ar"],
             },
         ),
         (
-            "Superset Integration",
+            _("Superset Integration"),
             {
                 "fields": ["superset_chart_id", "refresh_period"],
             },
         ),
         (
-            "Display Settings",
+            _("Display Settings"),
             {
                 "fields": [
                     "icon",
@@ -92,7 +93,7 @@ class KPIAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Snapshot Data",
+            _("Snapshot Data"),
             {
                 "fields": [
                     "current_value",
@@ -103,7 +104,7 @@ class KPIAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Timestamps",
+            _("Timestamps"),
             {
                 "fields": ["created_at", "updated_at"],
                 "classes": ["collapse"],
@@ -135,19 +136,19 @@ class KPIPlacementAdmin(admin.ModelAdmin):
     readonly_fields = ["id", "created_at", "updated_at", "entity_display"]
     fieldsets = [
         (
-            "Basic Information",
+            _("Basic Information"),
             {
                 "fields": ["id", "kpi"],
             },
         ),
         (
-            "Entity Information",
+            _("Entity Information"),
             {
                 "fields": ["content_type", "object_id", "entity_display"],
             },
         ),
         (
-            "Timestamps",
+            _("Timestamps"),
             {
                 "fields": ["created_at", "updated_at"],
                 "classes": ["collapse"],
@@ -163,7 +164,7 @@ class KPIPlacementAdmin(admin.ModelAdmin):
             return f"{obj.content_type.model}: {entity_str}"
         return f"{obj.content_type} - {obj.object_id}"
 
-    entity_display.short_description = "Entity"
+    entity_display.short_description = _("Entity")
 
 
 class KPIRefreshJobLogInline(admin.TabularInline):
@@ -218,13 +219,13 @@ class KPIRefreshJobAdmin(admin.ModelAdmin):
     inlines = [KPIRefreshJobLogInline]
     fieldsets = [
         (
-            "Job Information",
+            _("Job Information"),
             {
                 "fields": ["id", "status", "started_at", "completed_at"],
             },
         ),
         (
-            "Statistics",
+            _("Statistics"),
             {
                 "fields": [
                     "total_kpis",
@@ -237,14 +238,14 @@ class KPIRefreshJobAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Error Information",
+            _("Error Information"),
             {
                 "fields": ["error_message"],
                 "classes": ["collapse"],
             },
         ),
         (
-            "Timestamps",
+            _("Timestamps"),
             {
                 "fields": ["created_at", "updated_at"],
                 "classes": ["collapse"],
@@ -290,32 +291,32 @@ class KPIRefreshJobLogAdmin(admin.ModelAdmin):
     list_select_related = ["job", "kpi"]
     fieldsets = [
         (
-            "Basic Information",
+            _("Basic Information"),
             {
                 "fields": ["id", "job", "kpi", "status"],
             },
         ),
         (
-            "Values",
+            _("Values"),
             {
                 "fields": ["previous_value", "new_value"],
             },
         ),
         (
-            "Performance",
+            _("Performance"),
             {
                 "fields": ["processing_time_seconds"],
             },
         ),
         (
-            "Error Information",
+            _("Error Information"),
             {
                 "fields": ["error_message"],
                 "classes": ["collapse"],
             },
         ),
         (
-            "Timestamps",
+            _("Timestamps"),
             {
                 "fields": ["created_at", "updated_at"],
                 "classes": ["collapse"],

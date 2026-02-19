@@ -396,22 +396,26 @@ def _serialize_node_with_parents(node: ContentNode | None) -> dict | None:
 class PublishDatasetSerializer(serializers.Serializer):
     """Serializer for publishing a Superset dataset into the platform."""
 
-    superset_id = serializers.IntegerField(help_text="Superset dataset ID to publish")
+    superset_id = serializers.IntegerField(
+        help_text=_("Superset dataset ID to publish"),
+    )
     node = serializers.PrimaryKeyRelatedField(
         queryset=ContentNode.objects.filter(type="folder"),
-        help_text="Content node (folder) to attach the dataset to",
+        help_text=_("Content node (folder) to attach the dataset to"),
     )
     name_en = serializers.CharField(allow_blank=False)
     name_ar = serializers.CharField(allow_blank=False)
     selected_columns = serializers.ListField(
         child=serializers.DictField(
             child=serializers.CharField(),
-            help_text="Column mapping with 'name' (Superset column) and 'label' (admin alias)",
+            help_text=_(
+                "Column mapping with 'name' (Superset column) and 'label' (admin alias)",
+            ),
         ),
         allow_empty=False,
-        help_text=(
+        help_text=_(
             "List of column mappings. Format: "
-            "[{'name': 'column_name', 'label': 'Display Name'}, ...]"
+            "[{'name': 'column_name', 'label': 'Display Name'}, ...]",
         ),
     )
 
@@ -490,19 +494,21 @@ class DatasetConfigurationCreateSerializer(serializers.ModelSerializer):
     dataset_id = serializers.PrimaryKeyRelatedField(
         queryset=Dataset.objects.all(),
         source="dataset",
-        help_text="Dataset ID to create configuration for",
+        help_text=_("Dataset ID to create configuration for"),
     )
     columns = serializers.ListField(
         child=serializers.DictField(
             child=serializers.CharField(),
-            help_text="Column mapping with 'name' (Superset column) and optionally 'label'",
+            help_text=_(
+                "Column mapping with 'name' (Superset column) and optionally 'label'",
+            ),
         ),
         allow_empty=True,
-        help_text=(
+        help_text=_(
             "List of column mappings. Format: "
             "[{'name': 'column_name', 'label': 'Display Name'}, ...] "
             "or simple strings: ['column_name', ...]. "
-            "Only the 'name' values are stored."
+            "Only the 'name' values are stored.",
         ),
     )
 
@@ -853,9 +859,9 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
         allow_blank=False,
         allow_null=False,
         write_only=True,
-        help_text=(
+        help_text=_(
             "Required for create (POST) and full update (PUT). "
-            "Optional for partial update (PATCH). Section ContentNode ID (ULID format)"
+            "Optional for partial update (PATCH). Section ContentNode ID (ULID format)",
         ),
     )
     shared_with_users = serializers.PrimaryKeyRelatedField(
@@ -1205,5 +1211,5 @@ class ChartListResponseSerializer(serializers.Serializer):
     chart_type = serializers.CharField(help_text="Chart type filter applied")
     results = serializers.ListField(
         child=serializers.DictField(),
-        help_text="List of charts",
+        help_text=_("List of charts"),
     )

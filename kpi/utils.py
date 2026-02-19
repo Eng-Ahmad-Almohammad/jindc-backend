@@ -500,14 +500,14 @@ def validate_place_params(
         try:
             ContentNode.objects.get(id=place_id, type="topic")
         except ContentNode.DoesNotExist:
-            error_msg = (
-                f"Topic with id '{place_id}' not found. "
-                f"place_id must be a topic ContentNode when place='topic'"
-            )
             raise ValidationError(
                 {
                     "place_id": [
-                        _(error_msg),
+                        _(
+                            "Topic with id '%(place_id)s' not found. "
+                            "place_id must be a topic ContentNode when place='topic'",
+                        )
+                        % {"place_id": place_id},
                     ],
                 },
                 code="not_found",
@@ -541,8 +541,9 @@ def _get_topic_if_provided(topic_id: str | None) -> ContentNode | None:
             {
                 "topic_id": [
                     _(
-                        f"ContentNode (topic or section) with id '{topic_id}' not found",
-                    ),
+                        "ContentNode (topic or section) with id '%(topic_id)s' not found",
+                    )
+                    % {"topic_id": topic_id},
                 ],
             },
             code="not_found",
@@ -611,7 +612,8 @@ def _get_governorate_placements(
             raise ValidationError(
                 {
                     "gov_code": [
-                        _(f"Governorate with code '{gov_code}' not found"),
+                        _("Governorate with code '%(gov_code)s' not found")
+                        % {"gov_code": gov_code},
                     ],
                 },
                 code="not_found",
@@ -623,7 +625,8 @@ def _get_governorate_placements(
             raise ValidationError(
                 {
                     "place_id": [
-                        _(f"Governorate with id '{place_id}' not found"),
+                        _("Governorate with id '%(place_id)s' not found")
+                        % {"place_id": place_id},
                     ],
                 },
                 code="not_found",
@@ -677,7 +680,8 @@ def _get_topic_placements(
         raise ValidationError(
             {
                 "place_id": [
-                    _(f"Topic with id '{place_id}' not found"),
+                    _("Topic with id '%(place_id)s' not found")
+                    % {"place_id": place_id},
                 ],
             },
             code="not_found",

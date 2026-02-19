@@ -1,6 +1,7 @@
 """Admin configuration for right_to_access_information app models."""
 
 from django.contrib import admin
+from django.utils.translation import gettext_lazy as _
 
 from .models import RightToAccessInformation
 
@@ -22,13 +23,13 @@ class RightToAccessInformationAdmin(admin.ModelAdmin):
     readonly_fields = ["id", "created_at", "updated_at"]
     fieldsets = [
         (
-            "Basic Information",
+            _("Basic Information"),
             {
                 "fields": ["id"],
             },
         ),
         (
-            "URL Information",
+            _("URL Information"),
             {
                 "fields": [
                     "url",
@@ -36,7 +37,7 @@ class RightToAccessInformationAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Timestamps",
+            _("Timestamps"),
             {
                 "fields": ["created_at", "updated_at"],
                 "classes": ["collapse"],

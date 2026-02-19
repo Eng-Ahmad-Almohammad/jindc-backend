@@ -559,32 +559,6 @@ class WorkflowAuditLogView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        # Check permissions - user must be submitter, assigned reviewer, or have access
-        user = request.user
-        has_access = False
-
-        # Check if user is submitter
-        if workflow_instance.submitted_by_id == user.id:
-            has_access = True
-
-        # Check if user is assigned reviewer
-        if workflow_instance.assigned_to_id == user.id:
-            has_access = True
-
-        # Check if user is superuser or has admin role
-        if user.is_superuser or user.groups.filter(name="admin").exists():
-            has_access = True
-
-        if not has_access:
-            return Response(
-                {
-                    "detail": _(
-                        "You do not have permission to view this audit log.",
-                    ),
-                },
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
         # Get audit logs
         audit_logs = self._get_audit_logs(workflow_instance)
         serializer = WorkflowAuditLogSerializer(audit_logs, many=True)

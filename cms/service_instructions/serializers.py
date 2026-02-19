@@ -51,8 +51,8 @@ class ServiceInstructionAdminSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {
                         "service": [
-                            _("An instruction for this service already exists. "),
                             _(
+                                "An instruction for this service already exists. "
                                 "Please update the existing instruction instead.",
                             ),
                         ],
@@ -64,8 +64,10 @@ class ServiceInstructionAdminSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {
                         "service": [
-                            "Maximum 2 service instructions allowed (one per service). "
-                            "Please delete an existing instruction before creating a new one.",
+                            _(
+                                "Maximum 2 service instructions allowed (one per service). "
+                                "Please delete an existing instruction before creating a new one.",
+                            ),
                         ],
                     },
                     code="max_service_instructions_allowed",

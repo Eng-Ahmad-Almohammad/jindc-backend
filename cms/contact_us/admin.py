@@ -1,6 +1,7 @@
 """Admin configuration for contact_us app models."""
 
 from django.contrib import admin
+from django.utils.translation import gettext_lazy as _
 
 from .models import ContactUs
 
@@ -32,13 +33,13 @@ class ContactUsAdmin(admin.ModelAdmin):
     readonly_fields = ["id", "created_at", "updated_at"]
     fieldsets = [
         (
-            "Basic Information",
+            _("Basic Information"),
             {
                 "fields": ["id"],
             },
         ),
         (
-            "Contact Information",
+            _("Contact Information"),
             {
                 "fields": [
                     "phone_number",
@@ -47,7 +48,7 @@ class ContactUsAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Address Information",
+            _("Address Information"),
             {
                 "fields": [
                     "address_en",
@@ -56,7 +57,7 @@ class ContactUsAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Working Hours",
+            _("Working Hours"),
             {
                 "fields": [
                     "working_days_en",
@@ -66,7 +67,7 @@ class ContactUsAdmin(admin.ModelAdmin):
             },
         ),
         (
-            "Timestamps",
+            _("Timestamps"),
             {
                 "fields": ["created_at", "updated_at"],
                 "classes": ["collapse"],

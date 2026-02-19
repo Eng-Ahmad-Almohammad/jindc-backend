@@ -526,7 +526,7 @@ class WorkflowActionSerializer(serializers.Serializer):
     """
 
     action_id = serializers.CharField(
-        help_text="ActionExecution ID (frozen snapshot of the action)",
+        help_text=_("ActionExecution ID (frozen snapshot of the action)"),
     )
     notes = serializers.CharField(required=False, allow_blank=True)
 

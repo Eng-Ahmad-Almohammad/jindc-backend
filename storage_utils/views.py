@@ -2,6 +2,7 @@
 
 from django.conf import settings
 from django.http import HttpRequest, HttpResponseNotFound, StreamingHttpResponse
+from django.utils.translation import gettext_lazy as _
 
 from .utils import get_s3_client
 
@@ -22,7 +23,7 @@ def stream_public_media(request: HttpRequest, path: str) -> StreamingHttpRespons
         response["Cache-Control"] = "public, max-age=86400"  # Cache 1 day
         return response
     except s3.exceptions.NoSuchKey:
-        return HttpResponseNotFound("File not found")
+        return HttpResponseNotFound(_("File not found"))
     except Exception as e:
         return HttpResponseNotFound(str(e))
 
@@ -49,6 +50,6 @@ def stream_private_file(
         )
         return response
     except s3.exceptions.NoSuchKey:
-        return HttpResponseNotFound("File not found")
+        return HttpResponseNotFound(_("File not found"))
     except Exception as e:
         return HttpResponseNotFound(str(e))

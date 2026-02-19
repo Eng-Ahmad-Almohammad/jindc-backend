@@ -116,4 +116,7 @@ ERROR_CODES = {
     "insufficient_role": "User does not have the required role for this step.",
     "action_not_found": "Action not found for current step.",
     "step_execution_not_found": "Step execution not found.",
+    "protected_role_cannot_be_deleted": "Protected roles cannot be deleted.",
+    "protected_role_cannot_be_updated": "Protected roles cannot be updated.",
+    "protected_role_cannot_assign_permissions": "Cannot assign permissions to protected roles.",
 }

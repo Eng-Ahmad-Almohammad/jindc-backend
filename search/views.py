@@ -1,5 +1,6 @@
 """Search views."""
 
+from django.utils.translation import gettext_lazy as _
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
@@ -19,7 +20,7 @@ class SearchView(APIView):
         """Get search results."""
         query = request.query_params.get("q", "")
         if not query:
-            return Response({"error": "Missing search query"}, status=400)
+            return Response({"error": _("Missing search query")}, status=400)
 
         providers_param = request.query_params.get("providers", "")
         provider_names = [

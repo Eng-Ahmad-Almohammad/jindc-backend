@@ -46,7 +46,9 @@ class Step(BaseModel):
     name_en = models.CharField(max_length=255)
     is_initial = models.BooleanField(
         default=False,
-        help_text="Whether this is the initial step of the workflow (only one per workflow)",
+        help_text=_(
+            "Whether this is the initial step of the workflow (only one per workflow)",
+        ),
     )
     role = models.ForeignKey(
         Role,
