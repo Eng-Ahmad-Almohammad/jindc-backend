@@ -115,6 +115,16 @@ List all topics with pagination, filtering, and search capabilities.
     - `"rejected"`: cancelled workflow
   - Example: `?workflow_status=draft`
 
+- `parent_id` (String)
+
+  - Filter by parent ContentNode ID
+  - Optional
+  - Exact match filter on parent ID
+  - Must be a valid ContentNode ID (ULID format)
+  - For topics, this will typically return empty results as topics have no parent
+  - Example: `?parent_id=01JDQKTOPIC00000000001`
+  - No error codes (optional field)
+
 **Validation Rules:**
 
 #### Query Parameter Validation:
@@ -132,6 +142,7 @@ List all topics with pagination, filtering, and search capabilities.
 
 3. **Filter Validation**:
    - `workflow_status`: Must be one of: `"published"`, `"draft"`, `"submitted"`, `"under_review"`, `"rejected"` (if provided)
+   - `parent_id`: Must be a valid ContentNode ID (ULID format) if provided
 
 #### Business Rules:
 
@@ -151,6 +162,10 @@ List all topics with pagination, filtering, and search capabilities.
 3. **Pagination**:
    - Uses limit/offset pagination
    - Response includes `count`, `next`, `previous`, and `results`
+
+4. **Parent Filtering**:
+   - `parent_id`: Filters topics by their parent ContentNode ID
+   - For topics, this will typically return empty results as topics are top-level nodes with no parent
 
 **Response (200 OK):**
 
@@ -471,7 +486,23 @@ fetch("/api/v1/content/admin/topics/?workflow_status=draft", {
   });
 ```
 
-### 4. Combined Filters and Search
+### 4. Filter by Parent ID
+
+```javascript
+const parentId = "01JDQKTOPIC00000000001";
+fetch(`/api/v1/content/admin/topics/?parent_id=${parentId}`, {
+  headers: {
+    Authorization: "Bearer <access_token>",
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    console.log("Topics with parent:", data.data.results);
+    // Note: Topics typically have no parent, so this will usually return empty results
+  });
+```
+
+### 5. Combined Filters and Search
 
 ```javascript
 fetch(
@@ -488,7 +519,7 @@ fetch(
   });
 ```
 
-### 5. Create a Topic
+### 6. Create a Topic
 
 ```javascript
 const topicData = {

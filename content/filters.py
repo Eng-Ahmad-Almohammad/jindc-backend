@@ -51,6 +51,7 @@ class ContentNodeAdminFilter(django_filters.FilterSet):
             "search",
             "workflow_status",
             "type",
+            "parent_id",
         ]
 
     def filter_search(

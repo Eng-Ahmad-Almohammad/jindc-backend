@@ -123,6 +123,16 @@ List all folders with pagination, filtering, and search capabilities.
   - Default: `"folder"` (automatically set)
   - No error codes (optional field)
 
+- `parent_id` (String)
+
+  - Filter by parent ContentNode ID
+  - Optional
+  - Exact match filter on parent ID
+  - Must be a valid ContentNode ID (ULID format)
+  - Useful for filtering folders by their parent section ID
+  - Example: `?parent_id=01JDQKSECTION0000000001`
+  - No error codes (optional field)
+
 **Validation Rules:**
 
 #### Query Parameter Validation:
@@ -140,6 +150,7 @@ List all folders with pagination, filtering, and search capabilities.
 
 3. **Filter Validation**:
    - `workflow_status`: Must be one of: `"published"`, `"draft"`, `"submitted"`, `"under_review"`, `"rejected"` (if provided)
+   - `parent_id`: Must be a valid ContentNode ID (ULID format) if provided
 
 #### Business Rules:
 
@@ -159,6 +170,10 @@ List all folders with pagination, filtering, and search capabilities.
 3. **Pagination**:
    - Uses limit/offset pagination
    - Response includes `count`, `next`, `previous`, and `results`
+
+4. **Parent Filtering**:
+   - `parent_id`: Filters folders by their parent ContentNode ID
+   - Useful for getting all folders under a specific section
 
 **Response (200 OK):**
 
@@ -493,11 +508,26 @@ fetch("/api/v1/content/admin/folders/?workflow_status=draft", {
   });
 ```
 
-### 4. Combined Filters and Search
+### 4. Filter by Parent Section
+
+```javascript
+const sectionId = "01JDQKSECTION0000000001";
+fetch(`/api/v1/content/admin/folders/?parent_id=${sectionId}`, {
+  headers: {
+    Authorization: "Bearer <access_token>",
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    console.log("Folders for section:", data.data.results);
+  });
+```
+
+### 5. Combined Filters and Search
 
 ```javascript
 fetch(
-  "/api/v1/content/admin/folders/?search=reports&workflow_status=published&limit=20&offset=0",
+  "/api/v1/content/admin/folders/?search=reports&workflow_status=published&parent_id=01JDQKSECTION0000000001&limit=20&offset=0",
   {
     headers: {
       Authorization: "Bearer <access_token>",
@@ -510,7 +540,7 @@ fetch(
   });
 ```
 
-### 5. Create a Folder
+### 6. Create a Folder
 
 ```javascript
 const folderData = {
