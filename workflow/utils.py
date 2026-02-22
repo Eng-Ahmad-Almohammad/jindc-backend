@@ -27,6 +27,8 @@ def _get_content_type_choice(model_class: type["models.Model"]) -> str | None:
         return "kpi"
     if model_name == "kpiwithtrends":
         return "kpiwithtrends"
+    if model_name == "governoratekpi":
+        return "governorate_kpi"
     if model_name == "dataset":
         return "dataset"
     if model_name == "dashboard":

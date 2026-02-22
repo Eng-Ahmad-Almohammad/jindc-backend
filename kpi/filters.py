@@ -7,9 +7,8 @@ from django.db.models import Q, QuerySet
 from content.models import ContentNode, Governorate, MainPage
 from workflow.utils import filter_queryset_by_workflow_status
 
-from .models import KPIWithTrends  # noqa: F401
 from .models import KPIWithTrendsPlacement  # noqa: F401
-from .models import KPI, KPIPlacement
+from .models import KPI, GovernorateKPI, KPIPlacement, KPIWithTrends  # noqa: F401
 
 
 class KPIFilter(django_filters.FilterSet):
@@ -556,3 +555,41 @@ class KPIWithTrendsAdminFilter(KPIWithTrendsFilter):
         - 'rejected': KPI With Trends with cancelled workflow (status=cancelled)
         """
         return filter_queryset_by_workflow_status(KPIWithTrends, queryset, value)
+
+
+class GovernorateKPIAdminFilter(django_filters.FilterSet):
+    """Admin-only filters for Governorate KPI list endpoint.
+
+    Extends GovernorateKPIFilter with additional admin-only filters:
+    - workflow_status: Filter by workflow status (published, draft, submitted, under_review, rejected)
+    """
+
+    code = django_filters.CharFilter(
+        field_name="governorate__code",
+        lookup_expr="exact",
+    )
+
+    class Meta:
+        """Meta options."""
+
+        model = GovernorateKPI
+        fields = ["governorate_id", "code"]
+
+
+class GovernorateKPIFilter(django_filters.FilterSet):
+    """Filters for Governorate KPI list endpoint.
+
+    Supported query params:
+    - code: string (exact match) - Filter by governorate code (e.g., "JO-AM")
+    """
+
+    code = django_filters.CharFilter(
+        field_name="governorate__code",
+        lookup_expr="exact",
+    )
+
+    class Meta:
+        """Meta options."""
+
+        model = GovernorateKPI
+        fields = ["code", "governorate_id"]

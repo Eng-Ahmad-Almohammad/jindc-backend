@@ -3,6 +3,9 @@
 from django.urls import path
 
 from kpi.views import (
+    GovernorateKPIAdminListCreateView,
+    GovernorateKPIAdminRetrieveUpdateDestroyView,
+    GovernorateKPIListView,
     KPIAdminAvailablePlacementsView,
     KPIAdminListCreateView,
     KPIAdminPreviewView,
@@ -27,6 +30,11 @@ urlpatterns = [
         "",
         KPIListView.as_view(),
         name="kpi-list",
+    ),
+    path(
+        "governorate/",
+        GovernorateKPIListView.as_view(),
+        name="governorate-kpi-list",
     ),
     # Public KPI With Trends endpoints
     path(
@@ -57,6 +65,11 @@ urlpatterns = [
         name="kpi-admin-list-create",
     ),
     path(
+        "governorate/admin/",
+        GovernorateKPIAdminListCreateView.as_view(),
+        name="governorate-kpi-admin-list-create",
+    ),
+    path(
         "admin/<str:id>/preview/",
         KPIAdminPreviewView.as_view(),
         name="kpi-admin-preview",
@@ -75,6 +88,11 @@ urlpatterns = [
         "admin/<str:id>/",
         KPIAdminRetrieveUpdateDestroyView.as_view(),
         name="kpi-admin-retrieve-update-destroy",
+    ),
+    path(
+        "governorate/admin/<str:id>/",
+        GovernorateKPIAdminRetrieveUpdateDestroyView.as_view(),
+        name="governorate-kpi-admin-retrieve-update-destroy",
     ),
     # KPI With Trends admin endpoints
     path(

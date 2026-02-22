@@ -1476,3 +1476,18 @@ class GovernorateUpdateSerializer(serializers.ModelSerializer):
                 code="invalid",
             )
         return value
+
+
+class GovernorateSerializer(serializers.ModelSerializer):
+    """Serializer for Governorate."""
+
+    class Meta:
+        """Meta options."""
+
+        model = Governorate
+        fields = [
+            "id",
+            "name_en",
+            "name_ar",
+            "code",
+        ]

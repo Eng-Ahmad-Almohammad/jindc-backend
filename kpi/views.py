@@ -26,7 +26,7 @@ from rest_framework.views import APIView
 
 from content.models import ContentNode, Governorate, MainPage
 from identity.permissions import HasPermissionWithContext
-from kpi.models import KPI, KPIPlacement, KPIWithTrends, KPIWithTrendsPlacement
+from kpi.models import KPI, GovernorateKPI, KPIPlacement, KPIWithTrends, KPIWithTrendsPlacement
 from workflow.models import WorkflowExecutionStatusChoices
 from workflow.services import (
     create_kpi_version_for_update,
@@ -35,12 +35,22 @@ from workflow.services import (
 )
 from workflow.utils import get_latest_published_versions, get_workflow_instance_for_content
 
-from .filters import KPIAdminFilter, KPIFilter, KPIWithTrendsAdminFilter
+from .filters import (
+    GovernorateKPIAdminFilter,
+    GovernorateKPIFilter,
+    KPIAdminFilter,
+    KPIFilter,
+    KPIWithTrendsAdminFilter,
+)
 from .permissions import IsOwnerOrReadOnly
 from .serializers import KPIWithTrendsPublicSerializer  # noqa: F401
 from .serializers import TopicsPublicResponseSerializer  # noqa: F401
 from .serializers import (  # noqa: F401
     AvailablePlacementsResponseSerializer,
+    GovernorateKPIAdminDetailSerializer,
+    GovernorateKPIAdminListSerializer,
+    GovernorateKPICreateUpdateSerializer,
+    GovernorateKPIListSerializer,
     KPIAdminDetailSerializer,
     KPIAdminListSerializer,
     KPIAdminRefreshSerializer,
@@ -80,6 +90,23 @@ class KPIListView(ListAPIView):
         return queryset.prefetch_related("placements__content_type").order_by(
             "-created_at",
         )
+
+
+class GovernorateKPIListView(ListAPIView):
+    """Public API for listing Governorate KPIs.
+
+    Returns all non-archived Governorate KPIs, using cached values.
+    """
+
+    serializer_class = GovernorateKPIListSerializer
+    permission_classes = [AllowAny]
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = GovernorateKPIFilter
+    pagination_class = LimitOffsetPagination
+
+    def get_queryset(self: "GovernorateKPIListView") -> Any:
+        """Return all non-archived GovernorateKPIs (no workflow publishing required)."""
+        return GovernorateKPI.objects.filter(is_archived=False).order_by("-created_at")
 
 
 # ============================================================
@@ -154,6 +181,66 @@ class KPIAdminListCreateView(ListCreateAPIView):
 
         # Use admin detail serializer for response
         detail_serializer = KPIAdminDetailSerializer(kpi)
+        return Response(detail_serializer.data, status=status.HTTP_201_CREATED)
+
+
+class GovernorateKPIAdminListCreateView(ListCreateAPIView):
+    """Admin view for listing and creating Governorate KPIs.
+
+    Uses cached DB values (cached_value) and Superset big-number charts.
+    Requires EMPLOYEE context with same permissions as KPI.
+    """
+
+    queryset = GovernorateKPI.objects.filter(is_archived=False).order_by("-created_at")
+    serializer_class = GovernorateKPIAdminListSerializer
+    pagination_class = LimitOffsetPagination
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = GovernorateKPIAdminFilter
+
+    def get_permissions(
+        self: "GovernorateKPIAdminListCreateView",
+    ) -> list[BasePermission]:
+        """Return permission classes based on HTTP method."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "kpi.kpi.read_kpi",
+                    access_context="EMPLOYEE",
+                ),
+            ]
+        elif self.request.method == "POST":
+            return [
+                HasPermissionWithContext(
+                    "kpi.kpi.write_kpi",
+                    access_context="EMPLOYEE",
+                ),
+            ]
+        return super().get_permissions()
+
+    def get_serializer_class(
+        self: "GovernorateKPIAdminListCreateView",
+    ) -> Type[Serializer]:
+        """Return appropriate serializer based on HTTP method."""
+        if self.request.method == "POST":
+            return GovernorateKPICreateUpdateSerializer
+        return GovernorateKPIAdminListSerializer
+
+    def create(
+        self: "GovernorateKPIAdminListCreateView",
+        request: Request,
+        *args: object,
+        **kwargs: object,
+    ) -> Response:
+        """Create a new Governorate KPI."""
+        serializer = self.get_serializer(
+            data=request.data,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+        governorate_kpi = serializer.save()
+
+        # Use admin detail serializer for response
+        detail_serializer = GovernorateKPIAdminDetailSerializer(governorate_kpi)
         return Response(detail_serializer.data, status=status.HTTP_201_CREATED)
 
 
@@ -290,6 +377,68 @@ class KPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
             #     )
 
         return super().destroy(request, *args, **kwargs)
+
+
+class GovernorateKPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
+    """Admin view for retrieving, updating, or deleting a specific Governorate KPI.
+
+    Uses cached DB values only; same permission model as KPI.
+    """
+
+    queryset = GovernorateKPI.objects.all()
+    serializer_class = GovernorateKPIAdminDetailSerializer
+    lookup_field = "id"
+
+    def get_permissions(
+        self: "GovernorateKPIAdminRetrieveUpdateDestroyView",
+    ) -> list[BasePermission]:
+        """Return permission classes based on action."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "kpi.kpi.read_kpi",
+                    access_context="EMPLOYEE",
+                ),
+            ]
+        elif self.request.method in ["PUT", "PATCH", "DELETE"]:
+            return [
+                HasPermissionWithContext(
+                    "kpi.kpi.write_kpi",
+                    access_context="EMPLOYEE",
+                ),
+                IsOwnerOrReadOnly(),
+            ]
+        return super().get_permissions()
+
+    def get_serializer_class(
+        self: "GovernorateKPIAdminRetrieveUpdateDestroyView",
+    ) -> Type[Serializer]:
+        """Return appropriate serializer based on HTTP method."""
+        if self.request.method in ["PUT", "PATCH"]:
+            return GovernorateKPICreateUpdateSerializer
+        return GovernorateKPIAdminDetailSerializer
+
+    def update(
+        self: "GovernorateKPIAdminRetrieveUpdateDestroyView",
+        request: Request,
+        *args: object,
+        **kwargs: object,
+    ) -> Response:
+        """Update Governorate KPI."""
+        partial = kwargs.pop("partial", False)
+        instance = self.get_object()
+        serializer = self.get_serializer(
+            instance,
+            data=request.data,
+            partial=partial,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+        updated_instance = serializer.save()
+
+        # Use admin detail serializer for response
+        detail_serializer = GovernorateKPIAdminDetailSerializer(updated_instance)
+        return Response(detail_serializer.data)
 
 
 class KPISubmitToWorkflowView(APIView):
