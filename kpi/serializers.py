@@ -10,8 +10,9 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from content.models import ContentNode, Governorate, MainPage
+from content.serializers import GovernorateSerializer
 from identity.models import User
-from kpi.models import KPI, KPIPlacement, KPIWithTrends, KPIWithTrendsPlacement
+from kpi.models import KPI, GovernorateKPI, KPIPlacement, KPIWithTrends, KPIWithTrendsPlacement
 from kpi.utils import extract_kpi_value_from_chart
 from superset_integration.superset_client import SupersetClientManager
 from workflow.models import WorkflowExecutionStatusChoices
@@ -452,7 +453,7 @@ class KPICreateUpdateSerializer(serializers.ModelSerializer):
             chart_details = SupersetClientManager.get_chart_by_id(chart_id)
             # Verify chart type is 'big'
             viz_type = chart_details.get("viz_type", "")
-            if "big" not in viz_type.lower():
+            if "big_number_total" not in viz_type.lower():
                 raise serializers.ValidationError(
                     [_(f"Chart must have type 'big', but found '{viz_type}'")],
                     code="invalid_chart_id",
@@ -1787,3 +1788,278 @@ class KPIWithTrendsCreateUpdateSerializer(serializers.ModelSerializer):
                 },
                 code="invalid",
             )
+
+
+# ============================================================
+# =============== Governorate KPI Serializers ===============
+# ============================================================
+
+
+class GovernorateKPIListSerializer(serializers.ModelSerializer):
+    """Lightweight serializer for listing Governorate KPIs (public, uses cached DB values)."""
+
+    governorate = GovernorateSerializer(read_only=True)
+
+    class Meta:
+        """Meta options."""
+
+        model = GovernorateKPI
+        fields = [
+            "id",
+            "name_en",
+            "name_ar",
+            "description_en",
+            "description_ar",
+            "superset_chart_id",
+            "cached_value",
+            "unit_en",
+            "unit_ar",
+            "governorate",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["__all__"]
+
+    def get_governorate(
+        self: "GovernorateKPIListSerializer",
+        obj: GovernorateKPI,
+    ) -> dict:
+        """Return basic governorate info."""
+        gov = obj.governorate
+        return {
+            "id": str(gov.id),
+            "code": gov.code,
+            "name_en": gov.name_en,
+            "name_ar": gov.name_ar,
+        }
+
+
+class GovernorateKPIAdminListSerializer(serializers.ModelSerializer):
+    """Admin serializer for listing Governorate KPIs (uses cached DB values for fast response)."""
+
+    governorate = GovernorateSerializer(read_only=True)
+    created_by = UserSerializer(read_only=True)
+    status = serializers.SerializerMethodField()
+
+    class Meta:
+        """Meta options."""
+
+        model = GovernorateKPI
+        fields = [
+            "id",
+            "name_en",
+            "name_ar",
+            "description_en",
+            "description_ar",
+            "superset_chart_id",
+            "cached_value",
+            "unit_en",
+            "unit_ar",
+            "governorate",
+            "status",
+            "created_at",
+            "updated_at",
+            "created_by",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at", "cached_value"]
+
+    def get_status(
+        self: "GovernorateKPIAdminListSerializer",
+        obj: GovernorateKPI,
+    ) -> str | None:
+        """Get workflow status of the Governorate KPI."""
+        return obj.workflow_status or WorkflowExecutionStatusChoices.DRAFT
+
+
+class GovernorateKPIAdminDetailSerializer(serializers.ModelSerializer):
+    """Admin detailed serializer for Governorate KPIs (uses cached DB values for fast response)."""
+
+    governorate = GovernorateSerializer(read_only=True)
+    created_by = UserSerializer(read_only=True)
+    status = serializers.SerializerMethodField()
+
+    class Meta:
+        """Meta options."""
+
+        model = GovernorateKPI
+        fields = [
+            "id",
+            "name_en",
+            "name_ar",
+            "description_en",
+            "description_ar",
+            "superset_chart_id",
+            "cached_value",
+            "unit_en",
+            "unit_ar",
+            "governorate",
+            "status",
+            "created_at",
+            "updated_at",
+            "created_by",
+        ]
+        read_only_fields = [
+            "id",
+            "created_at",
+            "updated_at",
+            "cached_value",
+            "status",
+        ]
+
+    def get_status(
+        self: "GovernorateKPIAdminDetailSerializer",
+        obj: GovernorateKPI,
+    ) -> str | None:
+        """Get workflow status of the Governorate KPI."""
+        return obj.workflow_status or WorkflowExecutionStatusChoices.DRAFT
+
+
+class GovernorateKPICreateUpdateSerializer(serializers.ModelSerializer):
+    """Serializer for creating and updating Governorate KPIs.
+
+    Business rules:
+    - Superset chart must exist and have viz_type containing 'big' (same as KPI)
+    - Maximum 5 GovernorateKPIs per governorate
+    """
+
+    created_by = UserSerializer(read_only=True)
+
+    class Meta:
+        """Meta options."""
+
+        model = GovernorateKPI
+        fields = [
+            "name_en",
+            "name_ar",
+            "description_en",
+            "description_ar",
+            "superset_chart_id",
+            "cached_value",
+            "unit_en",
+            "unit_ar",
+            "governorate",
+            "created_by",
+        ]
+        read_only_fields = ["cached_value"]
+
+    def validate_superset_chart_id(
+        self: "GovernorateKPICreateUpdateSerializer",
+        value: str,
+    ) -> str:
+        """Ensure the chart exists in Superset and has type 'big' (same as KPI)."""
+        try:
+            chart_id = int(value)
+        except (ValueError, TypeError):
+            raise serializers.ValidationError(
+                [_("Chart ID must be a valid integer.")],
+                code="invalid_chart_id",
+            )
+
+        try:
+            chart_details = SupersetClientManager.get_chart_by_id(chart_id)
+            viz_type = chart_details.get("viz_type", "")
+            if "big_number_total" not in viz_type.lower():
+                raise serializers.ValidationError(
+                    [_(f"Chart must have type 'big', but found '{viz_type}'")],
+                    code="invalid_chart_id",
+                )
+        except serializers.ValidationError:
+            raise
+        except Exception as exc:  # pragma: no cover - relies on external service
+            raise serializers.ValidationError(
+                [_("Chart not found in Superset")],
+                code="invalid_chart_id",
+            ) from exc
+
+        return value
+
+    def validate_governorate(
+        self: "GovernorateKPICreateUpdateSerializer",
+        value: Governorate,
+    ) -> Governorate:
+        """Validate governorate and enforce max 5 GovernorateKPIs per governorate."""
+        # When creating, instance will be None; when updating, exclude self from count.
+        instance: GovernorateKPI | None = getattr(self, "instance", None)
+        qs = GovernorateKPI.objects.filter(governorate=value)
+        if instance is not None:
+            qs = qs.exclude(id=instance.id)
+
+        if qs.count() >= 5:
+            raise serializers.ValidationError(
+                [
+                    _(
+                        "Maximum number of KPIs for this governorate has been reached "
+                        "(5 KPIs per governorate).",
+                    ),
+                ],
+                code="limit_reached",
+            )
+
+        return value
+
+    def create(
+        self: "GovernorateKPICreateUpdateSerializer",
+        validated_data: dict,
+    ) -> GovernorateKPI:
+        """Create GovernorateKPI and set cached_value from Superset."""
+        superset_chart_id = validated_data.get("superset_chart_id")
+        if superset_chart_id:
+            try:
+                value = extract_kpi_value_from_chart(superset_chart_id)
+                if value is not None:
+                    validated_data["cached_value"] = value
+                else:
+                    raise serializers.ValidationError(
+                        [_("Failed to fetch initial value for KPI chart")],
+                        code="invalid",
+                    )
+            except Exception as exc:  # pragma: no cover - external service
+                logger.warning(
+                    "Failed to fetch initial value for Governorate KPI chart %s: %s",
+                    superset_chart_id,
+                    exc,
+                )
+                raise serializers.ValidationError(
+                    [_("Failed to fetch initial value for KPI chart")],
+                    code="invalid",
+                ) from exc
+
+        request = self.context.get("request")
+        if request and hasattr(request, "user") and request.user.is_authenticated:
+            validated_data["created_by"] = request.user
+
+        return GovernorateKPI.objects.create(**validated_data)
+
+    def update(  # type: ignore[override]
+        self: "GovernorateKPICreateUpdateSerializer",
+        instance: GovernorateKPI,
+        validated_data: dict,
+    ) -> GovernorateKPI:
+        """Update GovernorateKPI; re-fetch cached_value if superset_chart_id changed."""
+        superset_chart_id = validated_data.get("superset_chart_id")
+        if superset_chart_id and superset_chart_id != instance.superset_chart_id:
+            try:
+                value = extract_kpi_value_from_chart(superset_chart_id)
+                if value is not None:
+                    instance.cached_value = value
+                else:
+                    raise serializers.ValidationError(
+                        [_("Failed to fetch initial value for KPI chart")],
+                        code="invalid",
+                    )
+            except Exception as exc:  # pragma: no cover - external service
+                logger.warning(
+                    "Failed to refresh value for Governorate KPI chart %s: %s",
+                    superset_chart_id,
+                    exc,
+                )
+                raise serializers.ValidationError(
+                    [_("Failed to fetch initial value for KPI chart")],
+                    code="invalid",
+                ) from exc
+
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+
+        instance.save()
+        return instance
