@@ -27,6 +27,7 @@ from workflow.models import (
     WorkflowInstance,
 )
 from workflow.utils import (
+    check_active_workflow_in_version_chain,
     get_latest_published_versions,
     get_workflow_for_content_node,
     get_workflow_for_model,
@@ -69,7 +70,45 @@ def _get_workflow_for_content_object(content_object: Any) -> Any | None:
     return get_workflow_for_model(content_object.__class__)
 
 
-@transaction.atomic
+def _get_workflow_lock_holder_name(workflow_instance: WorkflowInstance) -> str | None:
+    """Return human-readable user name for workflow lock holder."""
+    lock_holder = workflow_instance.assigned_to or workflow_instance.submitted_by
+    if not lock_holder:
+        return None
+
+    full_name = lock_holder.get_full_name()
+    if full_name:
+        return full_name
+    return lock_holder.email or str(lock_holder.id)
+
+
+def _raise_linear_evolution_error(workflow_instance: WorkflowInstance) -> None:
+    """Raise a standardized validation error for version-chain workflow lock."""
+    holder_name = _get_workflow_lock_holder_name(workflow_instance)
+    holder_suffix = (
+        _(" (held by {holder})").format(holder=holder_name) if holder_name else ""
+    )
+
+    raise ValidationError(
+        {
+            "detail": _(
+                "Version [{version_id}] is currently [{status}]"
+                "{holder_suffix}. You cannot submit a new version until "
+                "the current review is resolved.",
+            ).format(
+                version_id=workflow_instance.object_id,
+                status=workflow_instance.status.upper(),
+                holder_suffix=holder_suffix,
+            ),
+            "code": "active_version_in_workflow",
+            "blocking_version_id": str(workflow_instance.object_id),
+            "blocking_status": workflow_instance.status,
+            "assigned_to": holder_name,
+        },
+        code="active_version_in_workflow",
+    )
+
+
 def submit_content_to_workflow(  # noqa: C901
     content_object: Any,
     user: Any,
@@ -103,6 +142,13 @@ def submit_content_to_workflow(  # noqa: C901
             and existing_instance.current_step.is_submitter_step
             and existing_instance.submitted_by_id == user.id
         ):
+            blocking_instance = check_active_workflow_in_version_chain(
+                content_object,
+                exclude_instance_id=str(existing_instance.id),
+            )
+            if blocking_instance:
+                _raise_linear_evolution_error(blocking_instance)
+
             # Resubmit: reset to initial step
             return resubmit_from_submitter(existing_instance, user)
         else:
@@ -111,6 +157,10 @@ def submit_content_to_workflow(  # noqa: C901
                 _("Workflow instance already exists for this content."),
                 code="duplicate_workflow_instance",
             )
+
+    blocking_instance = check_active_workflow_in_version_chain(content_object)
+    if blocking_instance:
+        _raise_linear_evolution_error(blocking_instance)
 
     initial_step = workflow.steps.filter(is_initial=True).first()
     if not initial_step:
@@ -661,6 +711,10 @@ def create_kpi_version_for_update(
     """Create a new KPI version for updates to published content."""
     from kpi.serializers import KPICreateUpdateSerializer
 
+    blocking_instance = check_active_workflow_in_version_chain(instance)
+    if blocking_instance:
+        _raise_linear_evolution_error(blocking_instance)
+
     payload = _build_kpi_payload_from_instance(instance)
     payload.update(validated_data)
 
@@ -750,6 +804,10 @@ def create_kpi_with_trends_version_for_update(
     """Create a new KPI With Trends version for updates to published content."""
     from kpi.serializers import KPIWithTrendsCreateUpdateSerializer
 
+    blocking_instance = check_active_workflow_in_version_chain(instance)
+    if blocking_instance:
+        _raise_linear_evolution_error(blocking_instance)
+
     payload = _build_kpi_with_trends_payload_from_instance(instance)
     payload.update(validated_data)
 
@@ -810,6 +868,10 @@ def create_dataset_version_for_update(
 ) -> Dataset:
     """Create a new Dataset version for updates to published content."""
     from superset_integration.serializers import DatasetCreateSerializer
+
+    blocking_instance = check_active_workflow_in_version_chain(instance)
+    if blocking_instance:
+        _raise_linear_evolution_error(blocking_instance)
 
     payload = _build_dataset_payload_from_instance(instance)
     payload.update(validated_data)
@@ -933,6 +995,10 @@ def create_dashboard_version_for_update(
     """Create a new Dashboard version for updates to published content."""
     from superset_integration.serializers import DashboardCreateUpdateSerializer
 
+    blocking_instance = check_active_workflow_in_version_chain(instance)
+    if blocking_instance:
+        _raise_linear_evolution_error(blocking_instance)
+
     payload = _build_dashboard_payload_from_instance(instance)
     payload.update(validated_data)
     payload.setdefault("entity_id", instance.object_id)
@@ -1025,6 +1091,235 @@ def _reparent_children_to_new_version(
     ContentNode.objects.filter(parent=old_parent).update(parent=new_parent)
 
 
+def _update_kpi_placements_to_new_content_node(
+    old_content_node: ContentNode,
+    new_content_node: ContentNode,
+) -> None:
+    """Update KPI placements that reference the old ContentNode version."""
+    from kpi.models import KPIPlacement
+
+    content_type = ContentType.objects.get_for_model(ContentNode)
+    KPIPlacement.objects.filter(
+        content_type=content_type,
+        object_id=str(old_content_node.id),
+    ).update(object_id=str(new_content_node.id))
+
+
+def _update_kpi_with_trends_placements_to_new_content_node(
+    old_content_node: ContentNode,
+    new_content_node: ContentNode,
+) -> None:
+    """Update KPI With Trends placements that reference the old ContentNode version.
+
+    KPIWithTrendsPlacement has two fields that can reference ContentNode:
+    1. `topic` (ForeignKey): References a Topic or Section ContentNode
+    2. `place` (GenericForeignKey via content_type + object_id): Can be MainPage,
+       Governorate, or a Topic ContentNode
+
+    Update logic:
+    - If old_content_node is a "section": Update `topic` field (sections are always in topic field)
+    - If old_content_node is a "topic":
+      * Update `topic` field (for placements where place is "main" or "gov")
+      * Update `object_id` (for placements where place is a Topic ContentNode)
+    """
+    from kpi.models import KPIWithTrendsPlacement
+
+    content_type = ContentType.objects.get_for_model(ContentNode)
+    content_node_type = old_content_node.type
+
+    if content_node_type == "section":
+        # Sections are always referenced in the `topic` field
+        # (sections appear on topic detail pages, so place is a Topic ContentNode)
+        KPIWithTrendsPlacement.objects.filter(topic=old_content_node).update(
+            topic=new_content_node,
+        )
+    elif content_node_type == "topic":
+        # Topics can be referenced in two places:
+        # 1. In `topic` field (when place is "main" or "gov")
+        # 2. In `place` field via object_id (when place is a Topic ContentNode)
+        KPIWithTrendsPlacement.objects.filter(topic=old_content_node).update(
+            topic=new_content_node,
+        )
+        KPIWithTrendsPlacement.objects.filter(
+            content_type=content_type,
+            object_id=str(old_content_node.id),
+        ).update(object_id=str(new_content_node.id))
+
+
+def _update_datasets_to_new_content_node(
+    old_content_node: ContentNode,
+    new_content_node: ContentNode,
+) -> None:
+    """Update datasets that reference the old ContentNode version."""
+    from superset_integration.models import Dataset
+
+    Dataset.objects.filter(node=old_content_node).update(node=new_content_node)
+
+
+def _update_dashboards_to_new_content_node(
+    old_content_node: ContentNode,
+    new_content_node: ContentNode,
+) -> None:
+    """Update dashboards that reference the old ContentNode version."""
+    from superset_integration.models import Dashboard
+
+    content_type = ContentType.objects.get_for_model(ContentNode)
+    Dashboard.objects.filter(
+        content_type=content_type,
+        object_id=str(old_content_node.id),
+    ).update(object_id=str(new_content_node.id))
+
+
+def _update_calendar_events_to_new_content_node(
+    old_content_node: ContentNode,
+    new_content_node: ContentNode,
+) -> None:
+    """Update calendar events that reference the old ContentNode version.
+
+    CalendarEvent has two fields that can reference ContentNode:
+    1. `topic` (ForeignKey): References a Topic ContentNode (required)
+    2. `section` (ForeignKey): References a Section ContentNode (optional)
+
+    Update logic:
+    - If old_content_node is a "topic": Update `topic` field
+    - If old_content_node is a "section": Update `section` field
+    """
+    from calendar_events.models import CalendarEvent
+
+    content_node_type = old_content_node.type
+
+    if content_node_type == "topic":
+        # Update calendar events where topic field references the old ContentNode
+        CalendarEvent.objects.filter(topic=old_content_node).update(
+            topic=new_content_node,
+        )
+    elif content_node_type == "section":
+        # Update calendar events where section field references the old ContentNode
+        CalendarEvent.objects.filter(section=old_content_node).update(
+            section=new_content_node,
+        )
+
+
+def _cleanup_content_node_references_on_delete(content_node: ContentNode) -> None:
+    """Clean up all references to a ContentNode before deletion.
+
+    This handles GenericForeignKey relationships that don't cascade automatically:
+    - KPIPlacement.entity (GenericForeignKey)
+    - KPIWithTrendsPlacement.place (GenericForeignKey, when place is ContentNode)
+    - Dashboard.entity (GenericForeignKey, when entity is ContentNode)
+
+    Also handles ForeignKey relationships that cascade but leave orphaned objects:
+    - KPIWithTrendsPlacement.topic (ForeignKey CASCADE - placement deleted, but KPIWithTrends may remain)
+
+    Deletes KPI and KPIWithTrends objects that have no remaining placements
+    after the ContentNode-related placements are deleted.
+
+    Note: Other ForeignKey relationships with CASCADE are handled automatically by Django.
+    """
+    from kpi.models import KPI, KPIPlacement, KPIWithTrends, KPIWithTrendsPlacement
+    from superset_integration.models import Dashboard
+
+    content_type = ContentType.objects.get_for_model(ContentNode)
+    content_node_id = str(content_node.id)
+
+    # Get KPIs that will lose placements (GenericForeignKey - entity is ContentNode)
+    kpi_placements_to_delete = KPIPlacement.objects.filter(
+        content_type=content_type,
+        object_id=content_node_id,
+    )
+    kpi_ids_to_check = list(
+        kpi_placements_to_delete.values_list("kpi_id", flat=True).distinct(),
+    )
+
+    # Delete KPIPlacement records where entity is this ContentNode
+    kpi_placements_to_delete.delete()
+
+    # Delete KPIs that have no remaining placements
+    for kpi_id in kpi_ids_to_check:
+        if not KPIPlacement.objects.filter(kpi_id=kpi_id).exists():
+            KPI.objects.filter(id=kpi_id).delete()
+
+    # Get KPIWithTrends that will lose placements in two scenarios:
+    # 1. Where place is this ContentNode (GenericForeignKey)
+    # 2. Where topic is this ContentNode (ForeignKey - will cascade, but we check for orphans)
+    kpi_with_trends_placements_by_place = KPIWithTrendsPlacement.objects.filter(
+        content_type=content_type,
+        object_id=content_node_id,
+    )
+    kpi_with_trends_placements_by_topic = KPIWithTrendsPlacement.objects.filter(
+        topic=content_node,
+    )
+
+    # Collect all KPIWithTrends IDs that will be affected
+    kpi_with_trends_ids_to_check = list(
+        set(
+            list(
+                kpi_with_trends_placements_by_place.values_list(
+                    "kpi_with_trends_id",
+                    flat=True,
+                ),
+            )
+            + list(
+                kpi_with_trends_placements_by_topic.values_list(
+                    "kpi_with_trends_id",
+                    flat=True,
+                ),
+            ),
+        ),
+    )
+
+    # Delete KPIWithTrendsPlacement records where place is this ContentNode
+    # (when place is a Topic ContentNode - GenericForeignKey)
+    kpi_with_trends_placements_by_place.delete()
+
+    # Note: KPIWithTrendsPlacement records where topic is this ContentNode
+    # will be automatically deleted by Django CASCADE, but we check for orphans below
+
+    # Delete KPIWithTrends that have no remaining placements
+    # (This handles both GenericForeignKey deletions and ForeignKey CASCADE deletions)
+    for kpi_with_trends_id in kpi_with_trends_ids_to_check:
+        if not KPIWithTrendsPlacement.objects.filter(
+            kpi_with_trends_id=kpi_with_trends_id,
+        ).exists():
+            KPIWithTrends.objects.filter(id=kpi_with_trends_id).delete()
+
+    # Delete Dashboard records where entity is this ContentNode
+    # (when entity is a Section ContentNode)
+    Dashboard.objects.filter(
+        content_type=content_type,
+        object_id=content_node_id,
+    ).delete()
+
+
+def _update_all_content_node_references(
+    old_content_node: ContentNode,
+    new_content_node: ContentNode,
+) -> None:
+    """Update all content references to point to the new ContentNode version.
+
+    This includes:
+    - Direct children (ContentNode.parent)
+    - KPI placements (KPIPlacement.entity via GenericForeignKey)
+    - KPI With Trends placements:
+      * KPIWithTrendsPlacement.topic (ForeignKey to Topic/Section)
+      * KPIWithTrendsPlacement.place (GenericForeignKey, can be Topic ContentNode)
+    - Datasets (Dataset.node ForeignKey to Folder)
+    - Dashboards (Dashboard.entity via GenericForeignKey to Section)
+    - Calendar Events:
+      * CalendarEvent.topic (ForeignKey to Topic)
+      * CalendarEvent.section (ForeignKey to Section)
+    """
+    _reparent_children_to_new_version(old_content_node, new_content_node)
+    _update_kpi_placements_to_new_content_node(old_content_node, new_content_node)
+    _update_kpi_with_trends_placements_to_new_content_node(
+        old_content_node,
+        new_content_node,
+    )
+    _update_datasets_to_new_content_node(old_content_node, new_content_node)
+    _update_dashboards_to_new_content_node(old_content_node, new_content_node)
+    _update_calendar_events_to_new_content_node(old_content_node, new_content_node)
+
+
 @transaction.atomic
 def create_content_node_version_for_update(
     instance: ContentNode,
@@ -1034,6 +1329,10 @@ def create_content_node_version_for_update(
 ) -> ContentNode:
     """Create a new ContentNode version for updates to published content."""
     from content.serializers import ContentNodeCreateSerializer
+
+    blocking_instance = check_active_workflow_in_version_chain(instance)
+    if blocking_instance:
+        _raise_linear_evolution_error(blocking_instance)
 
     payload = _build_content_node_payload_from_instance(instance)
     payload.update(validated_data)
@@ -1051,6 +1350,9 @@ def create_content_node_version_for_update(
         context={
             "request": request,
             "node_type": instance.type,
+            # Pass the source instance so serializers can treat this as a new version
+            # and exclude its entire version chain from name uniqueness checks.
+            "version_source": instance,
         },
     )
     serializer.is_valid(raise_exception=True)
@@ -1067,7 +1369,8 @@ def create_content_node_version_for_update(
     )
 
     _clone_content_node_metadata(instance, new_node)
-    _reparent_children_to_new_version(instance, new_node)
+    # Note: Re-parenting is deferred until the new version is published
+    # to avoid linking children to an unpublished parent
     submit_content_to_workflow(new_node, user)
     return new_node
 
@@ -1083,3 +1386,9 @@ def publish_content_version(content_object: Any) -> None:
             return
         previous_version.is_archived = True
         previous_version.save(update_fields=["is_archived"])
+
+        # For ContentNode, update all references to the new published version
+        # This ensures all references (children, KPIs, datasets, dashboards) are
+        # only linked to published ContentNode versions
+        if isinstance(content_object, ContentNode):
+            _update_all_content_node_references(previous_version, content_object)

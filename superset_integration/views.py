@@ -21,14 +21,17 @@ from rest_framework.views import APIView
 
 from content.models import ContentNode
 from identity.permissions import HasAccessContext, HasPermissionWithContext
-from kpi.permissions import IsOwnerOrReadOnly
 from workflow.models import WorkflowExecutionStatusChoices
 from workflow.services import (
     create_dashboard_version_for_update,
     create_dataset_version_for_update,
     submit_content_to_workflow,
 )
-from workflow.utils import get_latest_published_versions, get_workflow_instance_for_content
+from workflow.utils import (
+    check_active_workflow_in_version_chain,
+    get_latest_published_versions,
+    get_workflow_instance_for_content,
+)
 
 from .filters import DashboardAdminFilter, DashboardPublicFilter, DatasetAdminFilter, DatasetPublicFilter
 from .models import Dashboard, Dataset, DatasetConfiguration
@@ -523,7 +526,6 @@ class DatasetAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                 "superset_integration.dataset.write_dataset",
                 access_context="EMPLOYEE",
             ),
-            IsOwnerOrReadOnly(),
         ]
 
     def get_serializer_class(
@@ -609,10 +611,15 @@ class DatasetAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
         *args: object,
         **kwargs: object,
     ) -> Response:
-        """Delete dataset with workflow lock guard."""
+        """Delete dataset with workflow lock guard.
+
+        Prevents deletion of published versions if any version in the chain
+        is submitted, active, or paused.
+        """
         instance = self.get_object()
         workflow_instance = get_workflow_instance_for_content(Dataset, str(instance.id))
 
+        # Check if this specific instance is in active workflow
         if workflow_instance and workflow_instance.status in [
             WorkflowExecutionStatusChoices.SUBMITTED,
             WorkflowExecutionStatusChoices.ACTIVE,
@@ -628,6 +635,23 @@ class DatasetAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                 code="workflow_locked",
             )
 
+        # If this is a published version, check if any version in chain is under review
+        if (
+            workflow_instance
+            and workflow_instance.status == WorkflowExecutionStatusChoices.COMPLETED
+        ):
+            blocking_instance = check_active_workflow_in_version_chain(instance)
+            if blocking_instance:
+                raise ValidationError(
+                    {
+                        "detail": _(
+                            "Cannot delete published Dataset version while a newer version "
+                            "is in workflow review. Cancel or withdraw the newer version's workflow first.",
+                        ),
+                    },
+                    code="active_version_in_chain",
+                )
+
         return super().destroy(request, *args, **kwargs)
 
 
@@ -641,7 +665,6 @@ class DatasetSubmitToWorkflowView(APIView):
                 "superset_integration.dataset.write_dataset",
                 access_context="EMPLOYEE",
             ),
-            IsOwnerOrReadOnly(),
         ]
 
     def post(
@@ -1094,7 +1117,6 @@ class DashboardAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                 "superset_integration.dashboard.write_dashboard",
                 access_context="EMPLOYEE",
             ),
-            IsOwnerOrReadOnly(),
         ]
 
     def get_serializer_class(
@@ -1185,13 +1207,18 @@ class DashboardAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
         *args: object,
         **kwargs: object,
     ) -> Response:
-        """Delete dashboard with workflow lock guard."""
+        """Delete dashboard with workflow lock guard.
+
+        Prevents deletion of published versions if any version in the chain
+        is submitted, active, or paused.
+        """
         instance = self.get_object()
         workflow_instance = get_workflow_instance_for_content(
             Dashboard,
             str(instance.id),
         )
 
+        # Check if this specific instance is in active workflow
         if workflow_instance and workflow_instance.status in [
             WorkflowExecutionStatusChoices.SUBMITTED,
             WorkflowExecutionStatusChoices.ACTIVE,
@@ -1207,6 +1234,23 @@ class DashboardAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                 code="workflow_locked",
             )
 
+        # If this is a published version, check if any version in chain is under review
+        if (
+            workflow_instance
+            and workflow_instance.status == WorkflowExecutionStatusChoices.COMPLETED
+        ):
+            blocking_instance = check_active_workflow_in_version_chain(instance)
+            if blocking_instance:
+                raise ValidationError(
+                    {
+                        "detail": _(
+                            "Cannot delete published Dashboard version while a newer version "
+                            "is in workflow review. Cancel or withdraw the newer version's workflow first.",
+                        ),
+                    },
+                    code="active_version_in_chain",
+                )
+
         return super().destroy(request, *args, **kwargs)
 
 
@@ -1220,7 +1264,6 @@ class DashboardSubmitToWorkflowView(APIView):
                 "superset_integration.dashboard.write_dashboard",
                 access_context="EMPLOYEE",
             ),
-            IsOwnerOrReadOnly(),
         ]
 
     def post(

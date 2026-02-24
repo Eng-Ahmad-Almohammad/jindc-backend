@@ -113,6 +113,15 @@ List all datasets with pagination, filtering, and search capabilities. Returns d
   - `false`: Returns datasets shared with specific users (not linked to a node)
   - No error codes (optional field)
 
+- `parent_id` (String)
+
+  - Filter by the specific ContentNode (folder) the dataset is linked to
+  - Optional
+  - Must be a valid ContentNode ID
+  - Returns only datasets where `node` matches this folder
+  - Works together with `has_node=true` when you need to narrow down to one folder
+  - Example: `?parent_id=01JDQKFOLDER00000000001`
+
 - `shared_with_user_id` (String)
   - Filter by user ID to find datasets shared with a specific user
   - Optional
@@ -132,6 +141,7 @@ List all datasets with pagination, filtering, and search capabilities. Returns d
 2. **Filter Validation**:
    - `workflow_status`: Must be one of: `"published"`, `"draft"`, `"submitted"`, `"under_review"`, `"rejected"` (if provided)
    - `has_node`: Must be a valid boolean (`true` or `false`) (if provided)
+   - `parent_id`: Must be a valid ContentNode ID (if provided)
    - `shared_with_user_id`: Must be a valid user ID (if provided)
 
 #### Business Rules:
@@ -156,6 +166,7 @@ List all datasets with pagination, filtering, and search capabilities. Returns d
 3. **Node Filtering**:
    - `has_node=true`: Returns datasets linked to a folder (ContentNode)
    - `has_node=false`: Returns datasets shared with specific users (not linked to a node)
+   - `parent_id=<ContentNode ID>`: Returns datasets linked to the specified folder (ContentNode)
 
 4. **User Sharing Filtering**:
    - `shared_with_user_id`: Filters datasets by the user ID in `shared_with_users`

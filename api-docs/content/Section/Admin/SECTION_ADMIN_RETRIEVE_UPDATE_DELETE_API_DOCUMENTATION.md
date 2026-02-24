@@ -622,9 +622,8 @@ fetch(`/api/v1/content/admin/sections/${sectionId}/`, {
    - Previous version is archived
    - New version starts workflow from beginning
 8. **Cascade Delete**: Deleting a section also deletes all associated folders, datasets, and metadata
-9. **Ownership**: Update/delete operations require ownership (checked via `IsOwnerOrReadOnly` permission)
-10. All responses are wrapped by middleware:
+9. All responses are wrapped by middleware:
     - Success responses: `{success: true, data: ...}`
     - Error responses: `{success: false, error: ...}`
-11. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
-12. The `created_by` field is automatically set to the authenticated user but is not returned in the response
+10. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
+11. The `created_by` field is automatically set to the authenticated user but is not returned in the response

@@ -17,11 +17,19 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from identity.permissions import HasPermissionWithContext
-from kpi.permissions import IsOwnerOrReadOnly
 from superset_integration.models import Dashboard, Dataset
 from workflow.models import WorkflowExecutionStatusChoices
-from workflow.services import create_content_node_version_for_update, submit_content_to_workflow
-from workflow.utils import get_latest_published_versions, get_workflow_instance_for_content
+from workflow.services import (
+    _cleanup_content_node_references_on_delete,
+    create_content_node_version_for_update,
+    submit_content_to_workflow,
+)
+from workflow.utils import (
+    check_active_workflow_in_children,
+    check_active_workflow_in_version_chain,
+    get_latest_published_versions,
+    get_workflow_instance_for_content,
+)
 
 from .filters import ContentNodeAdminFilter, GovernorateFilter
 from .models import ContentNode, Governorate, SectionMetadata, TopicMetadata
@@ -455,7 +463,6 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
                 "content.contentnode.write_contentnode",
                 access_context="EMPLOYEE",
             ),
-            IsOwnerOrReadOnly(),
         ]
 
     def get_queryset(
@@ -545,25 +552,82 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
         *args: Any,
         **kwargs: Any,
     ) -> Response:
-        """Delete ContentNode only when not actively in workflow review."""
+        """Delete ContentNode only when not actively in workflow review.
+
+        Prevents deletion of published versions if any version in the chain
+        is submitted, active, or paused.
+
+        Before deletion, cleans up all references:
+        - KPIPlacement records (GenericForeignKey)
+        - KPIWithTrendsPlacement records where place is ContentNode (GenericForeignKey)
+        - Dashboard records where entity is ContentNode (GenericForeignKey)
+
+        Note: ForeignKey relationships with CASCADE are handled automatically:
+        - KPIWithTrendsPlacement.topic (CASCADE - deletes placement)
+        - Dataset.node (CASCADE - deletes dataset)
+        - CalendarEvent.topic (CASCADE - deletes event)
+        - CalendarEvent.section (SET_NULL - sets section to null)
+        """
         instance = self.get_object()
         workflow_instance = get_workflow_instance_for_content(
             ContentNode,
             str(instance.id),
         )
 
+        # Check if this specific instance is in active workflow
         if workflow_instance and workflow_instance.status in [
             WorkflowExecutionStatusChoices.SUBMITTED,
             WorkflowExecutionStatusChoices.ACTIVE,
             WorkflowExecutionStatusChoices.PAUSED,
         ]:
             raise ValidationError(
-                (
-                    "Cannot delete content node while it is in workflow review. "
-                    "Cancel or withdraw the workflow first."
-                ),
+                {
+                    "detail": _(
+                        "Cannot delete content node while it is in workflow review. "
+                        "Cancel or withdraw the workflow first.",
+                    ),
+                },
                 code="workflow_active",
             )
+
+        # If this is a published version, check if any version in chain is under review
+        if (
+            workflow_instance
+            and workflow_instance.status == WorkflowExecutionStatusChoices.COMPLETED
+        ):
+            blocking_instance = check_active_workflow_in_version_chain(instance)
+            if blocking_instance:
+                raise ValidationError(
+                    (
+                        "Cannot delete published ContentNode version while a newer version "
+                        "is in workflow review. Cancel or withdraw the newer version's workflow first."
+                    ),
+                    code="active_version_in_chain",
+                )
+
+        # Check if any child ContentNode is in active workflow
+        # Since parent uses CASCADE delete, deleting parent would delete children,
+        # which would orphan their workflow instances
+        child_blocking_instance = check_active_workflow_in_children(instance)
+        if child_blocking_instance:
+            child_name = (
+                child_blocking_instance.content_object.name_en
+                if child_blocking_instance.content_object
+                else child_blocking_instance.object_id
+            )
+
+            raise ValidationError(
+                {
+                    "detail": _(
+                        f"Cannot delete ContentNode while child '{child_name}' is in workflow review. "
+                        "Cancel or withdraw the child's workflow first.",
+                    ),
+                },
+                code="child_in_workflow",
+            )
+
+        # Clean up GenericForeignKey relationships before deletion
+        _cleanup_content_node_references_on_delete(instance)
 
         return super().destroy(request, *args, **kwargs)
 
@@ -580,7 +644,6 @@ class ContentNodeSubmitToWorkflowView(BaseContentNodeTypedView, APIView):
                 "content.contentnode.write_contentnode",
                 access_context="EMPLOYEE",
             ),
-            IsOwnerOrReadOnly(),
         ]
 
     def post(

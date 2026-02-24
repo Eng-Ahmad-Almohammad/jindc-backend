@@ -110,6 +110,16 @@ class KPI(MultiLangMixin, BaseModel):
         help_text=_("Unit of measurement in Arabic (e.g., 'أشخاص', 'دولار', 'كجم')"),
     )
 
+    current_year = models.IntegerField(
+        _("Current Year"),
+        help_text=_("Current year for the KPI (e.g., 2024)"),
+    )
+    current_quarter = models.IntegerField(
+        _("Current Quarter"),
+        choices=[(1, "1"), (2, "2"), (3, "3"), (4, "4")],
+        help_text=_("Current quarter (1, 2, 3, or 4)"),
+    )
+
     # Content versioning
     previous_version = models.ForeignKey(
         "self",

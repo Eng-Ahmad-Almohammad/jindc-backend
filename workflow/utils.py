@@ -1,14 +1,10 @@
 """Utility functions for workflow app."""
 
-from typing import TYPE_CHECKING
-
 from django.contrib.contenttypes.models import ContentType
+from django.db import models
 from django.db.models import Exists, OuterRef, QuerySet
 
 from workflow.models import ContentWorkflowMapping, Workflow, WorkflowExecutionStatusChoices, WorkflowInstance
-
-if TYPE_CHECKING:
-    from django.db import models
 
 
 def _get_content_type_choice(model_class: type["models.Model"]) -> str | None:
@@ -126,6 +122,139 @@ def get_workflow_instance_for_content(
     return queryset.first()
 
 
+def get_all_versions_in_chain(content_object: "models.Model") -> set[str]:
+    """Return all version IDs that belong to the same logical content chain."""
+    object_id = getattr(content_object, "id", None)
+    if not object_id:
+        return set()
+
+    if not hasattr(content_object, "previous_version_id"):
+        return {str(object_id)}
+
+    root = content_object
+    visited_backward: set[str] = set()
+
+    while getattr(root, "previous_version_id", None):
+        root_id = str(getattr(root, "id", ""))
+        if root_id in visited_backward:
+            break
+        visited_backward.add(root_id)
+        previous_version = getattr(root, "previous_version", None)
+        if previous_version is None:
+            break
+        root = previous_version
+
+    version_ids: set[str] = set()
+    stack: list["models.Model"] = [root]
+
+    while stack:
+        current = stack.pop()
+        current_id = str(getattr(current, "id", ""))
+        if not current_id or current_id in version_ids:
+            continue
+
+        version_ids.add(current_id)
+        next_versions_manager = getattr(current, "next_versions", None)
+        if next_versions_manager is not None:
+            stack.extend(list(next_versions_manager.all()))
+
+    return version_ids or {str(object_id)}
+
+
+def check_active_workflow_in_version_chain(
+    content_object: "models.Model",
+    exclude_instance_id: str | None = None,
+) -> WorkflowInstance | None:
+    """Return blocking workflow instance if any version in chain is under review."""
+    version_ids = get_all_versions_in_chain(content_object)
+    if not version_ids:
+        return None
+
+    content_type = ContentType.objects.get_for_model(content_object.__class__)
+    active_statuses = [
+        WorkflowExecutionStatusChoices.SUBMITTED,
+        WorkflowExecutionStatusChoices.ACTIVE,
+        WorkflowExecutionStatusChoices.PAUSED,
+    ]
+
+    queryset = WorkflowInstance.objects.filter(
+        content_type=content_type,
+        object_id__in=version_ids,
+        status__in=active_statuses,
+    ).select_related("assigned_to", "submitted_by")
+
+    if exclude_instance_id:
+        queryset = queryset.exclude(id=exclude_instance_id)
+
+    return queryset.order_by("-submitted_at", "-created_at").first()
+
+
+def check_active_workflow_in_children(
+    content_node: "models.Model",
+) -> WorkflowInstance | None:
+    """Return blocking workflow instance if any child ContentNode is under review.
+
+    Recursively checks all descendants (children, grandchildren, etc.) to see if
+    any are in SUBMITTED, ACTIVE, or PAUSED status. Also checks all versions in
+    each child's version chain.
+
+    Args:
+        content_node: The ContentNode to check children for
+
+    Returns:
+        WorkflowInstance if any child is under review, None otherwise
+    """
+    from content.models import ContentNode
+
+    if not isinstance(content_node, ContentNode):
+        return None
+
+    # Get all direct children
+    children = ContentNode.objects.filter(parent=content_node)
+    if not children.exists():
+        return None
+
+    content_type = ContentType.objects.get_for_model(ContentNode)
+    active_statuses = [
+        WorkflowExecutionStatusChoices.SUBMITTED,
+        WorkflowExecutionStatusChoices.ACTIVE,
+        WorkflowExecutionStatusChoices.PAUSED,
+    ]
+
+    # Check all versions of all direct children
+    all_child_version_ids: set[str] = set()
+    for child in children:
+        # Get all versions in this child's version chain
+        child_version_ids = get_all_versions_in_chain(child)
+        all_child_version_ids.update(child_version_ids)
+
+    if all_child_version_ids:
+        blocking_instance = (
+            WorkflowInstance.objects.filter(
+                content_type=content_type,
+                object_id__in=all_child_version_ids,
+                status__in=active_statuses,
+            )
+            .select_related("assigned_to", "submitted_by")
+            .order_by(
+                "-submitted_at",
+                "-created_at",
+            )
+            .first()
+        )
+
+        if blocking_instance:
+            return blocking_instance
+
+    # Recursively check grandchildren and deeper descendants
+    for child in children:
+        descendant_blocking = check_active_workflow_in_children(child)
+        if descendant_blocking:
+            return descendant_blocking
+
+    return None
+
+
 def get_latest_published_versions(
     model_class: type["models.Model"],
     queryset: QuerySet["models.Model"] | None = None,
@@ -158,7 +287,6 @@ def get_latest_published_versions(
         content_type=content_type,
         status=WorkflowExecutionStatusChoices.COMPLETED,
     ).values_list("object_id", flat=True)
-
     # Base queryset: published content that is not archived
     queryset = queryset.filter(
         id__in=published_ids,

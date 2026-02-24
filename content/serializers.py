@@ -101,6 +101,18 @@ class ContentNodeListSerializer(serializers.ModelSerializer):
     has_metadata = serializers.SerializerMethodField()
     topic_metadata = serializers.SerializerMethodField()
     status = serializers.SerializerMethodField()
+    created_by = serializers.SerializerMethodField()
+
+    def get_created_by(
+        self: "ContentNodeListSerializer",
+        obj: ContentNode,
+    ) -> dict | None:
+        """Get created_by user information."""
+        from superset_integration.serializers import UserSerializer
+
+        if obj.created_by:
+            return UserSerializer(obj.created_by).data
+        return None
 
     class Meta:
         """Meta options."""
@@ -118,6 +130,7 @@ class ContentNodeListSerializer(serializers.ModelSerializer):
             "has_metadata",
             "topic_metadata",
             "status",
+            "created_by",
             "created_at",
             "updated_at",
         ]
@@ -161,6 +174,7 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
     topic_metadata = serializers.SerializerMethodField()
     children_hierarchy = serializers.SerializerMethodField()
     status = serializers.SerializerMethodField()
+    created_by = serializers.SerializerMethodField()
 
     class Meta:
         """Meta options."""
@@ -183,8 +197,20 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "status",
+            "created_by",
         ]
         read_only_fields = ["id", "created_at", "updated_at", "status"]
+
+    def get_created_by(
+        self: "ContentNodeDetailSerializer",
+        obj: ContentNode,
+    ) -> dict | None:
+        """Get created_by user information."""
+        from superset_integration.serializers import UserSerializer
+
+        if obj.created_by:
+            return UserSerializer(obj.created_by).data
+        return None
 
     def get_status(self: "ContentNodeDetailSerializer", obj: ContentNode) -> str:
         """Get workflow status of the ContentNode."""
@@ -486,31 +512,104 @@ class ContentNodeCreateSerializer(serializers.ModelSerializer):
                     },
                 )
 
+    def _get_all_version_ids(
+        self: "ContentNodeCreateSerializer",
+        instance: ContentNode,
+    ) -> set[str]:
+        """Get all version IDs in the version chain (previous and next versions).
+
+        Args:
+            instance: The ContentNode instance to get version chain for.
+
+        Returns:
+            Set of all version IDs including the instance itself.
+        """
+        version_ids = {instance.id}
+        visited = {instance.id}
+
+        # Collect all previous versions (going backwards in the chain to find root)
+        current = instance
+        while current.previous_version and current.previous_version.id not in visited:
+            current = current.previous_version
+            version_ids.add(current.id)
+            visited.add(current.id)
+
+        # Now traverse forwards from the root to collect all next versions
+        # Find the root (oldest version) by going to the first version without previous_version
+        root = instance
+        while root.previous_version:
+            root = root.previous_version
+
+        # Collect all next versions from root (breadth-first to avoid infinite loops)
+        to_process = [root]
+        while to_process:
+            current = to_process.pop(0)
+            next_versions = current.next_versions.all()
+            for next_version in next_versions:
+                if next_version.id not in visited:
+                    version_ids.add(next_version.id)
+                    visited.add(next_version.id)
+                    to_process.append(next_version)
+
+        return version_ids
+
     def _validate_name_uniqueness(
         self: "ContentNodeCreateSerializer",
         node_type: str,
-        name_en: str,
-        name_ar: str,
+        name_en: str | None,
+        name_ar: str | None,
+        attrs: dict,
     ) -> None:
         """Validate that names are unique within the same node type.
+
+        Only validates on creation. For updates, only validates if the name is actually changing.
+        Excludes archived nodes and all versions of the same ContentNode from uniqueness checks.
 
         Args:
             node_type: The type of the node (topic, section, or folder).
             name_en: The English name to validate.
             name_ar: The Arabic name to validate.
+            attrs: The attributes being validated (to check if names are changing).
 
         Raises:
             serializers.ValidationError: If a node with the same type and name already exists.
         """
-        # Build base queryset for the same type
-        queryset = ContentNode.objects.filter(type=node_type)
+        # Determine the source instance for version-chain checks:
+        # - For normal updates: the serializer instance
+        # - For new versions (created via workflow): context["version_source"]
+        source_instance = self.instance or self.context.get("version_source")
 
-        # Exclude current instance if updating
-        if self.instance:
-            queryset = queryset.exclude(pk=self.instance.pk)
+        # Only validate uniqueness on creation, or on updates when the name is changing
+        if source_instance:
+            name_en_changed = (
+                attrs.get("name_en") is not None
+                and attrs.get("name_en") != source_instance.name_en
+            )
+            name_ar_changed = (
+                attrs.get("name_ar") is not None
+                and attrs.get("name_ar") != source_instance.name_ar
+            )
 
-        # Check English name uniqueness
-        if queryset.filter(name_en=name_en).exists():
+            # If neither name is changing, skip validation
+            if not name_en_changed and not name_ar_changed:
+                return
+
+            # Only check uniqueness for the names that are actually changing
+            if not name_en_changed:
+                name_en = None
+            if not name_ar_changed:
+                name_ar = None
+
+        # Build base queryset for the same type, excluding archived nodes
+        queryset = ContentNode.objects.filter(type=node_type, is_archived=False)
+
+        # Exclude all versions of the same ContentNode (if we have a source instance)
+        if source_instance:
+            version_ids = self._get_all_version_ids(source_instance)
+            queryset = queryset.exclude(pk__in=version_ids)
+
+        # Check English name uniqueness (only if name_en is provided and not None)
+        if name_en and queryset.filter(name_en=name_en).exists():
             raise serializers.ValidationError(
                 {
                     "name_en": [
@@ -520,8 +619,8 @@ class ContentNodeCreateSerializer(serializers.ModelSerializer):
                 },
             )
 
-        # Check Arabic name uniqueness
-        if queryset.filter(name_ar=name_ar).exists():
+        # Check Arabic name uniqueness (only if name_ar is provided and not None)
+        if name_ar and queryset.filter(name_ar=name_ar).exists():
             raise serializers.ValidationError(
                 {
                     "name_ar": [
@@ -607,9 +706,15 @@ class ContentNodeCreateSerializer(serializers.ModelSerializer):
         if node_type:
             self._validate_hierarchy_by_type(node_type, parent, parent_in_attrs)
 
-        # Validate name uniqueness per type (if any name field is being changed)
-        if (attrs.get("name_en") or attrs.get("name_ar")) and node_type:
-            self._validate_name_uniqueness(node_type, name_en, name_ar)
+        # Validate name uniqueness per type
+        # Only validate on creation, or on update if names are actually changing
+        should_validate_uniqueness = node_type and (
+            not self.instance
+            or attrs.get("name_en") is not None
+            or attrs.get("name_ar") is not None
+        )
+        if should_validate_uniqueness:
+            self._validate_name_uniqueness(node_type, name_en, name_ar, attrs)
 
         return attrs
 

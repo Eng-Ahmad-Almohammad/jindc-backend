@@ -717,7 +717,6 @@ None required.
 - This endpoint handles both initial submission and resubmission:
   - **Initial submission**: Creates a new workflow instance with status `SUBMITTED`
   - **Resubmission**: If the KPI With Trends was returned to submitter (status `DRAFT`), it resubmits and sets status to `SUBMITTED`
-- The submitter must be the owner of the KPI With Trends (enforced by `IsOwnerOrReadOnly` permission)
 - After submission, the KPI With Trends cannot be updated or deleted until the workflow is cancelled or completed
 - The workflow instance is automatically created based on the content type mapping
 
@@ -982,7 +981,6 @@ fetch("/api/v1/kpis/with-trends/admin/available-placements/", {
 7. **Submit to Workflow Endpoint**:
    - Handles both initial submission and resubmission after being returned to submitter
    - Creates workflow instance with status `SUBMITTED` (initial) or transitions from `DRAFT` to `SUBMITTED` (resubmission)
-   - Requires ownership of the KPI With Trends (enforced by `IsOwnerOrReadOnly`)
    - After submission, the KPI With Trends is protected from updates/deletions until workflow is cancelled or completed
 7. **Chart Type Requirement**:
    - Charts must be of type `"big_number"` (big number with trend chart)

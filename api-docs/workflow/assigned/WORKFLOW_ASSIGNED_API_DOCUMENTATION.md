@@ -96,13 +96,17 @@ Retrieve all workflow instances assigned to the current user. Returns a paginate
 #### Filter Parameters:
 
 - `content_type` (String)
-  - Filter by content type model name
+  - Filter by content type
   - Optional
   - Must be one of: `kpi`, `kpiwithtrends`, `dataset`, `dashboard`, `topic`, `section`, `folder`
-  - Note: This is the model name (string), not the ContentType ID (integer)
+  - **For ContentNode types** (topic, section, folder): The filter checks both the ContentType model and the ContentNode's `type` field, allowing you to differentiate between topics, sections, and folders
+  - **For other types** (kpi, dataset, dashboard): The filter checks the ContentType model name
   - Returns only workflow instances for the specified content type
   - Example: `?content_type=kpi` - Get only KPI workflow instances
   - Example: `?content_type=dataset` - Get only Dataset workflow instances
+  - Example: `?content_type=topic` - Get only Topic workflow instances (ContentNode with type='topic')
+  - Example: `?content_type=section` - Get only Section workflow instances (ContentNode with type='section')
+  - Example: `?content_type=folder` - Get only Folder workflow instances (ContentNode with type='folder')
 
 - `search` (String)
   - Search in content names (name_en, name_ar)
@@ -125,9 +129,13 @@ Retrieve all workflow instances assigned to the current user. Returns a paginate
 - `GET /assigned/` - Get first page (default limit)
 - `GET /assigned/?limit=10&offset=0` - Get first 10 assigned workflow instances
 - `GET /assigned/?content_type=kpi` - Get only KPI workflow instances
+- `GET /assigned/?content_type=topic` - Get only Topic workflow instances
+- `GET /assigned/?content_type=section` - Get only Section workflow instances
+- `GET /assigned/?content_type=folder` - Get only Folder workflow instances
 - `GET /assigned/?search=population` - Search for content with "population" in name
 - `GET /assigned/?submitted_by=01JDQKUSR0000000001` - Get instances submitted by specific user
 - `GET /assigned/?content_type=kpi&search=population&limit=10` - Combine filters with pagination
+- `GET /assigned/?content_type=topic&search=economic&limit=20` - Filter topics by search term
 
 **Response (200 OK) - With records:**
 
@@ -868,6 +876,36 @@ fetch("/api/v1/workflow/assigned/?content_type=kpi", {
       console.error("Error:", data.error);
     }
   });
+
+// Get only Topic workflow instances
+fetch("/api/v1/workflow/assigned/?content_type=topic", {
+  headers: {
+    Authorization: `Bearer ${token}`,
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Topic workflow instances:", data.data.results);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+
+// Get only Section workflow instances
+fetch("/api/v1/workflow/assigned/?content_type=section", {
+  headers: {
+    Authorization: `Bearer ${token}`,
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Section workflow instances:", data.data.results);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
 ```
 
 ### 3. Retrieve Assigned Application Detail with Available Actions
@@ -1092,11 +1130,14 @@ fetch(`/api/v1/workflow/assigned/${workflowInstanceId}/unclaim/`, {
     - Workflow instances are ordered by priority and last activity (highest priority first, then most recent activity)
 
 12. **Filtering**: The list endpoint supports filtering by:
-    - `content_type` (String): Filter by content type (kpi, dataset, topic, etc.)
+    - `content_type` (String): Filter by content type (kpi, dataset, topic, section, folder, etc.)
+      - **For ContentNode types** (topic, section, folder): The filter checks both the ContentType model and the ContentNode's `type` field, allowing proper differentiation between these three types
+      - **For other types** (kpi, dataset, dashboard): The filter checks the ContentType model name directly
     - `search` (String): Search in content names (name_en, name_ar)
     - `submitted_by` (String, ULID): Filter by submitter user ID
     - Filters can be combined with each other and with pagination parameters
     - Example: `?content_type=kpi&search=population&submitted_by=01JDQKUSR0000000001&limit=10`
+    - Example: `?content_type=topic&search=economic&limit=20` - Filter topics by search term
 
 13. **Datetime Format**: All datetime fields are in ISO 8601 format (UTC).
 
@@ -1107,9 +1148,9 @@ fetch(`/api/v1/workflow/assigned/${workflowInstanceId}/unclaim/`, {
     - KPI With Trends (`kpiwithtrends`)
     - Dataset (`dataset`)
     - Dashboard (`dashboard`)
-    - Topic (`topic`) - ContentNode with type='topic'
-    - Section (`section`) - ContentNode with type='section'
-    - Folder (`folder`) - ContentNode with type='folder'
+    - Topic (`topic`) - ContentNode with type='topic' (filtered by both ContentType model and ContentNode type field)
+    - Section (`section`) - ContentNode with type='section' (filtered by both ContentType model and ContentNode type field)
+    - Folder (`folder`) - ContentNode with type='folder' (filtered by both ContentType model and ContentNode type field)
 
 16. **Workflow Versioning**: The `workflow_version` field stores the version of the workflow at submission time. Actions reference frozen ActionExecution snapshots to ensure versioning is maintained.
 

@@ -31,12 +31,14 @@ class KPIAdmin(admin.ModelAdmin):
         "name_en",
         "superset_chart_id",
         "refresh_period",
+        "current_year",
+        "current_quarter",
         "icon",
         "current_value",
         "last_snapshot_date",
         "created_at",
     ]
-    list_filter = ["refresh_period", "created_at"]
+    list_filter = ["refresh_period", "current_year", "current_quarter", "created_at"]
     search_fields = [
         "name_en",
         "name_ar",
@@ -80,6 +82,12 @@ class KPIAdmin(admin.ModelAdmin):
             _("Superset Integration"),
             {
                 "fields": ["superset_chart_id", "refresh_period"],
+            },
+        ),
+        (
+            _("Time Period"),
+            {
+                "fields": ["current_year", "current_quarter"],
             },
         ),
         (

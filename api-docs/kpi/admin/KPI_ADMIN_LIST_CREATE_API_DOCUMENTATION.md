@@ -206,6 +206,8 @@ List all KPIs with pagination, filtering, and search capabilities. Uses cached D
         "negative_change_color": "#ef4444",
         "current_value": "1000000.00",
         "previous_value": "950000.00",
+        "current_year": 2024,
+        "current_quarter": 1,
         "last_snapshot_date": "2024-01-01T00:00:00Z",
         "icon": "users",
         "icon_color": "#10b981",
@@ -264,6 +266,8 @@ List all KPIs with pagination, filtering, and search capabilities. Uses cached D
   - `negative_change_color`: String - Hex color code for negative changes (e.g., `"#ef4444"`)
   - `current_value`: String (nullable) - Current snapshot value as decimal string
   - `previous_value`: String (nullable) - Previous snapshot value as decimal string
+  - `current_year`: Integer - Current year for the KPI (e.g., 2024)
+  - `current_quarter`: Integer - Current quarter (1, 2, 3, or 4)
   - `last_snapshot_date`: String (nullable) - ISO 8601 datetime of last snapshot
   - `icon`: String - Lucide icon name (e.g., `"users"`, `"home"`, `"settings"`)
   - `icon_color`: String - Hex color code for the icon (e.g., `"#10b981"`)
@@ -314,6 +318,8 @@ Create a new KPI with one or more placements. The system will automatically fetc
   "icon_color": "#10b981",
   "unit_en": "people",
   "unit_ar": "أشخاص",
+  "current_year": 2024,
+  "current_quarter": 1,
   "previous_value": null,
   "placements": [
     {
@@ -429,6 +435,24 @@ Create a new KPI with one or more placements. The system will automatically fetc
   - Error codes:
     - `invalid_color`: "Color must be a valid hex color code (e.g., #ef4444)"
 
+- `current_year` (Integer)
+
+  - Required
+  - Current year for the KPI (e.g., 2024)
+  - Must be a valid integer
+  - Error codes:
+    - `required`: "This field is required."
+    - `invalid`: "A valid integer is required."
+
+- `current_quarter` (Integer)
+
+  - Required
+  - Current quarter (1, 2, 3, or 4)
+  - Must be one of: `1`, `2`, `3`, `4`
+  - Error codes:
+    - `required`: "This field is required."
+    - `invalid_choice`: "Invalid choice. Must be one of: 1, 2, 3, 4"
+
 - `previous_value` (Decimal/String)
 
   - Optional
@@ -517,6 +541,8 @@ Each placement object in the `placements` array must have:
     "negative_change_color": "#ef4444",
     "current_value": "1000000.00",
     "previous_value": null,
+    "current_year": 2024,
+    "current_quarter": 1,
     "last_snapshot_date": null,
     "icon": "users",
     "icon_color": "#10b981",
