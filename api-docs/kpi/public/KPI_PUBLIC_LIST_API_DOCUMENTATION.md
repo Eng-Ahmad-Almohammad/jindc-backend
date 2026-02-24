@@ -129,6 +129,8 @@ List all KPIs with optional place-based filtering. Returns all KPIs by default, 
       "negative_change_color": "#ef4444",
       "current_value": "1000000.00",
       "previous_value": "950000.00",
+      "current_year": 2024,
+      "current_quarter": 1,
       "icon": "users",
       "icon_color": "#10b981",
       "unit_en": "people",
@@ -180,6 +182,8 @@ List all KPIs with optional place-based filtering. Returns all KPIs by default, 
 - `negative_change_color`: String - Hex color code for negative changes
 - `current_value`: String (nullable) - Current snapshot value as decimal string
 - `previous_value`: String (nullable) - Previous snapshot value as decimal string
+- `current_year`: Integer - Current year for the KPI (e.g., 2024)
+- `current_quarter`: Integer - Current quarter (1, 2, 3, or 4)
 - `icon`: String - Lucide icon name
 - `icon_color`: String - Hex color code for the icon (e.g., `"#10b981"`)
 - `unit_en`: String - Unit of measurement in English

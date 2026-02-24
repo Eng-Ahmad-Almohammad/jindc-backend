@@ -28,7 +28,6 @@ class IsOwnerOrReadOnly(permissions.BasePermission):
         obj: Any,
     ) -> bool:
         """Check if user is owner of the object or has read permission."""
-        print(obj.created_by)
         # Read permissions are allowed to any request,
         # so we'll always allow GET, HEAD or OPTIONS requests.
         if request.method in permissions.SAFE_METHODS:

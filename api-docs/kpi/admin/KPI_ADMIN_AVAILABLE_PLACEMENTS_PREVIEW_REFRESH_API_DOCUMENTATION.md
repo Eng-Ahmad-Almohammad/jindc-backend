@@ -878,8 +878,7 @@ fetch(`/api/v1/kpis/admin/${kpiId}/submit-to-workflow/`, {
 9. **Submit to Workflow**:
    - Endpoint: `POST /admin/<id>/submit-to-workflow/`
    - Handles both initial submission and resubmission
-   - Requires KPI ownership (`IsOwnerOrReadOnly`)
-   - Returns 201 with success detail message
+   - Returns 201 with a success detail message
 10. All responses are wrapped by middleware:
    - Success responses: `{success: true, data: ...}`
    - Error responses: `{success: false, error: ...}`

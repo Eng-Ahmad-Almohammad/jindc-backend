@@ -99,6 +99,8 @@ Retrieve a specific KPI by its ID. Uses cached DB values for fast response.
     "negative_change_color": "#ef4444",
     "current_value": "1000000.00",
     "previous_value": "950000.00",
+    "current_year": 2024,
+    "current_quarter": 1,
     "last_snapshot_date": "2024-01-01T00:00:00Z",
     "icon": "users",
     "icon_color": "#10b981",
@@ -149,6 +151,8 @@ Retrieve a specific KPI by its ID. Uses cached DB values for fast response.
 - `negative_change_color`: String - Hex color code for negative changes
 - `current_value`: String (nullable) - Current snapshot value as decimal string (read-only)
 - `previous_value`: String (nullable) - Previous snapshot value as decimal string
+- `current_year`: Integer - Current year for the KPI (e.g., 2024)
+- `current_quarter`: Integer - Current quarter (1, 2, 3, or 4)
 - `last_snapshot_date`: String (nullable) - ISO 8601 datetime of last snapshot (read-only)
 - `icon`: String - Lucide icon name
 - `icon_color`: String - Hex color code for the icon (e.g., `"#10b981"`)
@@ -256,6 +260,8 @@ Update a specific KPI. PUT requires all fields, PATCH allows partial updates.
   "icon_color": "#10b981",
   "unit_en": "people",
   "unit_ar": "أشخاص",
+  "current_year": 2024,
+  "current_quarter": 2,
   "previous_value": "900000.00",
   "placements": [
     {
@@ -366,6 +372,22 @@ Update a specific KPI. PUT requires all fields, PATCH allows partial updates.
   - Error codes:
     - `invalid_color`: "Color must be a valid hex color code (e.g., #ef4444)"
 
+- `current_year` (Integer)
+  - Required for PUT, optional for PATCH
+  - Current year for the KPI (e.g., 2024)
+  - Must be a valid integer
+  - Error codes:
+    - `required`: "This field is required." (PUT only)
+    - `invalid`: "A valid integer is required."
+
+- `current_quarter` (Integer)
+  - Required for PUT, optional for PATCH
+  - Current quarter (1, 2, 3, or 4)
+  - Must be one of: `1`, `2`, `3`, `4`
+  - Error codes:
+    - `required`: "This field is required." (PUT only)
+    - `invalid_choice`: "Invalid choice. Must be one of: 1, 2, 3, 4"
+
 - `previous_value` (Decimal/String)
   - Optional
   - Previous snapshot value for comparison
@@ -436,6 +458,8 @@ Same as create endpoint. See [KPI Admin List & Create API Documentation](./KPI_A
     "negative_change_color": "#ef4444",
     "current_value": "1000000.00",
     "previous_value": "900000.00",
+    "current_year": 2024,
+    "current_quarter": 2,
     "last_snapshot_date": "2024-01-01T00:00:00Z",
     "icon": "users",
     "icon_color": "#10b981",

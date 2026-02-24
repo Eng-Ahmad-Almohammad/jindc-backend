@@ -15,6 +15,7 @@ class DatasetAdminFilter(django_filters.FilterSet):
 
     Supported query params:
     - workflow_status: string (published, draft, submitted, under_review, rejected)
+    - parent_id: string (ContentNode ID) - Filter by the ContentNode (folder) the dataset is linked to
     """
 
     workflow_status = django_filters.ChoiceFilter(
@@ -28,6 +29,7 @@ class DatasetAdminFilter(django_filters.FilterSet):
         ],
     )
     has_node = django_filters.BooleanFilter(method="filter_has_node")
+    parent_id = django_filters.CharFilter(field_name="node__id", lookup_expr="exact")
     shared_with_user_id = django_filters.CharFilter(
         method="filter_shared_with_user_id",
     )
@@ -36,7 +38,7 @@ class DatasetAdminFilter(django_filters.FilterSet):
         """Meta options."""
 
         model = Dataset
-        fields = ["workflow_status", "has_node", "shared_with_user_id"]
+        fields = ["workflow_status", "has_node", "parent_id", "shared_with_user_id"]
 
     def filter_by_workflow_status(
         self: "DatasetAdminFilter",

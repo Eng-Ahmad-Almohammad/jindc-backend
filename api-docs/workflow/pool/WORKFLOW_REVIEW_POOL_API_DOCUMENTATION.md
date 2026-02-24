@@ -103,8 +103,13 @@ Retrieve all workflow instances available for review. Returns a paginated list o
   - Optional
   - Must be one of: `kpi`, `kpiwithtrends`, `dataset`, `dashboard`, `topic`, `section`, `folder`
   - Returns only workflow instances for the specified content type
+  - **For ContentNode types** (topic, section, folder): The filter checks both the ContentType model and the ContentNode's `type` field, allowing you to differentiate between topics, sections, and folders
+  - **For other types** (kpi, dataset, dashboard): The filter checks the ContentType model name
   - Example: `?content_type=kpi` - Get only KPI workflow instances
   - Example: `?content_type=dataset` - Get only Dataset workflow instances
+  - Example: `?content_type=topic` - Get only Topic workflow instances (ContentNode with type='topic')
+  - Example: `?content_type=section` - Get only Section workflow instances (ContentNode with type='section')
+  - Example: `?content_type=folder` - Get only Folder workflow instances (ContentNode with type='folder')
 
 - `search` (String)
   - Search in content names (name_en, name_ar)
@@ -127,9 +132,13 @@ Retrieve all workflow instances available for review. Returns a paginated list o
 - `GET /review-pool/` - Get first page (default limit)
 - `GET /review-pool/?limit=10&offset=0` - Get first 10 workflow instances
 - `GET /review-pool/?content_type=kpi` - Get only KPI workflow instances
+- `GET /review-pool/?content_type=topic` - Get only Topic workflow instances
+- `GET /review-pool/?content_type=section` - Get only Section workflow instances
+- `GET /review-pool/?content_type=folder` - Get only Folder workflow instances
 - `GET /review-pool/?search=population` - Search for content with "population" in name
 - `GET /review-pool/?submitted_by=01JDQKUSR0000000001` - Get instances submitted by specific user
 - `GET /review-pool/?content_type=kpi&search=population&limit=10` - Combine filters with pagination
+- `GET /review-pool/?content_type=topic&search=economic&limit=20` - Filter topics by search term
 
 **Response (200 OK) - With records:**
 
@@ -627,6 +636,51 @@ fetch("/api/v1/workflow/review-pool/?content_type=kpi", {
       console.error("Error:", data.error);
     }
   });
+
+// Get only Topic workflow instances
+fetch("/api/v1/workflow/review-pool/?content_type=topic", {
+  headers: {
+    Authorization: `Bearer ${token}`,
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Topic workflow instances:", data.data.results);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+
+// Get only Section workflow instances
+fetch("/api/v1/workflow/review-pool/?content_type=section", {
+  headers: {
+    Authorization: `Bearer ${token}`,
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Section workflow instances:", data.data.results);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+
+// Get only Folder workflow instances
+fetch("/api/v1/workflow/review-pool/?content_type=folder", {
+  headers: {
+    Authorization: `Bearer ${token}`,
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Folder workflow instances:", data.data.results);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
 ```
 
 ### 3. Search Review Pool by Content Name
@@ -769,6 +823,8 @@ fetch(`/api/v1/workflow/review-pool/${workflowInstanceId}/claim/`, {
   - **Type**: String
   - **Choices**: `"kpi"`, `"kpiwithtrends"`, `"dataset"`, `"dashboard"`, `"topic"`, `"section"`, `"folder"`
   - **Case-sensitive**: Yes
+  - **Special handling for ContentNode types**: For `topic`, `section`, and `folder`, the filter checks both the ContentType model (`contentnode`) and the ContentNode's `type` field, allowing proper differentiation between these three types
+  - **For other types**: Filters by ContentType model name directly (e.g., `kpi`, `dataset`, `dashboard`)
   - **Error codes**:
     - `invalid_choice`: "Invalid choice: {value}. Expected one of: kpi, kpiwithtrends, dataset, dashboard, topic, section, folder."
 
@@ -836,11 +892,14 @@ fetch(`/api/v1/workflow/review-pool/${workflowInstanceId}/claim/`, {
     - Workflow instances are ordered by creation date (newest first)
 
 11. **Filtering**: The list endpoint supports filtering by:
-    - `content_type` (String): Filter by content type (kpi, dataset, topic, etc.)
+    - `content_type` (String): Filter by content type (kpi, dataset, topic, section, folder, etc.)
+      - **For ContentNode types** (topic, section, folder): The filter checks both the ContentType model and the ContentNode's `type` field, allowing proper differentiation between these three types
+      - **For other types** (kpi, dataset, dashboard): The filter checks the ContentType model name directly
     - `search` (String): Search in content names (name_en, name_ar)
     - `submitted_by` (String, ULID): Filter by submitter user ID
     - Filters can be combined with each other and with pagination parameters
     - Example: `?content_type=kpi&search=population&submitted_by=01JDQKUSR0000000001&limit=10`
+    - Example: `?content_type=topic&search=economic&limit=20` - Filter topics by search term
 
 12. **Datetime Format**: All datetime fields are in ISO 8601 format (UTC).
 
@@ -851,9 +910,9 @@ fetch(`/api/v1/workflow/review-pool/${workflowInstanceId}/claim/`, {
     - KPI With Trends (`kpiwithtrends`)
     - Dataset (`dataset`)
     - Dashboard (`dashboard`)
-    - Topic (`topic`) - ContentNode with type='topic'
-    - Section (`section`) - ContentNode with type='section'
-    - Folder (`folder`) - ContentNode with type='folder'
+    - Topic (`topic`) - ContentNode with type='topic' (filtered by both ContentType model and ContentNode type field)
+    - Section (`section`) - ContentNode with type='section' (filtered by both ContentType model and ContentNode type field)
+    - Folder (`folder`) - ContentNode with type='folder' (filtered by both ContentType model and ContentNode type field)
 
 15. **Search Functionality**: The search filter dynamically searches across all content types. It searches in both `name_en` and `name_ar` fields of content objects.
 

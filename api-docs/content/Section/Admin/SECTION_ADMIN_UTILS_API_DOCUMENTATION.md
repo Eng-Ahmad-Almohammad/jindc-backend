@@ -92,21 +92,16 @@ No request body is required.
 
 #### Business Rules:
 
-1. **Ownership Requirement**:
-   - User must be the owner (creator) of the section
-   - Ownership is checked via `IsOwnerOrReadOnly` permission
-   - Error code: `permission_denied` if user is not the owner
-
-2. **Section State**:
+1. **Section State**:
    - Section must exist and not be archived
    - Section can be in `draft` state (no workflow instance) or returned to submitter (workflow status=`draft`)
 
-3. **Workflow Status Transitions**:
+2. **Workflow Status Transitions**:
    - **Initial submission**: Creates new workflow instance with status=`submitted`
    - **Resubmission**: Updates existing workflow instance from `draft` to `submitted`
    - Section cannot be submitted if already in `submitted`, `active`, `paused`, or `completed` status
 
-4. **Workflow Instance Creation**:
+3. **Workflow Instance Creation**:
    - Creates `WorkflowInstance` linked to the section
    - Creates `StepExecution` records for all workflow steps
    - Creates `ActionExecution` records for all actions
@@ -313,32 +308,28 @@ fetch(`/api/v1/content/admin/sections/${sectionId}/submit-to-workflow/`, {
 1. All datetime fields are in ISO 8601 format (UTC)
 2. Section IDs are ULIDs (Universally Unique Lexicographically Sortable Identifiers)
 3. The endpoint requires `EMPLOYEE` access context
-4. **Ownership Requirement**:
-   - Only the creator (owner) of the section can submit it to workflow
-   - Ownership is determined by the `created_by` field
-   - Permission check uses `IsOwnerOrReadOnly`
-5. **Workflow Status Transitions**:
+4. **Workflow Status Transitions**:
    - Initial submission: `draft` → `submitted`
    - Resubmission: `draft` (returned) → `submitted`
    - Cannot submit if status is `submitted`, `active`, `paused`, or `completed`
-6. **Workflow Instance Creation**:
+5. **Workflow Instance Creation**:
    - Creates frozen snapshots of workflow steps (`StepExecution`)
    - Creates frozen snapshots of actions (`ActionExecution`)
    - Ensures workflow versioning (workflow changes don't affect submitted sections)
-7. **Review Pool**:
+6. **Review Pool**:
    - After submission, section appears in the review pool
    - Reviewers with appropriate roles can claim and review the section
    - Section status changes to `active` when claimed
-8. **Return to Submitter**:
+7. **Return to Submitter**:
    - If section is returned to submitter, status becomes `draft`
    - Submitter can make corrections and resubmit using the same endpoint
    - Resubmission creates new workflow instance or updates existing one
-9. **Error Handling**:
+8. **Error Handling**:
    - 400 errors for validation issues (not found, already in workflow)
    - 403 errors for permission issues (not owner, missing permission)
    - 401 errors for authentication issues
-10. All responses are wrapped by middleware:
+9. All responses are wrapped by middleware:
     - Success responses: `{success: true, data: ...}`
     - Error responses: `{success: false, error: ...}`
-11. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
-12. The endpoint returns 201 Created status code on successful submission
+10. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
+11. The endpoint returns 201 Created status code on successful submission

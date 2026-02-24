@@ -41,15 +41,17 @@ class WorkflowReviewPoolFilter(django_filters.FilterSet):
     """Filters for review pool endpoint.
 
     Supported query params:
-    - content_type: string (optional) - Filter by content type (e.g., 'kpi', 'dataset')
+    - content_type: string (optional) - Filter by content type (e.g., 'kpi', 'dataset', 'topic', 'section', 'folder')
     - search: string (optional) - Search in content names (name_en, name_ar)
     - submitted_by: string (optional) - Filter by submitter user ID (ULID)
     """
 
     content_type = django_filters.ChoiceFilter(
-        field_name="content_type__model",
+        method="filter_content_type",
         choices=ContentTypeChoices.choices,
-        help_text=_("Filter by content type (e.g., 'kpi', 'dataset', 'dashboard')"),
+        help_text=_(
+            "Filter by content type (e.g., 'kpi', 'dataset', 'dashboard', 'topic', 'section', 'folder')",
+        ),
     )
     search = django_filters.CharFilter(
         method="filter_search",
@@ -108,6 +110,59 @@ class WorkflowReviewPoolFilter(django_filters.FilterSet):
             pass
 
         return content_type_models
+
+    def filter_content_type(
+        self: "WorkflowReviewPoolFilter",
+        queryset: QuerySet[WorkflowInstance],
+        name: str,
+        value: str,
+    ) -> QuerySet[WorkflowInstance]:
+        """Filter by content type, handling ContentNode types (topic, section, folder) specially.
+
+        For ContentNode types, filters by both content_type.model == 'contentnode'
+        and the ContentNode's type field. For other types, filters by content_type.model.
+
+        Args:
+            queryset: The WorkflowInstance queryset to filter
+            name: The filter field name (unused)
+            value: The content type choice value (e.g., 'kpi', 'topic', 'section', 'folder')
+
+        Returns:
+            Filtered queryset
+        """
+        if not value:
+            return queryset
+
+        from django.contrib.contenttypes.models import ContentType
+
+        # ContentNode types need special handling
+        if value in [
+            ContentTypeChoices.TOPIC,
+            ContentTypeChoices.SECTION,
+            ContentTypeChoices.FOLDER,
+        ]:
+            # Get ContentNode ContentType
+            try:
+                from content.models import ContentNode
+
+                contentnode_ct = ContentType.objects.get_for_model(ContentNode)
+                # Filter by ContentType and ContentNode type field
+                # We need to join with ContentNode to check its type field
+                node_type = value  # 'topic', 'section', or 'folder'
+                matching_ids = ContentNode.objects.filter(type=node_type).values_list(
+                    "id",
+                    flat=True,
+                )
+                return queryset.filter(
+                    content_type=contentnode_ct,
+                    object_id__in=[str(obj_id) for obj_id in matching_ids],
+                )
+            except ImportError:
+                # ContentNode not available, return empty queryset
+                return queryset.none()
+
+        # For other content types, filter by content_type.model
+        return queryset.filter(content_type__model=value)
 
     def _search_model_by_name(
         self: "WorkflowReviewPoolFilter",

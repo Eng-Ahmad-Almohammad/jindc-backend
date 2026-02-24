@@ -399,7 +399,6 @@ class HasAccessContext(permissions.BasePermission):
         Args:
             required_context: Required access context ("CITIZEN" or "EMPLOYEE")
         """
-        print(required_context)
         if required_context not in ("CITIZEN", "EMPLOYEE"):
             raise ValueError(
                 f"Invalid access context: {required_context}. Must be 'CITIZEN' or 'EMPLOYEE'",

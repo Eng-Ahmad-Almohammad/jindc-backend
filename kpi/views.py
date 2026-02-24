@@ -33,7 +33,11 @@ from workflow.services import (
     create_kpi_with_trends_version_for_update,
     submit_content_to_workflow,
 )
-from workflow.utils import get_latest_published_versions, get_workflow_instance_for_content
+from workflow.utils import (
+    check_active_workflow_in_version_chain,
+    get_latest_published_versions,
+    get_workflow_instance_for_content,
+)
 
 from .filters import (
     GovernorateKPIAdminFilter,
@@ -42,7 +46,6 @@ from .filters import (
     KPIFilter,
     KPIWithTrendsAdminFilter,
 )
-from .permissions import IsOwnerOrReadOnly
 from .serializers import KPIWithTrendsPublicSerializer  # noqa: F401
 from .serializers import TopicsPublicResponseSerializer  # noqa: F401
 from .serializers import (  # noqa: F401
@@ -273,7 +276,6 @@ class KPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                     "kpi.kpi.write_kpi",
                     access_context="EMPLOYEE",
                 ),
-                IsOwnerOrReadOnly(),
             ]
         # For any other action (including destroy), deny access
         return super().get_permissions()
@@ -351,16 +353,20 @@ class KPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
         *args: object,
         **kwargs: object,
     ) -> Response:
-        """Delete KPI only when workflow is in draft or not created."""
+        """Delete KPI only when workflow is in draft or not created.
+
+        Prevents deletion of published versions if any version in the chain
+        is submitted, active, or paused.
+        """
         instance = self.get_object()
         workflow_instance = get_workflow_instance_for_content(KPI, str(instance.id))
 
+        # Check if this specific instance is in active workflow
         if workflow_instance and workflow_instance.status in [
             WorkflowExecutionStatusChoices.SUBMITTED,
             WorkflowExecutionStatusChoices.ACTIVE,
             WorkflowExecutionStatusChoices.PAUSED,
         ]:
-
             raise ValidationError(
                 _(
                     "Cannot delete KPI while it is in workflow review. "
@@ -368,13 +374,21 @@ class KPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                 ),
                 code="workflow_active",
             )
-            # if workflow_instance.status == WorkflowExecutionStatusChoices.COMPLETED:
-            #     raise ValidationError(
-            #         _(
-            #             "Cannot delete published KPI. Archive it or create a new version instead.",
-            #         ),
-            #         code="workflow_completed",
-            #     )
+
+        # If this is a published version, check if any version in chain is under review
+        if (
+            workflow_instance
+            and workflow_instance.status == WorkflowExecutionStatusChoices.COMPLETED
+        ):
+            blocking_instance = check_active_workflow_in_version_chain(instance)
+            if blocking_instance:
+                raise ValidationError(
+                    _(
+                        "Cannot delete published KPI version while a newer version "
+                        "is in workflow review. Cancel or withdraw the newer version's workflow first.",
+                    ),
+                    code="active_version_in_chain",
+                )
 
         return super().destroy(request, *args, **kwargs)
 
@@ -406,7 +420,6 @@ class GovernorateKPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView)
                     "kpi.kpi.write_kpi",
                     access_context="EMPLOYEE",
                 ),
-                IsOwnerOrReadOnly(),
             ]
         return super().get_permissions()
 
@@ -451,7 +464,6 @@ class KPISubmitToWorkflowView(APIView):
                 "kpi.kpi.write_kpi",
                 access_context="EMPLOYEE",
             ),
-            IsOwnerOrReadOnly(),
         ]
 
     def post(self: "KPISubmitToWorkflowView", request: Request, id: str) -> Response:
@@ -486,7 +498,6 @@ class KPIWithTrendsSubmitToWorkflowView(APIView):
                 "kpi.kpiwithtrends.write_kpiwithtrends",
                 access_context="EMPLOYEE",
             ),
-            IsOwnerOrReadOnly(),
         ]
 
     def post(
@@ -984,7 +995,6 @@ class KPIWithTrendsAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                     "kpi.kpiwithtrends.write_kpiwithtrends",
                     access_context="EMPLOYEE",
                 ),
-                IsOwnerOrReadOnly(),
             ]
         # For any other action, deny access
         return super().get_permissions()
@@ -1070,13 +1080,18 @@ class KPIWithTrendsAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
         *args: object,
         **kwargs: object,
     ) -> Response:
-        """Delete KPI With Trends only when workflow is in draft or not created."""
+        """Delete KPI With Trends only when workflow is in draft or not created.
+
+        Prevents deletion of published versions if any version in the chain
+        is submitted, active, or paused.
+        """
         instance = self.get_object()
         workflow_instance = get_workflow_instance_for_content(
             KPIWithTrends,
             str(instance.id),
         )
 
+        # Check if this specific instance is in active workflow
         if workflow_instance and workflow_instance.status in [
             WorkflowExecutionStatusChoices.SUBMITTED,
             WorkflowExecutionStatusChoices.ACTIVE,
@@ -1089,6 +1104,21 @@ class KPIWithTrendsAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                 ),
                 code="workflow_active",
             )
+
+        # If this is a published version, check if any version in chain is under review
+        if (
+            workflow_instance
+            and workflow_instance.status == WorkflowExecutionStatusChoices.COMPLETED
+        ):
+            blocking_instance = check_active_workflow_in_version_chain(instance)
+            if blocking_instance:
+                raise ValidationError(
+                    _(
+                        "Cannot delete published KPI With Trends version while a newer version "
+                        "is in workflow review. Cancel or withdraw the newer version's workflow first.",
+                    ),
+                    code="active_version_in_chain",
+                )
 
         return super().destroy(request, *args, **kwargs)
 
