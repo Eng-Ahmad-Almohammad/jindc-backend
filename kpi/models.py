@@ -113,11 +113,15 @@ class KPI(MultiLangMixin, BaseModel):
     current_year = models.IntegerField(
         _("Current Year"),
         help_text=_("Current year for the KPI (e.g., 2024)"),
+        null=True,
+        blank=True,
     )
     current_quarter = models.IntegerField(
         _("Current Quarter"),
         choices=[(1, "1"), (2, "2"), (3, "3"), (4, "4")],
         help_text=_("Current quarter (1, 2, 3, or 4)"),
+        null=True,
+        blank=True,
     )
 
     # Content versioning

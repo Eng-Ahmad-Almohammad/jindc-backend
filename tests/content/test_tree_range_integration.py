@@ -946,7 +946,8 @@ def dashboard_topic(topic):
     return Dashboard.objects.create(
         content_type=contentnode_ct,
         object_id=str(topic.id),
-        superset_dashboard_id="dashboard-1",
+        superset_dashboard_id_en="dashboard-1",
+        superset_dashboard_id_ar="dashboard-1-ar",
         name_en="Topic Dashboard",
         name_ar="لوحة الموضوع",
         is_published=True,
@@ -962,7 +963,8 @@ def dashboard_section(section):
     return Dashboard.objects.create(
         content_type=contentnode_ct,
         object_id=str(section.id),
-        superset_dashboard_id="dashboard-2",
+        superset_dashboard_id_en="dashboard-2",
+        superset_dashboard_id_ar="dashboard-2-ar",
         name_en="Section Dashboard",
         name_ar="لوحة القسم",
         is_published=True,
@@ -978,7 +980,8 @@ def unpublished_dashboard(topic):
     return Dashboard.objects.create(
         content_type=contentnode_ct,
         object_id=str(topic.id),
-        superset_dashboard_id="dashboard-unpublished",
+        superset_dashboard_id_en="dashboard-unpublished",
+        superset_dashboard_id_ar="dashboard-unpublished-ar",
         name_en="Unpublished Dashboard",
         name_ar="لوحة غير منشورة",
         is_published=False,

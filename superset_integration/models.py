@@ -267,18 +267,32 @@ class DatasetConfiguration(BaseModel):
 class Dashboard(MultiLangMixin, BaseModel):
     """Dashboards fetched from Superset."""
 
-    superset_dashboard_id = models.CharField(
-        _("Superset Dashboard ID"),
+    superset_dashboard_id_en = models.CharField(
+        _("Superset Dashboard ID (English)"),
         max_length=100,
         unique=False,
     )
-    embed_uuid = models.CharField(
-        _("Embed UUID"),
+    superset_dashboard_id_ar = models.CharField(
+        _("Superset Dashboard ID (Arabic)"),
+        max_length=100,
+        unique=False,
+        help_text=_("Optional Arabic dashboard ID for multilingual support"),
+    )
+    embed_uuid_en = models.CharField(
+        _("Embed UUID (English)"),
         max_length=255,
         unique=False,
         blank=True,
         null=True,
-        help_text=_("Superset embed UUID for embedding"),
+        help_text=_("Superset embed UUID for embedding (English)"),
+    )
+    embed_uuid_ar = models.CharField(
+        _("Embed UUID (Arabic)"),
+        max_length=255,
+        unique=False,
+        blank=True,
+        null=True,
+        help_text=_("Superset embed UUID for embedding (Arabic)"),
     )
     previous_version = models.ForeignKey(
         "self",
@@ -347,7 +361,7 @@ class Dashboard(MultiLangMixin, BaseModel):
 
     def __str__(self: "Dashboard") -> str:
         """Return string representation."""
-        return f"{self.superset_dashboard_id} - {self.name_en}"
+        return f"{self.superset_dashboard_id_en} - {self.name_en}"
 
     @property
     def is_published(self: "Dashboard") -> bool:

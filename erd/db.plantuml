@@ -182,7 +182,8 @@ package "Superset Integration App" {
     ' Dashboards
     class Dashboard {
         +id: ULID
-        +superset_dashboard_id: str (unique)
+        +superset_dashboard_id_en: str (unique)
+        +superset_dashboard_id_ar: str (unique, nullable)
         +embed_uuid: str (unique, nullable)
         +name_en: str
         +name_ar: str

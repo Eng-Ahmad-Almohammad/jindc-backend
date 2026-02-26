@@ -926,24 +926,54 @@ def validate_dashboard_publish_uniqueness(dashboard: Dashboard) -> None:
             id=dashboard.previous_version_id,
         )
 
-    if published_dashboards.filter(
-        superset_dashboard_id=dashboard.superset_dashboard_id,
-    ).exists():
+    # Check for conflicts with English dashboard ID
+    if (
+        dashboard.superset_dashboard_id_en
+        and published_dashboards.filter(
+            superset_dashboard_id_en=dashboard.superset_dashboard_id_en,
+        ).exists()
+    ):
         raise ValidationError(
             _(
-                "Another published dashboard already uses this Superset dashboard ID.",
+                "Another published dashboard already uses this Superset dashboard ID (English).",
+            ),
+            code="duplicate_published_superset_dashboard_id",
+        )
+    # Check for conflicts with Arabic dashboard ID
+    if (
+        dashboard.superset_dashboard_id_ar
+        and published_dashboards.filter(
+            superset_dashboard_id_ar=dashboard.superset_dashboard_id_ar,
+        ).exists()
+    ):
+        raise ValidationError(
+            _(
+                "Another published dashboard already uses this Superset dashboard ID (Arabic).",
             ),
             code="duplicate_published_superset_dashboard_id",
         )
 
+    # Check conflicts for English embed UUID
     if (
-        dashboard.embed_uuid
+        dashboard.embed_uuid_en
         and published_dashboards.filter(
-            embed_uuid=dashboard.embed_uuid,
+            embed_uuid_en=dashboard.embed_uuid_en,
         ).exists()
     ):
         raise ValidationError(
-            _("Another published dashboard already uses this embed UUID."),
+            _("Another published dashboard already uses this embed UUID (English)."),
+            code="duplicate_published_embed_uuid",
+        )
+
+    # Check conflicts for Arabic embed UUID
+    if (
+        dashboard.embed_uuid_ar
+        and published_dashboards.filter(
+            embed_uuid_ar=dashboard.embed_uuid_ar,
+        ).exists()
+    ):
+        raise ValidationError(
+            _("Another published dashboard already uses this embed UUID (Arabic)."),
             code="duplicate_published_embed_uuid",
         )
 
@@ -977,7 +1007,8 @@ def _build_dashboard_payload_from_instance(
         "name_ar": instance.name_ar,
         "description_en": instance.description_en,
         "description_ar": instance.description_ar,
-        "superset_dashboard_id": instance.superset_dashboard_id,
+        "superset_dashboard_id_en": instance.superset_dashboard_id_en,
+        "superset_dashboard_id_ar": instance.superset_dashboard_id_ar,
         "entity_id": instance.object_id,
         "shared_with_users": list(
             instance.shared_with_users.values_list("id", flat=True),
@@ -1002,7 +1033,8 @@ def create_dashboard_version_for_update(
     payload = _build_dashboard_payload_from_instance(instance)
     payload.update(validated_data)
     payload.setdefault("entity_id", instance.object_id)
-    payload.setdefault("superset_dashboard_id", instance.superset_dashboard_id)
+    payload.setdefault("superset_dashboard_id_en", instance.superset_dashboard_id_en)
+    payload.setdefault("superset_dashboard_id_ar", instance.superset_dashboard_id_ar)
     shared_with_users = payload.get("shared_with_users")
     if isinstance(shared_with_users, list) and shared_with_users:
         first_item = shared_with_users[0]
@@ -1034,13 +1066,15 @@ def create_dashboard_version_for_update(
     new_dashboard.previous_version = instance
     new_dashboard.version_number = instance.version_number + 1
     new_dashboard.is_archived = False
-    new_dashboard.embed_uuid = instance.embed_uuid
+    new_dashboard.embed_uuid_en = instance.embed_uuid_en
+    new_dashboard.embed_uuid_ar = instance.embed_uuid_ar
     new_dashboard.save(
         update_fields=[
             "previous_version",
             "version_number",
             "is_archived",
-            "embed_uuid",
+            "embed_uuid_en",
+            "embed_uuid_ar",
         ],
     )
 

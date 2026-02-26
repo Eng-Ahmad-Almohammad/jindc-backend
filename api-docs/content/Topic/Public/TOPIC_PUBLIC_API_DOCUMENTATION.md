@@ -554,7 +554,8 @@ Get the full content hierarchy (all topics) or a sub-tree starting from a specif
   - `id`: String (ULID) - Dashboard identifier
   - `name_en`: String - Dashboard name in English
   - `name_ar`: String - Dashboard name in Arabic
-  - `superset_dashboard_id`: String - Superset dashboard ID
+  - `superset_dashboard_id_en`: String - Superset dashboard ID
+  - `superset_dashboard_id_ar`: String - Superset dashboard ID
   - `is_published`: Boolean - Always `true` (only published dashboards are returned)
 
 **Error Responses:**

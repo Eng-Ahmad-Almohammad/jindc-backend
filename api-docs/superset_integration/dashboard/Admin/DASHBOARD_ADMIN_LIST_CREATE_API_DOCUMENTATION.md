@@ -176,8 +176,10 @@ List all dashboards with pagination, filtering, and search capabilities. Returns
         "name_ar": "لوحة معلومات السكان",
         "description_en": "Dashboard showing population statistics",
         "description_ar": "لوحة معلومات تعرض إحصائيات السكان",
-        "superset_dashboard_id": "123",
-        "embed_uuid": "abc123-def456-ghi789",
+        "superset_dashboard_id_en": "123",
+        "superset_dashboard_id_ar": null,
+        "embed_uuid_en": "abc123-def456-ghi789",
+        "embed_uuid_ar": "abc123-def456-ghi789",
         "status": "draft",
         "created_by": {
           "id": "user123",
@@ -213,8 +215,10 @@ List all dashboards with pagination, filtering, and search capabilities. Returns
   - `name_ar`: String - Dashboard name in Arabic
   - `description_en`: String (nullable) - Dashboard description in English
   - `description_ar`: String (nullable) - Dashboard description in Arabic
-  - `superset_dashboard_id`: String - ID of the Superset dashboard
-  - `embed_uuid`: String (nullable) - Superset embed UUID for embedding the dashboard
+  - `superset_dashboard_id_en`: String - ID of the Superset dashboard (English)
+  - `superset_dashboard_id_ar`: String (nullable) - ID of the Superset dashboard (Arabic, optional)
+  - `embed_uuid_en`: String (nullable) - Superset embed UUID for embedding the dashboard
+  - `embed_uuid_ar`: String (nullable) - Superset embed UUID for embedding the dashboard
   - `status`: String - Dashboard workflow status:
     - `"draft"` when Dashboard has no workflow instance or was returned to submitter
     - `"submitted"` when waiting for claim
@@ -247,7 +251,7 @@ List all dashboards with pagination, filtering, and search capabilities. Returns
 
 **Permission:** `superset_integration.dashboard.write_dashboard` with `EMPLOYEE` access context
 
-Create a new Dashboard with a section placement. The system will automatically enable embedding in Superset and fetch dashboard details if `superset_dashboard_id` is provided.
+Create a new Dashboard with a section placement. The system will automatically enable embedding in Superset and fetch dashboard details if `superset_dashboard_id_en` is provided.
 
 **Request Body:**
 
@@ -257,7 +261,8 @@ Create a new Dashboard with a section placement. The system will automatically e
   "name_ar": "لوحة معلومات السكان",
   "description_en": "Dashboard showing population statistics",
   "description_ar": "لوحة معلومات تعرض إحصائيات السكان",
-  "superset_dashboard_id": "123",
+  "superset_dashboard_id_en": "123",
+  "superset_dashboard_id_ar": null,
   "entity_id": "01JDQKSECTION0000000001",
   "shared_with_users": []
 }
@@ -283,7 +288,7 @@ Create a new Dashboard with a section placement. The system will automatically e
 
   - Optional
   - Maximum length: 255 characters
-  - If not provided and `superset_dashboard_id` is provided, will be auto-filled from Superset dashboard title
+  - If not provided and `superset_dashboard_id_en` is provided, will be auto-filled from Superset dashboard title
   - Error codes:
     - `max_length`: "Ensure this field has no more than 255 characters."
 
@@ -291,7 +296,7 @@ Create a new Dashboard with a section placement. The system will automatically e
 
   - Optional
   - Maximum length: 255 characters
-  - If not provided and `superset_dashboard_id` is provided, will default to `name_en`
+  - If not provided and `superset_dashboard_id_en` is provided, will default to `name_en`
   - Error codes:
     - `max_length`: "Ensure this field has no more than 255 characters."
 
@@ -309,15 +314,27 @@ Create a new Dashboard with a section placement. The system will automatically e
   - Error codes:
     - `max_length`: "Ensure this field has no more than 1000 characters."
 
-- `superset_dashboard_id` (String)
+- `superset_dashboard_id_en` (String, required)
 
-  - Optional
+  - Required
   - Must be a valid integer (Superset dashboard ID)
   - Dashboard must exist in Superset
-  - Must be unique among published dashboards (no other published dashboard can use the same `superset_dashboard_id`)
-  - If provided, the system will:
+  - Must be unique among published dashboards (no other published dashboard can use the same `superset_dashboard_id_en`)
+  - The system will:
     - Validate the dashboard exists in Superset
     - Enable embedding and generate `embed_uuid`
+  - Error codes:
+    - `required`: "This field is required."
+    - `invalid`: "Dashboard ID must be a valid integer." or "Dashboard not found in Superset" or "Another published dashboard already uses this Superset dashboard ID."
+
+- `superset_dashboard_id_ar` (String, optional)
+
+  - Optional
+  - Must be a valid integer (Superset dashboard ID) if provided
+  - Dashboard must exist in Superset
+  - Must be unique among published dashboards (no other published dashboard can use the same `superset_dashboard_id_ar`)
+  - Error codes:
+    - `invalid`: "Dashboard ID must be a valid integer." or "Dashboard not found in Superset" or "Another published dashboard already uses this Superset dashboard ID."
     - Auto-fill `name_en` and `name_ar` if not provided
   - Error codes:
     - `invalid`: "Dashboard ID must be a valid integer." or "Dashboard not found in Superset" or "Another published dashboard already uses this Superset dashboard ID."
@@ -340,14 +357,14 @@ Create a new Dashboard with a section placement. The system will automatically e
 
 2. **Superset Integration**:
 
-   - If `superset_dashboard_id` is provided:
+   - If `superset_dashboard_id_en` is provided:
      - System validates the dashboard exists in Superset
      - System enables embedding and generates `embed_uuid`
      - System auto-fills `name_en` from Superset dashboard title if not provided
      - System auto-fills `name_ar` from `name_en` if not provided
 
 3. **Published Uniqueness**:
-   - No two published dashboards can have the same `superset_dashboard_id`
+   - No two published dashboards can have the same `superset_dashboard_id_en` or `superset_dashboard_id_ar`
    - This check is performed during creation and update
 
 4. **User Sharing**:
@@ -366,8 +383,10 @@ Create a new Dashboard with a section placement. The system will automatically e
     "name_ar": "لوحة معلومات السكان",
     "description_en": "Dashboard showing population statistics",
     "description_ar": "لوحة معلومات تعرض إحصائيات السكان",
-    "superset_dashboard_id": "123",
-    "embed_uuid": "abc123-def456-ghi789",
+    "superset_dashboard_id_en": "123",
+  "superset_dashboard_id_ar": null,
+    "embed_uuid_en": "abc123-def456-ghi789",
+    "embed_uuid_ar": "abc123-def456-ghi789",
     "status": "draft",
     "created_by": {
       "id": "user123",
@@ -473,7 +492,7 @@ Create a new Dashboard with a section placement. The system will automatically e
     "type": "validation_error",
     "errors": [
       {
-        "attr": "superset_dashboard_id",
+        "attr": "superset_dashboard_id_en",
         "code": "invalid",
         "detail": "Another published dashboard already uses this Superset dashboard ID."
       }
@@ -624,7 +643,8 @@ const dashboardData = {
   name_ar: "لوحة معلومات السكان",
   description_en: "Dashboard showing population statistics",
   description_ar: "لوحة معلومات تعرض إحصائيات السكان",
-  superset_dashboard_id: "123",
+  superset_dashboard_id_en: "123",
+  superset_dashboard_id_ar: null,
   entity_id: "01JDQKSECTION0000000001",
   shared_with_users: [],
 };
@@ -650,10 +670,10 @@ fetch("/api/v1/superset/admin/dashboards/", {
 ### 7. Create Dashboard with Auto-filled Names
 
 ```javascript
-// Only provide superset_dashboard_id and entity_id
+// Only provide superset_dashboard_id_en and entity_id
 // System will auto-fill name_en and name_ar from Superset
 const dashboardData = {
-  superset_dashboard_id: "123",
+  superset_dashboard_id_en: "123",
   entity_id: "01JDQKSECTION0000000001",
 };
 
@@ -689,8 +709,9 @@ fetch("/api/v1/superset/admin/dashboards/", {
 6. Dashboard placement is restricted to sections only (`entity_type` must be `"section"`)
 7. Each section can have only one dashboard (one-to-one relationship)
 8. The section must be published before a dashboard can be created on it
-9. `superset_dashboard_id` must be unique among published dashboards
-10. If `superset_dashboard_id` is provided, the system automatically enables embedding and generates `embed_uuid`
+9. `superset_dashboard_id_en` is required and must be unique among published dashboards
+10. `superset_dashboard_id_ar` is optional and must be unique among published dashboards if provided
+11. If `superset_dashboard_id_en` is provided, the system automatically enables embedding and generates `embed_uuid`
 11. `workflow_status` filter values:
     - `published`: completed workflow
     - `draft`: no workflow instance OR returned to submitter
