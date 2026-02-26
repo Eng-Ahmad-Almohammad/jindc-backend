@@ -937,9 +937,17 @@ class ContentTreeSerializer(serializers.ModelSerializer):
 
     def get_sections(self: "ContentTreeSerializer", obj: ContentNode) -> list:
         """Get nested sections with their folders, datasets, dashboards, and metadata."""
-        from superset_integration.models import Dashboard
+        from superset_integration.models import Dashboard, Dataset
 
-        sections = obj.children.filter(type="section").prefetch_related(
+        # Only include latest published section versions for this topic
+        sections_qs = ContentNode.objects.filter(
+            parent=obj,
+            type="section",
+            is_archived=False,
+        )
+        sections = get_latest_published_versions(
+            ContentNode, sections_qs,
+        ).prefetch_related(
             "children__datasets",
             "section_meta",
         )
@@ -972,7 +980,10 @@ class ContentTreeSerializer(serializers.ModelSerializer):
                                 "superset_dataset_id": dataset.superset_dataset_id,
                                 "is_published": dataset.is_published,
                             }
-                            for dataset in folder.datasets.all()
+                            for dataset in get_latest_published_versions(
+                                Dataset,
+                                folder.datasets.all(),
+                            )
                         ],
                         "dashboards": [
                             _serialize_dashboard(dashboard)
@@ -984,7 +995,15 @@ class ContentTreeSerializer(serializers.ModelSerializer):
                             )
                         ],
                     }
-                    for folder in section.children.filter(type="folder")
+                    # Only include latest published folder versions under each section
+                    for folder in get_latest_published_versions(
+                        ContentNode,
+                        ContentNode.objects.filter(
+                            parent=section,
+                            type="folder",
+                            is_archived=False,
+                        ),
+                    )
                 ],
                 "dashboards": [
                     _serialize_dashboard(dashboard)
@@ -1217,7 +1236,16 @@ class ContentTreeRangeSerializer(serializers.ModelSerializer):
             if 2 < from_level or 2 > to_level:
                 return []
 
-            sections = obj.children.filter(type="section").prefetch_related(
+            # Only include latest published section versions for this topic
+            sections_qs = ContentNode.objects.filter(
+                parent=obj,
+                type="section",
+                is_archived=False,
+            )
+            sections = get_latest_published_versions(
+                ContentNode,
+                sections_qs,
+            ).prefetch_related(
                 "children__datasets",
                 "section_meta",
             )
@@ -1271,7 +1299,15 @@ class ContentTreeRangeSerializer(serializers.ModelSerializer):
         from_level = self.context.get("from_level", 1)
         to_level = self.context.get("to_level", 4)
 
-        folders = section.children.filter(type="folder")
+        # Only include latest published folder versions under each section
+        folders = get_latest_published_versions(
+            ContentNode,
+            ContentNode.objects.filter(
+                parent=section,
+                type="folder",
+                is_archived=False,
+            ),
+        )
         return [
             {
                 "id": folder.id,
@@ -1323,6 +1359,9 @@ class ContentTreeRangeSerializer(serializers.ModelSerializer):
 
     def _get_datasets(self: "ContentTreeRangeSerializer", folder: ContentNode) -> list:
         """Get datasets for a folder (level 4)."""
+        from superset_integration.models import Dataset
+
+        datasets = get_latest_published_versions(Dataset, folder.datasets.all())
         return [
             {
                 "id": dataset.id,
@@ -1331,7 +1370,7 @@ class ContentTreeRangeSerializer(serializers.ModelSerializer):
                 "superset_dataset_id": dataset.superset_dataset_id,
                 "is_published": dataset.is_published,
             }
-            for dataset in folder.datasets.all()
+            for dataset in datasets
         ]
 
     def _get_section_dashboards(
