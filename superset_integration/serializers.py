@@ -893,7 +893,7 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
         self: "DashboardCreateUpdateSerializer",
         attrs: dict,
     ) -> dict:
-        """Validate entity_id is a section and enforce one-to-one relationships."""
+        """Validate entity_id is a section and that the section is published."""
         entity_id = attrs.get("entity_id")
         is_create = self.instance is None
         is_partial_update = self.instance is not None and self.partial
@@ -953,40 +953,6 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
         # Store entity info in attrs for use in create/update
         attrs["_entity"] = entity
         attrs["_content_type"] = content_type
-
-        # Validation: One-to-one relationship - each section can have only one dashboard
-        existing_dashboard = (
-            Dashboard.objects.filter(
-                content_type=content_type,
-                object_id=str(entity.id),
-                is_archived=False,
-            )
-            .exclude(id=self.instance.id if self.instance else None)
-            .first()
-        )
-
-        if existing_dashboard:
-            allow_entity_conflict_for_version = self.context.get(
-                "allow_entity_conflict_for_version",
-                False,
-            )
-            source_dashboard_id = self.context.get("source_dashboard_id")
-            if (
-                allow_entity_conflict_for_version
-                and source_dashboard_id
-                and str(existing_dashboard.id) == str(source_dashboard_id)
-            ):
-                return attrs
-            raise serializers.ValidationError(
-                {
-                    "entity_id": [
-                        _(
-                            "This section already has a dashboard. "
-                            "Each section can only have one dashboard.",
-                        ),
-                    ],
-                },
-            )
 
         return attrs
 

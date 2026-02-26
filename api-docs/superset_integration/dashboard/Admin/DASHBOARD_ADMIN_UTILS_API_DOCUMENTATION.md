@@ -237,8 +237,8 @@ Get all available sections (sections without dashboards) that are published. Ret
    - Uses `get_latest_published_versions` to filter for latest published versions
 
 2. **Available Sections**:
-   - Returns sections that don't have a dashboard yet
-   - Excludes sections that already have a dashboard (one-to-one relationship)
+   - Returns all published sections (`is_published=True`)
+   - Each section is marked as `available: true` (multiple dashboards per section are allowed)
 
 3. **Search Filtering**:
    - If `search` parameter is provided, filters sections where `name_en` or `name_ar` contains the search term (case-insensitive, partial match)
@@ -614,8 +614,8 @@ if (createData.success) {
    - Used in dashboard creation wizard
    - Dashboard data comes directly from Superset API (not from local database)
 5. **Available Sections Endpoint**:
-   - Returns only published sections that don't have a dashboard yet
-   - Each section can have only one dashboard (one-to-one relationship)
+   - Returns only published sections
+   - Multiple dashboards can be created per section
    - Search is case-insensitive and performs partial matching
 6. **Submit to Workflow Endpoint**:
    - Handles both initial submission and resubmission
