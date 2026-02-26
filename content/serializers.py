@@ -701,11 +701,9 @@ class ContentNodeCreateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"type": [_("Cannot change the type of an existing content node.")]},
             )
-
         # Validate hierarchy constraints based on node type
         if node_type:
             self._validate_hierarchy_by_type(node_type, parent, parent_in_attrs)
-
         # Validate name uniqueness per type
         # Only validate on creation, or on update if names are actually changing
         should_validate_uniqueness = node_type and (
@@ -715,7 +713,6 @@ class ContentNodeCreateSerializer(serializers.ModelSerializer):
         )
         if should_validate_uniqueness:
             self._validate_name_uniqueness(node_type, name_en, name_ar, attrs)
-
         return attrs
 
     def create(

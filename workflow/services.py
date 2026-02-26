@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from django.contrib.contenttypes.models import ContentType
@@ -11,7 +12,10 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError
 
 from content.models import ContentNode, Governorate, MainPage, SectionMetadata, TopicMetadata
+from identity.models import User
 from kpi.models import KPI, KPIPlacement, KPIWithTrends, KPIWithTrendsPlacement
+from notifications.models import NotificationType
+from notifications.services import create_bulk_notifications, create_notification
 from superset_integration.models import Dashboard, Dataset
 from workflow.models import (
     Action,
@@ -33,6 +37,56 @@ from workflow.utils import (
     get_workflow_for_model,
     get_workflow_instance_for_content,
 )
+
+logger = logging.getLogger(__name__)
+
+
+def _create_workflow_notification(
+    *,
+    user: Any | None = None,
+    users: list[User] | None = None,
+    notification_type: str,
+    workflow_instance: WorkflowInstance,
+    metadata: dict[str, Any] | None = None,
+) -> None:
+    """Create workflow notification without interrupting workflow flow.
+
+    Can notify a single user or multiple users (bulk).
+    If both user and users are provided, users takes precedence.
+    """
+    target_users: list[User] = []
+    if users:
+        target_users = [u for u in users if u and u.is_active]
+    elif user and user.is_active:
+        target_users = [user]
+
+    if not target_users:
+        return
+
+    try:
+        if len(target_users) == 1:
+            create_notification(
+                user=target_users[0],
+                notification_type=notification_type,
+                related_object=workflow_instance,
+                metadata=metadata or {},
+                template_context={"workflow_instance": workflow_instance},
+            )
+        else:
+            create_bulk_notifications(
+                users=target_users,
+                notification_type=notification_type,
+                related_object=workflow_instance,
+                metadata=metadata or {},
+                template_context={"workflow_instance": workflow_instance},
+            )
+    except Exception as exc:  # noqa: BLE001
+        logger.error(
+            "Failed to create workflow notification for %s: %s",
+            workflow_instance.id,
+            exc,
+            exc_info=True,
+        )
 
 
 def _get_content_object_by_choice(
@@ -243,6 +297,27 @@ def submit_content_to_workflow(  # noqa: C901
         },
     )
 
+    # Notify the submitter that their request was submitted successfully
+    _create_workflow_notification(
+        user=user,
+        notification_type=NotificationType.WORKFLOW_SUBMITTED,
+        workflow_instance=workflow_instance,
+        metadata={"workflow_status": workflow_instance.status},
+    )
+
+    # Notify all users who have the role required for the initial step
+    if initial_step and initial_step.role:
+        users_with_role = User.objects.filter(
+            user_roles__role=initial_step.role,
+            is_active=True,
+        ).distinct()
+        _create_workflow_notification(
+            users=list(users_with_role),
+            notification_type=NotificationType.WORKFLOW_READY_FOR_REVIEW,
+            workflow_instance=workflow_instance,
+            metadata={"workflow_status": workflow_instance.status},
+        )
+
     return workflow_instance
 
 
@@ -429,6 +504,13 @@ def claim_workflow_item(
         additional_data={"assigned_to": str(user.id)},
     )
 
+    # _create_workflow_notification(
+    #     user=user,
+    #     notification_type=NotificationType.WORKFLOW_ASSIGNED,
+    #     workflow_instance=workflow_instance,
+    #     metadata={"workflow_status": workflow_instance.status},
+    # )
+
     return workflow_instance
 
 
@@ -478,6 +560,13 @@ def _handle_return_to_submitter(
     workflow_instance.status = WorkflowExecutionStatusChoices.DRAFT  # Draft, not ACTIVE
     workflow_instance.reset_assignment()  # Unassign
     workflow_instance.save()
+
+    _create_workflow_notification(
+        user=workflow_instance.submitted_by,
+        notification_type=NotificationType.WORKFLOW_RETURNED,
+        workflow_instance=workflow_instance,
+        metadata={"workflow_status": workflow_instance.status, "notes": notes or ""},
+    )
 
 
 @transaction.atomic
@@ -547,6 +636,33 @@ def resubmit_from_submitter(
             "to_step": "initial",
         },
     )
+
+    # Notify the submitter that their request was resubmitted successfully
+    _create_workflow_notification(
+        user=user,
+        notification_type=NotificationType.WORKFLOW_SUBMITTED,
+        workflow_instance=workflow_instance,
+        metadata={"workflow_status": workflow_instance.status},
+    )
+
+    # Notify all users who have the role required for the initial step
+    # Get the initial step from the StepExecution's step field, or fallback to workflow
+    initial_step = getattr(initial_step_execution, "step", None)
+    if not initial_step:
+        # Fallback: get initial step from workflow
+        initial_step = workflow_instance.workflow.steps.filter(is_initial=True).first()
+
+    if initial_step and initial_step.role:
+        users_with_role = User.objects.filter(
+            user_roles__role=initial_step.role,
+            is_active=True,
+        ).distinct()
+        _create_workflow_notification(
+            users=list(users_with_role),
+            notification_type=NotificationType.WORKFLOW_READY_FOR_REVIEW,
+            workflow_instance=workflow_instance,
+            metadata={"workflow_status": workflow_instance.status},
+        )
 
     return workflow_instance
 
@@ -634,16 +750,34 @@ def take_workflow_action(
             workflow_instance.reset_assignment()
             workflow_instance.save()
             publish_content_version(workflow_instance.content_object)
+            _create_workflow_notification(
+                user=workflow_instance.submitted_by,
+                notification_type=NotificationType.WORKFLOW_APPROVED,
+                workflow_instance=workflow_instance,
+                metadata={"workflow_status": workflow_instance.status},
+            )
         elif action_execution.action_status == ActionStatusChoices.REJECTED:
             workflow_instance.status = WorkflowExecutionStatusChoices.REJECTED
             workflow_instance.completed_at = timezone.now()
             workflow_instance.reset_assignment()
             workflow_instance.save()
+            _create_workflow_notification(
+                user=workflow_instance.submitted_by,
+                notification_type=NotificationType.WORKFLOW_REJECTED,
+                workflow_instance=workflow_instance,
+                metadata={"workflow_status": workflow_instance.status},
+            )
         else:
             workflow_instance.status = WorkflowExecutionStatusChoices.CANCELLED
             workflow_instance.completed_at = timezone.now()
             workflow_instance.reset_assignment()
             workflow_instance.save()
+            _create_workflow_notification(
+                user=workflow_instance.submitted_by,
+                notification_type=NotificationType.WORKFLOW_CANCELLED,
+                workflow_instance=workflow_instance,
+                metadata={"workflow_status": workflow_instance.status},
+            )
     else:
         raise ValidationError(
             _("Unsupported action type."),
@@ -1058,7 +1192,7 @@ def _build_content_node_payload_from_instance(
         "description_en": instance.description_en,
         "description_ar": instance.description_ar,
         "metadata": instance.metadata,
-        "parent": instance.parent_id,
+        "parent": instance.parent.id,
     }
 
 
@@ -1334,8 +1468,21 @@ def create_content_node_version_for_update(
     if blocking_instance:
         _raise_linear_evolution_error(blocking_instance)
 
+    # Start from a payload built from the existing instance
     payload = _build_content_node_payload_from_instance(instance)
-    payload.update(validated_data)
+
+    # validated_data comes from a previous serializer and may contain model
+    # instances (e.g. parent=ContentNode). For a create serializer with
+    # data=payload, ForeignKey fields must be primitive PKs, not model objects.
+    # So we merge all non-parent fields, and if parent is provided, we convert
+    # it to its ID explicitly.
+    validated_parent = validated_data.get("parent")
+    for key, value in validated_data.items():
+        if key == "parent":
+            continue
+        payload[key] = value
+    if validated_parent is not None:
+        payload["parent"] = validated_parent.id
 
     if request is None:
 
@@ -1344,7 +1491,6 @@ def create_content_node_version_for_update(
                 self.user = user
 
         request = MockRequest(user)
-
     serializer = ContentNodeCreateSerializer(
         data=payload,
         context={
@@ -1356,9 +1502,12 @@ def create_content_node_version_for_update(
         },
     )
     serializer.is_valid(raise_exception=True)
+    # At this point serializer.validated_data["parent"] is a proper ContentNode
+    # instance (or None). Use that as the parent so that any override in the
+    # incoming request is respected.
     new_node = serializer.save(
         type=instance.type,
-        parent=instance.parent,
+        parent=serializer.validated_data.get("parent") or instance.parent,
     )
 
     new_node.previous_version = instance

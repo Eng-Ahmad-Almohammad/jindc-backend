@@ -66,6 +66,40 @@ class FeedbackPublicCreateView(CreateAPIView):
         serializer.is_valid(raise_exception=True)
         feedback = serializer.save()
 
+        # Notify all users with create_feedback permission
+        try:
+            from identity.permissions import get_users_with_permission
+            from notifications.models import NotificationType
+            from notifications.services import create_bulk_notifications
+
+            users_with_permission = get_users_with_permission(
+                "cms.feedback.write_feedback",
+            )
+            if users_with_permission:
+                create_bulk_notifications(
+                    users=users_with_permission,
+                    notification_type=NotificationType.FEEDBACK_RECEIVED,
+                    related_object=feedback,
+                    metadata={
+                        "feedback_id": str(feedback.id),
+                        "reference_number": feedback.reference_number,
+                        "category": (
+                            feedback.category.name_en if feedback.category else None
+                        ),
+                    },
+                    template_context={"feedback": feedback},
+                )
+        except Exception as exc:  # noqa: BLE001
+            # Log error but don't fail feedback creation
+            import logging
+
+            logger = logging.getLogger(__name__)
+            logger.error(
+                "Failed to send feedback notifications: %s",
+                exc,
+                exc_info=True,
+            )
+
         # Use response serializer for output
         response_serializer = FeedbackPublicResponseSerializer(feedback)
         return Response(

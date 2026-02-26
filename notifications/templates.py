@@ -1,0 +1,253 @@
+"""Template builders for notification messages."""
+
+from __future__ import annotations
+
+from typing import Any, TypedDict
+
+from notifications.models import NotificationType
+
+
+class WorkflowLabels(TypedDict):
+    """Container for workflow labels in both languages."""
+
+    en: str
+    ar: str
+
+
+def _workflow_labels(workflow_instance: Any) -> WorkflowLabels:
+    """Build readable workflow labels in both English and Arabic."""
+    label_en = ""
+    label_ar = ""
+
+    workflow = getattr(workflow_instance, "workflow", None)
+    if workflow is not None:
+        label_en = getattr(workflow, "name_en", "") or ""
+        label_ar = getattr(workflow, "name_ar", "") or ""
+
+    fallback = str(getattr(workflow_instance, "id", ""))
+    if not label_en:
+        label_en = fallback
+    if not label_ar:
+        label_ar = fallback
+
+    return {"en": label_en, "ar": label_ar}
+
+
+def build_workflow_assigned_notification(workflow_instance: Any) -> dict[str, str]:
+    """Build notification content for assignment."""
+    labels = _workflow_labels(workflow_instance)
+    return {
+        "title_en": "Request assigned",
+        "title_ar": "تم إسناد طلب",
+        "message_en": f"You have been assigned to review request: {labels['en']}.",
+        "message_ar": f"تم إسناد مراجعة الطلب: {labels['ar']}.",
+    }
+
+
+def build_workflow_submitted_notification(workflow_instance: Any) -> dict[str, str]:
+    """Build notification content for submission."""
+    labels = _workflow_labels(workflow_instance)
+    return {
+        "title_en": "Request submitted",
+        "title_ar": "تم تقديم الطلب",
+        "message_en": f"Your request has been submitted successfully: {labels['en']}.",
+        "message_ar": f"تم تقديم طلبك بنجاح: {labels['ar']}.",
+    }
+
+
+def build_workflow_ready_for_review_notification(
+    workflow_instance: Any,
+) -> dict[str, str]:
+    """Build notification content when a request is ready for review."""
+    labels = _workflow_labels(workflow_instance)
+    return {
+        "title_en": "New request ready for review",
+        "title_ar": "طلب جديد جاهز للمراجعة",
+        "message_en": f"A new request is ready for review: {labels['en']}.",
+        "message_ar": f"طلب جديد جاهز للمراجعة: {labels['ar']}.",
+    }
+
+
+def build_workflow_approved_notification(workflow_instance: Any) -> dict[str, str]:
+    """Build notification content for approval."""
+    labels = _workflow_labels(workflow_instance)
+    return {
+        "title_en": "Request approved",
+        "title_ar": "تمت الموافقة على الطلب",
+        "message_en": f"Your request has been approved: {labels['en']}.",
+        "message_ar": f"تمت الموافقة على طلبك: {labels['ar']}.",
+    }
+
+
+def build_workflow_rejected_notification(workflow_instance: Any) -> dict[str, str]:
+    """Build notification content for rejection."""
+    labels = _workflow_labels(workflow_instance)
+    return {
+        "title_en": "Request rejected",
+        "title_ar": "تم رفض الطلب",
+        "message_en": f"Your request has been rejected: {labels['en']}.",
+        "message_ar": f"تم رفض طلبك: {labels['ar']}.",
+    }
+
+
+def build_workflow_cancelled_notification(workflow_instance: Any) -> dict[str, str]:
+    """Build notification content for cancellation."""
+    labels = _workflow_labels(workflow_instance)
+    return {
+        "title_en": "Request cancelled",
+        "title_ar": "تم إلغاء الطلب",
+        "message_en": f"Your request has been cancelled: {labels['en']}.",
+        "message_ar": f"تم إلغاء طلبك: {labels['ar']}.",
+    }
+
+
+def build_workflow_returned_notification(workflow_instance: Any) -> dict[str, str]:
+    """Build notification content for return-to-submitter."""
+    labels = _workflow_labels(workflow_instance)
+    return {
+        "title_en": "Request returned for updates",
+        "title_ar": "تم إرجاع الطلب للتعديل",
+        "message_en": f"Your request was returned for updates: {labels['en']}.",
+        "message_ar": f"تم إرجاع طلبك للتعديل: {labels['ar']}.",
+    }
+
+
+def build_workflow_status_change_notification(
+    workflow_instance: Any,
+    status_label: str,
+) -> dict[str, str]:
+    """Build generic status-change notification content."""
+    labels = _workflow_labels(workflow_instance)
+    return {
+        "title_en": "Request status updated",
+        "title_ar": "تم تحديث حالة الطلب",
+        "message_en": f"Request status changed to {status_label}: {labels['en']}.",
+        "message_ar": f"تم تغيير حالة الطلب إلى {status_label}: {labels['ar']}.",
+    }
+
+
+def build_feedback_received_notification(feedback: Any) -> dict[str, str]:
+    """Build notification content for new feedback received."""
+    from django.utils import timezone
+
+    reference_number = getattr(feedback, "reference_number", "")
+    subject = getattr(feedback, "subject", "")
+    sender_name = getattr(feedback, "name", "")
+    created_at = getattr(feedback, "created_at", None)
+
+    # Truncate subject to 20 characters
+    if subject and len(subject) > 20:
+        subject = subject[:20] + "..."
+
+    # Format creation date
+    if created_at:
+        if timezone.is_aware(created_at):
+            created_at = timezone.localtime(created_at)
+        date_str = created_at.strftime("%Y-%m-%d %H:%M")
+    else:
+        date_str = ""
+
+    # Build message with all feedback details
+    parts_en = []
+    parts_ar = []
+
+    if reference_number:
+        parts_en.append(f"Ref: {reference_number}")
+        parts_ar.append(f"الرقم المرجعي: {reference_number}")
+
+    if subject:
+        parts_en.append(f"Subject: {subject}")
+        parts_ar.append(f"الموضوع: {subject}")
+
+    if sender_name:
+        parts_en.append(f"From: {sender_name}")
+        parts_ar.append(f"من: {sender_name}")
+
+    if date_str:
+        parts_en.append(f"Date: {date_str}")
+        parts_ar.append(f"التاريخ: {date_str}")
+
+    # Combine parts
+    if parts_en:
+        message_en = "New feedback received. " + " | ".join(parts_en)
+        message_ar = "تم استلام ملاحظة جديدة. " + " | ".join(parts_ar)
+    else:
+        message_en = "New feedback received"
+        message_ar = "تم استلام ملاحظة جديدة"
+
+    return {
+        "title_en": "New feedback received",
+        "title_ar": "تم استلام ملاحظة جديدة",
+        "message_en": message_en,
+        "message_ar": message_ar,
+    }
+
+
+def _build_workflow_notification(
+    notification_type: str,
+    workflow_instance: Any,
+    status_label: str | None = None,
+) -> dict[str, str]:
+    """Build workflow notification content based on type."""
+    workflow_builders = {
+        NotificationType.WORKFLOW_ASSIGNED: build_workflow_assigned_notification,
+        NotificationType.WORKFLOW_SUBMITTED: build_workflow_submitted_notification,
+        NotificationType.WORKFLOW_READY_FOR_REVIEW: build_workflow_ready_for_review_notification,
+        NotificationType.WORKFLOW_APPROVED: build_workflow_approved_notification,
+        NotificationType.WORKFLOW_REJECTED: build_workflow_rejected_notification,
+        NotificationType.WORKFLOW_CANCELLED: build_workflow_cancelled_notification,
+        NotificationType.WORKFLOW_RETURNED: build_workflow_returned_notification,
+    }
+
+    builder = workflow_builders.get(notification_type)
+    if builder:
+        return builder(workflow_instance)
+
+    if notification_type == NotificationType.WORKFLOW_STATUS_CHANGE:
+        return build_workflow_status_change_notification(
+            workflow_instance,
+            status_label=status_label or "updated",
+        )
+
+    # Default fallback
+    return {
+        "title_en": "Notification",
+        "title_ar": "إشعار",
+        "message_en": "You have a new notification.",
+        "message_ar": "لديك إشعار جديد.",
+    }
+
+
+def build_notification_content(
+    notification_type: str,
+    *,
+    workflow_instance: Any | None = None,
+    status_label: str | None = None,
+    feedback: Any | None = None,
+) -> dict[str, str]:
+    """Dispatch template builder by notification type."""
+    # Handle feedback notifications
+    if notification_type == NotificationType.FEEDBACK_RECEIVED:
+        if feedback:
+            return build_feedback_received_notification(feedback)
+        return {
+            "title_en": "New feedback received",
+            "title_ar": "تم استلام ملاحظة جديدة",
+            "message_en": "New feedback has been received.",
+            "message_ar": "تم استلام ملاحظة جديدة.",
+        }
+
+    # Handle workflow notifications
+    if not workflow_instance:
+        return {
+            "title_en": "Notification",
+            "title_ar": "إشعار",
+            "message_en": "You have a new notification.",
+            "message_ar": "لديك إشعار جديد.",
+        }
+
+    return _build_workflow_notification(
+        notification_type,
+        workflow_instance,
+        status_label,
+    )
