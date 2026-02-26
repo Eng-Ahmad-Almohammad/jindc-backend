@@ -200,6 +200,61 @@ def get_access_context(request: Request) -> Optional[str]:
     return getattr(request, "access_context", None)
 
 
+def get_users_with_permission(permission_code: str) -> list[User]:
+    """Get all active users who have a specific permission.
+
+    This function queries the permission system to find all users
+    who have the specified permission through their roles.
+
+    Args:
+        permission_code: The permission code to check (e.g., "cms.feedback.create_feedback")
+
+    Returns:
+        List of User objects who have the permission
+    """
+    from identity.models import Permission, RolePermission, UserRole
+
+    # Get the permission object
+    try:
+        permission = Permission.objects.get(code=permission_code)
+    except Permission.DoesNotExist:
+        return []
+
+    # Get all roles that have this permission
+    role_permissions = RolePermission.objects.filter(
+        permission=permission,
+        role__is_active=True,
+    ).select_related("role")
+
+    role_ids = [rp.role_id for rp in role_permissions]
+
+    if not role_ids:
+        return []
+
+    # Get all users who have these roles
+    user_roles = UserRole.objects.filter(
+        role_id__in=role_ids,
+        role__is_active=True,
+    ).select_related("user")
+
+    # Get unique active users
+    user_ids = set()
+    users = []
+    for user_role in user_roles:
+        user = user_role.user
+        if user and user.is_active and user.id not in user_ids:
+            user_ids.add(user.id)
+            users.append(user)
+
+    # Also include superusers (they have all permissions)
+    superusers = User.objects.filter(is_superuser=True, is_active=True).exclude(
+        id__in=user_ids,
+    )
+    users.extend(superusers)
+
+    return users
+
+
 class HasPermission(permissions.BasePermission):
     """Permission class that checks if user has a specific permission code.
 

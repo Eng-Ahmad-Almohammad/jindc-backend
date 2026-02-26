@@ -510,7 +510,6 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
                     context={"request": request, "node_type": self.get_node_type()},
                 )
                 serializer.is_valid(raise_exception=True)
-
                 new_node = create_content_node_version_for_update(
                     instance,
                     request.user,

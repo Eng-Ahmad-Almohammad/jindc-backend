@@ -1,0 +1,111 @@
+"""Views for notifications APIs."""
+
+from __future__ import annotations
+
+from django.db.models import QuerySet
+from django.utils import timezone
+from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework.generics import ListAPIView, RetrieveAPIView, RetrieveUpdateAPIView
+from rest_framework.pagination import LimitOffsetPagination
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from notifications.models import Notification, NotificationPreference
+from notifications.serializers import (
+    NotificationMarkReadSerializer,
+    NotificationPreferenceSerializer,
+    NotificationSerializer,
+)
+from notifications.services import get_user_preferences
+
+
+class NotificationPagination(LimitOffsetPagination):
+    """Pagination for notifications list."""
+
+    default_limit = 10
+    max_limit = 100
+
+
+class NotificationListView(ListAPIView):
+    """List authenticated user's notifications."""
+
+    serializer_class = NotificationSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = NotificationPagination
+    filter_backends = [DjangoFilterBackend]
+    filterset_fields = ["is_read", "notification_type"]
+
+    def get_queryset(self: NotificationListView) -> QuerySet:
+        """Return optimized queryset for user notifications."""
+        return (
+            Notification.objects.filter(user=self.request.user)
+            .select_related("user", "content_type")
+            .order_by("-created_at")
+        )
+
+
+class NotificationDetailView(RetrieveAPIView):
+    """Retrieve one notification."""
+
+    serializer_class = NotificationSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self: NotificationDetailView) -> QuerySet:
+        """Restrict to current user."""
+        return Notification.objects.filter(user=self.request.user).select_related(
+            "user",
+            "content_type",
+        )
+
+
+class NotificationMarkReadView(APIView):
+    """Mark selected notifications as read."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self: NotificationMarkReadView, request: Request) -> Response:
+        """Mark notifications as read."""
+        serializer = NotificationMarkReadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        validated = serializer.validated_data
+
+        queryset = Notification.objects.filter(user=request.user, is_read=False)
+        if validated.get("mark_all"):
+            selected = queryset
+        else:
+            ids = validated.get("notification_ids") or []
+            selected = queryset.filter(id__in=ids)
+
+        updated_count = selected.update(
+            is_read=True,
+            read_at=timezone.now(),
+            updated_at=timezone.now(),
+        )
+        return Response({"updated": updated_count})
+
+
+class UnreadNotificationCountView(APIView):
+    """Return unread in-app notification count for polling clients."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self: UnreadNotificationCountView, request: Request) -> Response:
+        """Get unread count."""
+        count = Notification.objects.filter(
+            user=request.user,
+            is_read=False,
+        ).count()
+        return Response({"count": count})
+
+
+class NotificationPreferencesView(RetrieveUpdateAPIView):
+    """Get and update the current user's notification preferences."""
+
+    serializer_class = NotificationPreferenceSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_object(self: NotificationPreferencesView) -> NotificationPreference | None:
+        """Get or create current user preferences."""
+        return get_user_preferences(self.request.user)

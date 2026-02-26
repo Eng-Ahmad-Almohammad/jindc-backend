@@ -73,6 +73,7 @@ INSTALLED_APPS = [
     "cms",
     "calendar_events",
     "workflow",
+    "notifications",
 ]
 
 # Add storages only when MinIO is enabled (production/dev)
