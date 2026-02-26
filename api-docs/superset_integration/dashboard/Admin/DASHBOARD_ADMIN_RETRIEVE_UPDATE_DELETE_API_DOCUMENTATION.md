@@ -266,11 +266,10 @@ Update a specific Dashboard. PUT requires all fields, PATCH allows partial updat
   - Required for PUT, optional for PATCH
   - Must be a valid ContentNode ID with type `"section"`
   - The section must be published
-  - Each section can have only one dashboard (one-to-one relationship)
   - For PATCH: If not provided, the existing entity relationship is preserved
   - Error codes:
     - `required`: "Entity ID is required for full update (PUT)"
-    - `invalid`: "ContentNode with id '{entity_id}' is not a section" or "ContentNode with id '{entity_id}' not found" or "Cannot create a dashboard under an unpublished section. The section must be published first." or "This section already has a dashboard. Each section can only have one dashboard."
+    - `invalid`: "ContentNode with id '{entity_id}' is not a section" or "ContentNode with id '{entity_id}' not found" or "Cannot create a dashboard under an unpublished section. The section must be published first."
 
 #### Optional Fields:
 
@@ -759,10 +758,9 @@ fetch(`/api/v1/superset/admin/dashboards/${dashboardId}/`, {
    - `superset_integration.dashboard.read_dashboard` for GET requests
    - `superset_integration.dashboard.write_dashboard` for PUT/PATCH/DELETE requests
 5. Dashboard placement is restricted to sections only (`entity_type` must be `"section"`)
-6. Each section can have only one dashboard (one-to-one relationship)
-7. The section must be published before a dashboard can be created/updated on it
-8. `superset_dashboard_id_en` must be unique among published dashboards
-9. `superset_dashboard_id_ar` must be unique among published dashboards if provided
+6. The section must be published before a dashboard can be created/updated on it
+7. `superset_dashboard_id_en` must be unique among published dashboards
+8. `superset_dashboard_id_ar` must be unique among published dashboards if provided
 9. **Workflow Lock Rules**:
    - Dashboard cannot be updated or deleted if workflow status is `submitted`, `active`, or `paused`
    - Returns 400 Bad Request with error code `workflow_locked` if attempted

@@ -3,7 +3,6 @@
 import logging
 from typing import Any, Dict, List, Optional, Type
 
-from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
@@ -1041,10 +1040,9 @@ class DashboardPublicListView(ListAPIView):
 
 
 class AvailableSectionsView(APIView):
-    """View for getting all available sections for dashboard placement.
+    """View for getting sections for dashboard placement.
 
-    Returns only sections that don't have a dashboard yet, so frontend can show
-    only available options in the dashboard creation wizard.
+    Returns all published sections (optionally filtered by search), each marked as available.
     """
 
     def get_permissions(self: "AvailableSectionsView") -> list:
@@ -1054,7 +1052,7 @@ class AvailableSectionsView(APIView):
         ]
 
     def get(self: "AvailableSectionsView", request: Request) -> Response:
-        """Get all available sections (sections without dashboards).
+        """Get all sections that can be used for dashboard placement.
 
         Query parameters:
         - search: Search term to filter sections by name_en or name_ar (optional)
@@ -1065,7 +1063,6 @@ class AvailableSectionsView(APIView):
         search_term = self._get_search_term(request)
 
         # Get published sections only
-        section_ct = ContentType.objects.get_for_model(ContentNode)
         sections_queryset = get_latest_published_versions(
             ContentNode,
             ContentNode.objects.filter(type="section").select_related(
@@ -1079,31 +1076,20 @@ class AvailableSectionsView(APIView):
                 Q(name_en__icontains=search_term) | Q(name_ar__icontains=search_term),
             )
 
-        # Get all section IDs that already have dashboards
-        sections_with_dashboards = set(
-            Dashboard.objects.filter(
-                content_type=section_ct,
-                is_archived=False,
-            )
-            .values_list("object_id", flat=True)
-            .distinct(),
-        )
-
-        # Build list of available sections (sections without dashboards)
+        # Build list of available sections (all published sections are allowed now)
         result = {"sections": []}
         for section in sections_queryset:
             section_id_str = str(section.id)
-            if section_id_str not in sections_with_dashboards:
-                result["sections"].append(
-                    {
-                        "id": section_id_str,
-                        "name_en": section.name_en,
-                        "name_ar": section.name_ar,
-                        "description_en": section.description_en or None,
-                        "description_ar": section.description_ar or None,
-                        "available": True,
-                    },
-                )
+            result["sections"].append(
+                {
+                    "id": section_id_str,
+                    "name_en": section.name_en,
+                    "name_ar": section.name_ar,
+                    "description_en": section.description_en or None,
+                    "description_ar": section.description_ar or None,
+                    "available": True,
+                },
+            )
 
         # Serialize and return
         response_serializer = AvailableSectionsResponseSerializer(data=result)

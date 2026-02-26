@@ -277,10 +277,9 @@ Create a new Dashboard with a section placement. The system will automatically e
   - Must be provided for create (POST)
   - Must be a valid ContentNode ID with type `"section"`
   - The section must be published
-  - Each section can have only one dashboard (one-to-one relationship)
   - Error codes:
     - `required`: "Entity ID is required for creating a dashboard"
-    - `invalid`: "ContentNode with id '{entity_id}' is not a section" or "ContentNode with id '{entity_id}' not found" or "Cannot create a dashboard under an unpublished section. The section must be published first." or "This section already has a dashboard. Each section can only have one dashboard."
+    - `invalid`: "ContentNode with id '{entity_id}' is not a section" or "ContentNode with id '{entity_id}' not found" or "Cannot create a dashboard under an unpublished section. The section must be published first."
 
 #### Optional Fields:
 
@@ -707,11 +706,10 @@ fetch("/api/v1/superset/admin/dashboards/", {
    - `superset_integration.dashboard.write_dashboard` for POST requests
 5. Response format uses limit/offset pagination
 6. Dashboard placement is restricted to sections only (`entity_type` must be `"section"`)
-7. Each section can have only one dashboard (one-to-one relationship)
-8. The section must be published before a dashboard can be created on it
-9. `superset_dashboard_id_en` is required and must be unique among published dashboards
-10. `superset_dashboard_id_ar` is optional and must be unique among published dashboards if provided
-11. If `superset_dashboard_id_en` is provided, the system automatically enables embedding and generates `embed_uuid`
+7. The section must be published before a dashboard can be created on it
+8. `superset_dashboard_id_en` is required and must be unique among published dashboards
+9. `superset_dashboard_id_ar` is optional and must be unique among published dashboards if provided
+10. If `superset_dashboard_id_en` is provided, the system automatically enables embedding and generates `embed_uuid_en` / `embed_uuid_ar`
 11. `workflow_status` filter values:
     - `published`: completed workflow
     - `draft`: no workflow instance OR returned to submitter
