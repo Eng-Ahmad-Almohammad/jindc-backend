@@ -565,7 +565,8 @@ const selectedDashboardId = availableDashboards[0].id;
 const selectedSectionId = availableSections[0].id;
 
 const dashboardData = {
-  superset_dashboard_id: selectedDashboardId.toString(),
+  superset_dashboard_id_en: selectedDashboardId.toString(),
+  superset_dashboard_id_ar: null,
   entity_id: selectedSectionId,
 };
 

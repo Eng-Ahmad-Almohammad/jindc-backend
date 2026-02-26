@@ -921,6 +921,71 @@ class DashboardAdminListCreateView(ListCreateAPIView):
             | Q(shared_with_users=user),
         ).distinct()
 
+    def _create_dashboard_with_embedding(
+        self: "DashboardAdminListCreateView",
+        serializer: Serializer,
+    ) -> Dashboard:
+        """Handle Superset validation/embedding and create the dashboard."""
+        validated_data = serializer.validated_data
+        superset_dashboard_id_en = validated_data.get("superset_dashboard_id_en")
+        superset_dashboard_id_ar = validated_data.get("superset_dashboard_id_ar")
+
+        # Validate English dashboard ID (required) and enable embedding
+        dashboard_data = None
+        if superset_dashboard_id_en:
+            try:
+                superset_id = int(superset_dashboard_id_en)
+            except (ValueError, TypeError):
+                raise ValidationError(
+                    {
+                        "superset_dashboard_id_en": _(
+                            "Invalid Superset dashboard ID",
+                        ),
+                    },
+                    code="invalid",
+                )
+            dashboard_data = SupersetClientManager.get_dashboard_by_id(superset_id)
+            embed_uuid_en = SupersetClientManager.enable_dashboard_embedding(
+                superset_id,
+            )
+            validated_data["embed_uuid_en"] = embed_uuid_en
+
+        additional_fields: dict[str, object] = {}
+
+        # Validate Arabic dashboard ID (optional) and enable embedding
+        if superset_dashboard_id_ar:
+            try:
+                superset_id_ar = int(superset_dashboard_id_ar)
+            except (ValueError, TypeError):
+                raise ValidationError(
+                    {
+                        "superset_dashboard_id_ar": _(
+                            "Invalid Superset dashboard ID",
+                        ),
+                    },
+                    code="invalid",
+                )
+            SupersetClientManager.get_dashboard_by_id(superset_id_ar)
+            embed_uuid_ar = SupersetClientManager.enable_dashboard_embedding(
+                superset_id_ar,
+            )
+            validated_data["embed_uuid_ar"] = embed_uuid_ar
+
+        # Auto-fill names from Superset if provided and missing
+        if dashboard_data:
+            if not validated_data.get("name_en"):
+                additional_fields["name_en"] = dashboard_data.get(
+                    "dashboard_title",
+                    "Untitled Dashboard",
+                )
+            if not validated_data.get("name_ar"):
+                additional_fields["name_ar"] = additional_fields.get(
+                    "name_en",
+                    validated_data.get("name_en", "Untitled Dashboard"),
+                )
+
+        return serializer.save(**additional_fields)
+
     def create(
         self: "DashboardAdminListCreateView",
         request: Request,
@@ -935,41 +1000,7 @@ class DashboardAdminListCreateView(ListCreateAPIView):
         serializer.is_valid(raise_exception=True)
 
         try:
-            validated_data = serializer.validated_data
-            superset_dashboard_id = validated_data.get("superset_dashboard_id")
-
-            if superset_dashboard_id:
-                try:
-                    superset_id = int(superset_dashboard_id)
-                except (ValueError, TypeError):
-                    raise ValidationError(
-                        {"superset_dashboard_id": _("Invalid Superset dashboard ID")},
-                        code="invalid",
-                    )
-
-                dashboard_data = SupersetClientManager.get_dashboard_by_id(superset_id)
-                embed_uuid = SupersetClientManager.enable_dashboard_embedding(
-                    superset_id,
-                )
-
-                additional_fields = {
-                    "embed_uuid": embed_uuid,
-                }
-
-                if not validated_data.get("name_en"):
-                    additional_fields["name_en"] = dashboard_data.get(
-                        "dashboard_title",
-                        "Untitled Dashboard",
-                    )
-                if not validated_data.get("name_ar"):
-                    additional_fields["name_ar"] = additional_fields.get(
-                        "name_en",
-                        validated_data.get("name_en", "Untitled Dashboard"),
-                    )
-
-                dashboard = serializer.save(**additional_fields)
-            else:
-                dashboard = serializer.save()
+            dashboard = self._create_dashboard_with_embedding(serializer)
         except ValidationError:
             raise
         except Exception as e:
@@ -997,10 +1028,12 @@ class DashboardPublicListView(ListAPIView):
             Dashboard.objects.select_related("content_type", "created_by")
             .prefetch_related("shared_with_users")
             .filter(
-                embed_uuid__isnull=False,
+                embed_uuid_en__isnull=False,
+                embed_uuid_ar__isnull=False,
                 shared_with_users__isnull=True,
             )
-            .exclude(embed_uuid="")
+            .exclude(embed_uuid_en="")
+            .exclude(embed_uuid_ar="")
         )
         return get_latest_published_versions(Dashboard, queryset).order_by(
             "-created_at",
@@ -1294,10 +1327,12 @@ class DashboardPublicDetailView(RetrieveAPIView):
             Dashboard.objects.select_related("content_type", "created_by")
             .prefetch_related("shared_with_users")
             .filter(
-                embed_uuid__isnull=False,
+                embed_uuid_en__isnull=False,
+                embed_uuid_ar__isnull=False,
                 shared_with_users__isnull=True,
             )
-            .exclude(embed_uuid="")
+            .exclude(embed_uuid_en="")
+            .exclude(embed_uuid_ar="")
         )
         return get_latest_published_versions(Dashboard, queryset)
 
@@ -1348,16 +1383,19 @@ class EmbedTokenView(APIView):
             published_dashboards = get_latest_published_versions(
                 Dashboard,
                 Dashboard.objects.filter(
-                    embed_uuid__isnull=False,
+                    embed_uuid_en__isnull=False,
+                    embed_uuid_ar__isnull=False,
                     shared_with_users__isnull=True,
-                ).exclude(embed_uuid=""),
+                )
+                .exclude(embed_uuid_en="")
+                .exclude(embed_uuid_ar=""),
             )
             dashboard = get_object_or_404(
                 published_dashboards,
                 id=dashboard_id,
             )
 
-            if not dashboard.embed_uuid:
+            if not dashboard.embed_uuid_en or not dashboard.embed_uuid_ar:
                 return Response(
                     {
                         "error": "Dashboard does not have embed UUID. Please enable embedding first.",
@@ -1377,8 +1415,20 @@ class EmbedTokenView(APIView):
                     "user_id": "guest",
                 }
 
+            # Choose embed UUID based on Accept-Language header
+            accept_language = request.headers.get(
+                "Accept-Language",
+            ) or request.META.get("HTTP_ACCEPT_LANGUAGE", "")
+            primary_lang = (
+                accept_language.split(",")[0].strip().lower() if accept_language else ""
+            )
+            if primary_lang.startswith("ar") and dashboard.embed_uuid_ar:
+                embed_uuid = dashboard.embed_uuid_ar
+            else:
+                embed_uuid = dashboard.embed_uuid_en
+
             token_data = SupersetClientManager.generate_guest_token(
-                dashboard.embed_uuid,
+                embed_uuid,
                 user_info,
             )
 

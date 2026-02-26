@@ -93,8 +93,10 @@ Retrieve a specific Dashboard by its ID. Returns dashboard details including ent
     "name_ar": "لوحة معلومات السكان",
     "description_en": "Dashboard showing population statistics",
     "description_ar": "لوحة معلومات تعرض إحصائيات السكان",
-    "superset_dashboard_id": "123",
-    "embed_uuid": "abc123-def456-ghi789",
+    "superset_dashboard_id_en": "123",
+    "superset_dashboard_id_ar": null,
+    "embed_uuid_en": "abc123-def456-ghi789",
+    "embed_uuid_ar": "abc123-def456-ghi789",
     "status": "draft",
     "created_by": {
       "id": "user123",
@@ -124,8 +126,10 @@ Retrieve a specific Dashboard by its ID. Returns dashboard details including ent
 - `name_ar`: String - Dashboard name in Arabic
 - `description_en`: String (nullable) - Dashboard description in English
 - `description_ar`: String (nullable) - Dashboard description in Arabic
-- `superset_dashboard_id`: String - ID of the Superset dashboard
-- `embed_uuid`: String (nullable) - Superset embed UUID for embedding the dashboard
+- `superset_dashboard_id_en`: String - ID of the Superset dashboard (English)
+- `superset_dashboard_id_ar`: String (nullable) - ID of the Superset dashboard (Arabic, optional)
+- `embed_uuid_en`: String (nullable) - Superset embed UUID for embedding the dashboard
+- `embed_uuid_ar`: String (nullable) - Superset embed UUID for embedding the dashboard
 - `status`: String - Dashboard workflow status:
   - `"draft"` when Dashboard has no workflow instance or was returned to submitter
   - `"submitted"` when waiting for claim
@@ -238,7 +242,7 @@ Update a specific Dashboard. PUT requires all fields, PATCH allows partial updat
   "name_ar": "لوحة معلومات السكان المحدثة",
   "description_en": "Updated dashboard showing population statistics",
   "description_ar": "لوحة معلومات محدثة تعرض إحصائيات السكان",
-  "superset_dashboard_id": "123",
+  "superset_dashboard_id_en": "123",
   "entity_id": "01JDQKSECTION0000000001",
   "shared_with_users": []
 }
@@ -298,12 +302,21 @@ Update a specific Dashboard. PUT requires all fields, PATCH allows partial updat
   - Error codes:
     - `max_length`: "Ensure this field has no more than 1000 characters."
 
-- `superset_dashboard_id` (String)
+- `superset_dashboard_id_en` (String)
 
-  - Optional
+  - Optional (for updates)
   - Must be a valid integer (Superset dashboard ID)
   - Dashboard must exist in Superset
-  - Must be unique among published dashboards (no other published dashboard can use the same `superset_dashboard_id`)
+  - Must be unique among published dashboards (no other published dashboard can use the same `superset_dashboard_id_en`)
+  - Error codes:
+    - `invalid`: "Dashboard ID must be a valid integer." or "Dashboard not found in Superset" or "Another published dashboard already uses this Superset dashboard ID."
+
+- `superset_dashboard_id_ar` (String, optional)
+
+  - Optional
+  - Must be a valid integer (Superset dashboard ID) if provided
+  - Dashboard must exist in Superset
+  - Must be unique among published dashboards (no other published dashboard can use the same `superset_dashboard_id_ar`)
   - Error codes:
     - `invalid`: "Dashboard ID must be a valid integer." or "Dashboard not found in Superset" or "Another published dashboard already uses this Superset dashboard ID."
 
@@ -320,7 +333,7 @@ Update a specific Dashboard. PUT requires all fields, PATCH allows partial updat
 - `id` - Dashboard identifier
 - `created_at` - Creation timestamp
 - `updated_at` - Last update timestamp (automatically updated)
-- `embed_uuid` - Superset embed UUID (automatically generated when `superset_dashboard_id` is set)
+- `embed_uuid` - Superset embed UUID (automatically generated when `superset_dashboard_id_en` is set)
 
 #### Business Rules:
 
@@ -344,14 +357,14 @@ Update a specific Dashboard. PUT requires all fields, PATCH allows partial updat
    - Each section can have only one dashboard (one-to-one relationship enforced)
    - For PATCH: If `entity_id` is not provided, the existing entity relationship is preserved
 
-4. **Superset Integration** (if `superset_dashboard_id` is provided):
+4. **Superset Integration** (if `superset_dashboard_id_en` is provided):
 
    - System validates the dashboard exists in Superset
    - System enables embedding and generates `embed_uuid` if not already set
    - System does not auto-fill `name_en` or `name_ar` on update (only on create)
 
 5. **Published Uniqueness**:
-   - No two published dashboards can have the same `superset_dashboard_id`
+   - No two published dashboards can have the same `superset_dashboard_id_en` or `superset_dashboard_id_ar`
    - This check is performed during update
 
 6. **User Sharing**:
@@ -379,8 +392,10 @@ Update a specific Dashboard. PUT requires all fields, PATCH allows partial updat
     "name_ar": "لوحة معلومات السكان المحدثة",
     "description_en": "Updated dashboard showing population statistics",
     "description_ar": "لوحة معلومات محدثة تعرض إحصائيات السكان",
-    "superset_dashboard_id": "123",
-    "embed_uuid": "abc123-def456-ghi789",
+    "superset_dashboard_id_en": "123",
+    "superset_dashboard_id_ar": null,
+    "embed_uuid_en": "abc123-def456-ghi789",
+    "embed_uuid_ar": "abc123-def456-ghi789",
     "status": "draft",
     "created_by": {
       "id": "user123",
@@ -468,7 +483,7 @@ Update a specific Dashboard. PUT requires all fields, PATCH allows partial updat
     "type": "validation_error",
     "errors": [
       {
-        "attr": "superset_dashboard_id",
+        "attr": "superset_dashboard_id_en",
         "code": "invalid",
         "detail": "Another published dashboard already uses this Superset dashboard ID."
       }
@@ -659,7 +674,7 @@ const dashboardData = {
   name_ar: "لوحة معلومات السكان المحدثة",
   description_en: "Updated dashboard showing population statistics",
   description_ar: "لوحة معلومات محدثة تعرض إحصائيات السكان",
-  superset_dashboard_id: "123",
+  superset_dashboard_id_en: "123",
   entity_id: "01JDQKSECTION0000000001",
   shared_with_users: [],
 };
@@ -746,7 +761,8 @@ fetch(`/api/v1/superset/admin/dashboards/${dashboardId}/`, {
 5. Dashboard placement is restricted to sections only (`entity_type` must be `"section"`)
 6. Each section can have only one dashboard (one-to-one relationship)
 7. The section must be published before a dashboard can be created/updated on it
-8. `superset_dashboard_id` must be unique among published dashboards
+8. `superset_dashboard_id_en` must be unique among published dashboards
+9. `superset_dashboard_id_ar` must be unique among published dashboards if provided
 9. **Workflow Lock Rules**:
    - Dashboard cannot be updated or deleted if workflow status is `submitted`, `active`, or `paused`
    - Returns 400 Bad Request with error code `workflow_locked` if attempted

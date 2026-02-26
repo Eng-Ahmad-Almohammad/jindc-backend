@@ -707,8 +707,10 @@ class DashboardListSerializer(serializers.ModelSerializer):
             "name_ar",
             "description_en",
             "description_ar",
-            "superset_dashboard_id",
-            "embed_uuid",
+            "superset_dashboard_id_en",
+            "superset_dashboard_id_ar",
+            "embed_uuid_en",
+            "embed_uuid_ar",
             "status",
             "created_by",
             "shared_with_users",
@@ -788,8 +790,10 @@ class DashboardDetailSerializer(serializers.ModelSerializer):
             "name_ar",
             "description_en",
             "description_ar",
-            "superset_dashboard_id",
-            "embed_uuid",
+            "superset_dashboard_id_en",
+            "superset_dashboard_id_ar",
+            "embed_uuid_en",
+            "embed_uuid_ar",
             "status",
             "created_by",
             "shared_with_users",
@@ -879,7 +883,8 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
             "name_ar",
             "description_en",
             "description_ar",
-            "superset_dashboard_id",
+            "superset_dashboard_id_en",
+            "superset_dashboard_id_ar",
             "entity_id",
             "shared_with_users",
         ]
@@ -985,11 +990,15 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
 
         return attrs
 
-    def validate_superset_dashboard_id(
+    def _validate_dashboard_id(
         self: "DashboardCreateUpdateSerializer",
-        value: str,
-    ) -> str:
-        """Ensure the dashboard exists in Superset."""
+        value: str | None,
+        field_name: str,
+    ) -> str | None:
+        """Helper method to validate a dashboard ID exists in Superset."""
+        if not value:
+            return value
+
         from .superset_client import SupersetClientManager
 
         try:
@@ -997,22 +1006,35 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
             dashboard_id = int(value)
         except (ValueError, TypeError):
             raise serializers.ValidationError(
-                [_("Dashboard ID must be a valid integer.")],
+                {field_name: [_("Dashboard ID must be a valid integer.")]},
             )
 
         try:
             SupersetClientManager.get_dashboard_by_id(dashboard_id)
         except Exception as exc:  # pragma: no cover - relies on external service
             raise serializers.ValidationError(
-                [_("Dashboard not found in Superset")],
+                {field_name: [_("Dashboard not found in Superset")]},
             ) from exc
+
+        return value
+
+    def validate_superset_dashboard_id_en(
+        self: "DashboardCreateUpdateSerializer",
+        value: str,
+    ) -> str:
+        """Ensure the English dashboard exists in Superset."""
+        validated_value = self._validate_dashboard_id(value, "superset_dashboard_id_en")
+        if not validated_value:
+            raise serializers.ValidationError(
+                {"superset_dashboard_id_en": [_("This field is required.")]},
+            )
 
         if not self.context.get("skip_published_id_conflict_validation", False):
             published_dashboards = get_latest_published_versions(
                 Dashboard,
                 Dashboard.objects.filter(is_archived=False),
             ).exclude(id=self.instance.id if self.instance else None)
-            if published_dashboards.filter(superset_dashboard_id=value).exists():
+            if published_dashboards.filter(superset_dashboard_id_en=value).exists():
                 raise serializers.ValidationError(
                     [
                         _(
@@ -1021,15 +1043,44 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
                     ],
                 )
 
-        return value
+        return validated_value
+
+    def validate_superset_dashboard_id_ar(
+        self: "DashboardCreateUpdateSerializer",
+        value: str | None,
+    ) -> str | None:
+        """Ensure the Arabic dashboard exists in Superset (if provided)."""
+        if not value:
+            return value
+
+        validated_value = self._validate_dashboard_id(value, "superset_dashboard_id_ar")
+
+        if validated_value and not self.context.get(
+            "skip_published_id_conflict_validation",
+            False,
+        ):
+            published_dashboards = get_latest_published_versions(
+                Dashboard,
+                Dashboard.objects.filter(is_archived=False),
+            ).exclude(id=self.instance.id if self.instance else None)
+            if published_dashboards.filter(
+                superset_dashboard_id_ar=validated_value,
+            ).exists():
+                raise serializers.ValidationError(
+                    [
+                        _(
+                            "Another published dashboard already uses this Superset dashboard ID.",
+                        ),
+                    ],
+                )
+
+        return validated_value
 
     def create(
         self: "DashboardCreateUpdateSerializer",
         validated_data: dict,
     ) -> Dashboard:
         """Create Dashboard with direct entity relationship."""
-        from .superset_client import SupersetClientManager
-
         # Extract entity info
         validated_data.pop(
             "entity_id",
@@ -1039,18 +1090,8 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
         entity = validated_data.pop("_entity")
         content_type = validated_data.pop("_content_type")
 
-        # Get dashboard details from Superset to validate it exists
-        superset_dashboard_id = validated_data.get("superset_dashboard_id")
-        if superset_dashboard_id:
-            try:
-                dashboard_id = int(superset_dashboard_id)
-                SupersetClientManager.get_dashboard_by_id(dashboard_id)
-            except Exception as exc:  # pragma: no cover - relies on external service
-                # If we can't fetch dashboard details, continue with provided data
-                logger.warning(
-                    "Failed to fetch dashboard details from Superset: %s",
-                    exc,
-                )
+        # Dashboard IDs are validated in validate_superset_dashboard_id_en/ar methods
+        # No need to re-validate here
 
         # Set entity relationship
         validated_data["content_type"] = content_type
@@ -1081,6 +1122,8 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
             "name_ar",
             "description_en",
             "description_ar",
+            "superset_dashboard_id_en",
+            "superset_dashboard_id_ar",
         ]
 
         # Filter validated_data to only include allowed fields
@@ -1172,26 +1215,6 @@ class SupersetDashboardSerializer(serializers.Serializer):
         required=False,
         allow_null=True,
     )  # Dashboard status (published, draft, etc.)
-
-
-class PublishedDashboardSerializer(serializers.ModelSerializer):
-    """Serializer for Dashboard model (published dashboards)."""
-
-    class Meta:
-        """Meta options for PublishedDashboardSerializer."""
-
-        model = Dashboard
-        fields = [
-            "id",
-            "superset_dashboard_id",
-            "embed_uuid",
-            "name_en",
-            "name_ar",
-            "is_published",
-            "created_at",
-            "updated_at",
-        ]
-        read_only_fields = ["id", "created_at", "updated_at"]
 
 
 class EmbedTokenSerializer(serializers.Serializer):

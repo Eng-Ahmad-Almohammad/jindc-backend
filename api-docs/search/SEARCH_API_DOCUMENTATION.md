@@ -156,8 +156,10 @@ Examples:
       "type": "dashboard",
       "title_en": "Economic Indicators Dashboard",
       "title_ar": "لوحة مؤشرات الاقتصاد",
-      "superset_dashboard_id": "123",
-      "embed_uuid": "abc-123-def-456",
+      "superset_dashboard_id_en": "123",
+      "superset_dashboard_id_ar": "123",
+      "embed_uuid_en": "abc-123-def-456",
+      "embed_uuid_ar": "abc-123-def-456",
       "is_published": true,
       "parent": {
         "id": "01J0TOPIC123456789",
@@ -334,8 +336,10 @@ Examples:
   - `rank` – Relevance score (only available for PostgreSQL full-text search).
   - `source` – Provider name that returned this result (`content_nodes`, `datasets`, `dashboards`, `kpis`, `kpi_with_trends`, `governorates`, `regions`, `districts`).
   - `superset_dataset_id` – Superset dataset ID (datasets only).
-  - `superset_dashboard_id` – Superset dashboard ID (dashboards only).
-  - `embed_uuid` – Superset embed UUID for embedding (dashboards only, may be null).
+  - `superset_dashboard_id_en` – Superset dashboard ID (dashboards only).
+  - `superset_dashboard_id_ar` – Superset dashboard ID (dashboards only).
+  - `embed_uuid_en` – Superset embed UUID for embedding (dashboards only, may be null).
+  - `embed_uuid_ar` – Superset embed UUID for embedding (dashboards only, may be null).
   - `is_published` – Publish status (datasets and dashboards only).
   - `icon`, `icon_color` – Icon information (KPIs and KPI With Trends only).
   - `unit_en`, `unit_ar` – Unit of measurement (KPIs and KPI With Trends only).

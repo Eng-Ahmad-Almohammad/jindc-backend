@@ -12,7 +12,7 @@ from rest_framework import serializers
 from content.models import ContentNode, Governorate, MainPage
 from content.serializers import GovernorateSerializer
 from identity.models import User
-from kpi.models import KPI, GovernorateKPI, KPIPlacement, KPIWithTrends, KPIWithTrendsPlacement
+from kpi.models import KPI, GovernorateKPI, KPIPlacement, KPIRefreshPeriod, KPIWithTrends, KPIWithTrendsPlacement
 from kpi.utils import extract_kpi_value_from_chart
 from superset_integration.superset_client import SupersetClientManager
 from workflow.models import WorkflowExecutionStatusChoices
@@ -444,6 +444,98 @@ class KPICreateUpdateSerializer(serializers.ModelSerializer):
             elif request.method == "PATCH":
                 self.fields["placements"].required = False
                 self.fields["placements"].allow_empty = False
+
+    def _get_effective_refresh_period(
+        self: "KPICreateUpdateSerializer",
+        attrs: dict,
+    ) -> str:
+        """Get effective refresh_period from attrs or instance, with fallback to default."""
+        refresh_period = attrs.get("refresh_period")
+        if refresh_period is None and self.instance is not None:
+            refresh_period = self.instance.refresh_period
+        return refresh_period or KPIRefreshPeriod.YEAR
+
+    def _get_effective_year_quarter(
+        self: "KPICreateUpdateSerializer",
+        attrs: dict,
+    ) -> tuple[int | None, int | None]:
+        """Get effective current_year and current_quarter from attrs or instance."""
+        current_year = attrs.get("current_year")
+        current_quarter = attrs.get("current_quarter")
+
+        if self.instance is not None:
+            if current_year is None:
+                current_year = self.instance.current_year
+            if current_quarter is None:
+                current_quarter = self.instance.current_quarter
+
+        return current_year, current_quarter
+
+    def _validate_year_quarter_for_refresh_period(
+        self: "KPICreateUpdateSerializer",
+        refresh_period: str,
+        current_year: int | None,
+        current_quarter: int | None,
+    ) -> dict[str, list[str]]:
+        """Validate year/quarter fields based on refresh_period."""
+        errors: dict[str, list[str]] = {}
+
+        if refresh_period == KPIRefreshPeriod.YEAR:
+            if current_year is None:
+                errors["current_year"] = [
+                    _(
+                        f"This field is required when refresh_period is set to '{KPIRefreshPeriod.YEAR}'.",
+                    ),
+                ]
+        elif refresh_period == KPIRefreshPeriod.QUARTER:
+            if current_year is None:
+                errors["current_year"] = [
+                    _(
+                        f"This field is required when refresh_period is set to '{KPIRefreshPeriod.QUARTER}'.",
+                    ),
+                ]
+            if current_quarter is None:
+                errors["current_quarter"] = [
+                    _(
+                        f"This field is required when refresh_period is set to '{KPIRefreshPeriod.QUARTER}'.",
+                    ),
+                ]
+
+        return errors
+
+    def validate(self: "KPICreateUpdateSerializer", attrs: dict) -> dict:
+        """Validate year/quarter requirement based on refresh_period.
+
+        Business rules:
+        - If refresh_period == YEAR: current_year is required; current_quarter is optional.
+        - If refresh_period == QUARTER: both current_year and current_quarter are required.
+
+        Also removes unnecessary fields from attrs to prevent storing unrelated data:
+        - If refresh_period is YEAR: removes current_quarter
+        - If refresh_period is QUARTER: keeps both fields
+        """
+        attrs = super().validate(attrs)
+
+        refresh_period = self._get_effective_refresh_period(attrs)
+        current_year, current_quarter = self._get_effective_year_quarter(attrs)
+
+        errors = self._validate_year_quarter_for_refresh_period(
+            refresh_period,
+            current_year,
+            current_quarter,
+        )
+
+        if errors:
+            raise serializers.ValidationError(errors)
+
+        # Remove unnecessary fields from attrs to prevent storing unrelated data
+        if refresh_period == KPIRefreshPeriod.YEAR:
+            # For yearly refresh, remove current_quarter (set to None)
+            attrs["current_quarter"] = None
+        elif refresh_period == KPIRefreshPeriod.QUARTER:
+            attrs["current_year"] = None
+
+        return attrs
 
     def validate_superset_chart_id(
         self: "KPICreateUpdateSerializer",

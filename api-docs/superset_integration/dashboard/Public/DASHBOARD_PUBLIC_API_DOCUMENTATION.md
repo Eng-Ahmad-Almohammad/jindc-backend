@@ -155,8 +155,10 @@ List all published dashboards. Returns only the latest published versions of das
         "name_ar": "لوحة معلومات السكان",
         "description_en": "Dashboard showing population statistics",
         "description_ar": "لوحة معلومات تعرض إحصائيات السكان",
-        "superset_dashboard_id": "123",
-        "embed_uuid": "abc123-def456-ghi789",
+        "superset_dashboard_id_en": "123",
+        "superset_dashboard_id_ar": null,
+        "embed_uuid_en": "abc123-def456-ghi789",
+        "embed_uuid_ar": "abc123-def456-ghi789",
         "status": "completed",
         "created_by": {
           "id": "user123",
@@ -192,8 +194,10 @@ List all published dashboards. Returns only the latest published versions of das
   - `name_ar`: String - Dashboard name in Arabic
   - `description_en`: String (nullable) - Dashboard description in English
   - `description_ar`: String (nullable) - Dashboard description in Arabic
-  - `superset_dashboard_id`: String - ID of the Superset dashboard
-  - `embed_uuid`: String (nullable) - Superset embed UUID for embedding the dashboard
+  - `superset_dashboard_id_en`: String - ID of the Superset dashboard (English)
+  - `superset_dashboard_id_ar`: String (nullable) - ID of the Superset dashboard (Arabic, optional)
+  - `embed_uuid_en`: String (nullable) - Superset embed UUID for embedding the dashboard
+  - `embed_uuid_ar`: String (nullable) - Superset embed UUID for embedding the dashboard
   - `status`: String - Dashboard workflow status (always `"completed"` for published dashboards)
   - `created_by`: Object (nullable) - User who created the dashboard
     - `id`: String - User ID
@@ -266,8 +270,10 @@ Retrieve a specific published dashboard by its ID. Returns only published dashbo
     "name_ar": "لوحة معلومات السكان",
     "description_en": "Dashboard showing population statistics",
     "description_ar": "لوحة معلومات تعرض إحصائيات السكان",
-    "superset_dashboard_id": "123",
-    "embed_uuid": "abc123-def456-ghi789",
+    "superset_dashboard_id_en": "123",
+    "superset_dashboard_id_ar": "123",
+    "embed_uuid_en": "abc123-def456-ghi789",
+    "embed_uuid_ar": "abc123-def456-ghi789",
     "status": "completed",
     "created_by": {
       "id": "user123",
