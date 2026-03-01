@@ -1226,7 +1226,7 @@ def _build_content_node_payload_from_instance(
         "description_en": instance.description_en,
         "description_ar": instance.description_ar,
         "metadata": instance.metadata,
-        "parent": instance.parent.id,
+        "parent": instance.parent.id if instance.parent else None,
     }
 
 

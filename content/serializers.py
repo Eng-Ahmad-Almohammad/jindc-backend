@@ -946,7 +946,8 @@ class ContentTreeSerializer(serializers.ModelSerializer):
             is_archived=False,
         )
         sections = get_latest_published_versions(
-            ContentNode, sections_qs,
+            ContentNode,
+            sections_qs,
         ).prefetch_related(
             "children__datasets",
             "section_meta",

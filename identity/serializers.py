@@ -1,11 +1,49 @@
 """Serializers for identity app."""
 
+import logging
+from datetime import date
+
+import phonenumbers
+import requests
+from django.conf import settings
+from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from identity.models import IdentityProviderAccount, Permission, Role, RolePermission, User, UserRole
+from identity.models import IdentityProviderAccount, Permission, ProvidersChoices, Role, RolePermission, User, UserRole
+
+logger = logging.getLogger(__name__)
+
+
+def validate_phone_numbers(value: str) -> str:
+    """Validate and format phone number using international format (E.164).
+
+    Args:
+        value (str): Raw phone number.
+
+    Returns:
+        str: E.164 formatted phone number.
+
+    Raises:
+        serializers.ValidationError: If format or number is invalid.
+    """
+    try:
+        number = phonenumbers.parse(
+            value,
+            None,  # None = assume it's already in international format (e.g., +962...)
+        )
+        if not phonenumbers.is_valid_number(number):
+            raise serializers.ValidationError(["Invalid phone number."], code="invalid")
+    except phonenumbers.NumberParseException:
+        raise serializers.ValidationError(
+            [
+                "Invalid phone number format. Use international format like +123456789.",
+            ],
+            code="invalid",
+        )
+    return phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164)
 
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -52,6 +90,255 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
             token["identity_id"] = str(identity_account.id)
 
         return token
+
+
+class CitizenRegistrationSerializer(serializers.Serializer):
+    """Serializer for citizen registration.
+
+    Creates a User and IdentityProviderAccount with LOCAL provider
+    configured for citizen context only.
+    """
+
+    email = serializers.EmailField(
+        required=True,
+        help_text=_("Email address (must be unique)"),
+    )
+    password = serializers.CharField(
+        required=True,
+        write_only=True,
+        min_length=8,
+        help_text=_("Password (minimum 8 characters)"),
+    )
+    full_name = serializers.CharField(
+        required=True,
+        max_length=255,
+        help_text=_("Full name"),
+    )
+    phone_number = serializers.CharField(
+        required=True,
+        max_length=20,
+        help_text=_("Phone number in international format (e.g., +9627XXXXXXXX)"),
+        validators=[validate_phone_numbers],
+    )
+    birthdate = serializers.DateField(
+        required=True,
+        help_text=_("Date of birth (must be at least 18 years old)"),
+    )
+    identity_number = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+        max_length=255,
+        help_text=_("Identity number (optional)"),
+    )
+    accept_policy = serializers.BooleanField(
+        required=True,
+        help_text=_("You must accept the registration policy to register."),
+    )
+    captcha_token = serializers.CharField(
+        required=True,
+        write_only=True,
+        help_text=_("Captcha verification token from the frontend."),
+    )
+
+    def validate_accept_policy(
+        self: "CitizenRegistrationSerializer",
+        value: bool,
+    ) -> bool:
+        """Validate that the user has accepted the registration policy."""
+        if not value:
+            raise serializers.ValidationError(
+                _("You must accept the registration policy to register."),
+                code="policy_not_accepted",
+            )
+        return value
+
+    def validate_captcha_token(
+        self: "CitizenRegistrationSerializer",
+        value: str,
+    ) -> str:
+        """Validate captcha token against hCaptcha siteverify endpoint."""
+        if not value:
+            raise serializers.ValidationError(
+                _("Captcha verification failed."),
+                code="captcha_invalid",
+            )
+
+        hcaptcha_secret = getattr(settings, "HCAPTCHA_SECRET", "")
+        hcaptcha_siteverify_url = getattr(
+            settings,
+            "HCAPTCHA_SITEVERIFY_URL",
+            "https://hcaptcha.com/siteverify",
+        )
+
+        if not hcaptcha_secret:
+            logger.error("HCAPTCHA_SECRET is not configured")
+            raise serializers.ValidationError(
+                _("Captcha verification is unavailable."),
+                code="captcha_unavailable",
+            )
+
+        payload = {
+            "secret": hcaptcha_secret,
+            "response": value,
+        }
+
+        request = self.context.get("request")
+        remote_ip = None
+        if request:
+            remote_ip = request.META.get("HTTP_X_FORWARDED_FOR") or request.META.get(
+                "REMOTE_ADDR",
+            )
+            if remote_ip and "," in remote_ip:
+                remote_ip = remote_ip.split(",")[0].strip()
+        if remote_ip:
+            payload["remoteip"] = remote_ip
+
+        try:
+            response = requests.post(
+                hcaptcha_siteverify_url,
+                data=payload,
+                timeout=5,
+            )
+            response.raise_for_status()
+            result = response.json()
+        except (requests.RequestException, ValueError) as exc:
+            logger.warning("hCaptcha verification request failed: %s", str(exc))
+            raise serializers.ValidationError(
+                _("Captcha verification failed."),
+                code="captcha_unreachable",
+            )
+
+        if not result.get("success", False):
+            logger.info(
+                "hCaptcha verification rejected token. errors=%s",
+                result.get("error-codes", []),
+            )
+            raise serializers.ValidationError(
+                _("Captcha verification failed."),
+                code="captcha_invalid",
+            )
+
+        return value
+
+    def validate_email(self: "CitizenRegistrationSerializer", value: str) -> str:
+        """Validate that email is unique."""
+        if User.objects.filter(email=value).exists():
+            raise serializers.ValidationError(
+                _("A user with this email already exists."),
+            )
+        return value
+
+    def validate_birthdate(
+        self: "CitizenRegistrationSerializer",
+        value: date,
+    ) -> date:
+        """Validate that user is at least 18 years old."""
+        today = date.today()
+        age = (
+            today.year
+            - value.year
+            - ((today.month, today.day) < (value.month, value.day))
+        )
+
+        if age < 18:
+            raise serializers.ValidationError(
+                _("You must be at least 18 years old to register."),
+                code="age_restriction",
+            )
+
+        # Also check that birthdate is not in the future
+        if value > today:
+            raise serializers.ValidationError(
+                _("Birthdate cannot be in the future."),
+                code="invalid_date",
+            )
+
+        return value
+
+    def validate_password(self: "CitizenRegistrationSerializer", value: str) -> str:
+        """Validate password."""
+        validate_password(value)
+        return value
+
+    @transaction.atomic
+    def create(
+        self: "CitizenRegistrationSerializer",
+        validated_data: dict,
+    ) -> User:
+        """Create User and IdentityProviderAccount for citizen registration."""
+        # Extract password before creating user
+        password = validated_data.pop("password")
+        # Remove non-model fields
+        validated_data.pop("accept_policy", None)
+        validated_data.pop("captcha_token", None)
+
+        # Create User (active but unverified)
+        user = User.objects.create_user(
+            email=validated_data["email"],
+            password=password,
+            full_name=validated_data["full_name"],
+            phone_number=validated_data.get("phone_number") or None,
+            birthdate=validated_data.get("birthdate"),
+            identity_number=validated_data.get("identity_number") or None,
+            accept_policy=True,
+            is_active=True,  # Active, but can't log in until verified
+            is_verified=False,  # Must verify both email and phone
+        )
+
+        # Create IdentityProviderAccount with citizen context only
+        IdentityProviderAccount.objects.create(
+            user=user,
+            provider=ProvidersChoices.LOCAL,
+            # Use email as external_user_id for LOCAL
+            external_user_id=validated_data["email"],
+            allows_citizen_context=True,
+            allows_employee_context=False,  # Citizen registration = citizen context only
+            is_active=True,
+        )
+
+        # Send OTP code via email
+        from identity.services import send_registration_otp
+
+        send_registration_otp(user)
+
+        return user
+
+    def to_representation(
+        self: "CitizenRegistrationSerializer",
+        instance: User,
+    ) -> dict:
+        """Return registration success message."""
+        return {
+            "message": (
+                "Registration successful. Please verify your email "
+                "using the OTP code sent to you."
+            ),
+            "requires_verification": True,
+        }
+
+
+class VerifyOTPSerializer(serializers.Serializer):
+    """Serializer for OTP verification."""
+
+    email = serializers.EmailField(
+        required=True,
+        help_text=_("Email address of the user to verify"),
+    )
+    code = serializers.CharField(
+        required=True,
+        max_length=10,
+        help_text=_("OTP code to verify"),
+    )
+
+
+class ResendOTPSerializer(serializers.Serializer):
+    """Serializer for resending OTP."""
+
+    email = serializers.EmailField(
+        required=True,
+        help_text=_("Email address of the user"),
+    )
 
 
 class UserSerializer(serializers.ModelSerializer):

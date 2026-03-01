@@ -17,15 +17,30 @@ from identity.permission_views import (
     UserRolesAssignmentView,
 )
 from identity.views import (
+    CitizenRegistrationView,
     KeycloakLogoutView,
     KeycloakSSOLogoutView,
+    ResendRegistrationOTPView,
     TokenRefreshView,
+    VerifyRegistrationOTPView,
     keycloak_oauth_callback,
     user_identities,
     user_profile,
 )
 
 urlpatterns = [
+    # Public registration endpoints
+    path("register/", CitizenRegistrationView.as_view(), name="citizen_registration"),
+    path(
+        "register/verify/",
+        VerifyRegistrationOTPView.as_view(),
+        name="verify_registration_otp",
+    ),
+    path(
+        "register/resend-otp/",
+        ResendRegistrationOTPView.as_view(),
+        name="resend_registration_otp",
+    ),
     # Use default JWT views - serializers are configured in SIMPLE_JWT settings
     path("refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("profile/", user_profile, name="user_profile"),

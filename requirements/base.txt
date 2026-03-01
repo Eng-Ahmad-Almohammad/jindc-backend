@@ -24,3 +24,4 @@ django-redis==6.0.0
 celery==5.4.0
 celery[redis]==5.4.0
 django-allauth[socialaccount]==65.14.0
+phonenumbers==9.0.25

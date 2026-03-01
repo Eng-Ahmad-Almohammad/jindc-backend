@@ -7,7 +7,7 @@ import logging
 from celery import shared_task
 from django.utils import timezone
 
-from notifications.backends import EmailBackend, InAppBackend
+from notifications.backends import EmailBackend, InAppBackend, SMSBackend
 from notifications.models import Notification, NotificationChannel
 
 logger = logging.getLogger(__name__)
@@ -18,6 +18,7 @@ def get_channel_backends() -> dict[str, object]:
     return {
         NotificationChannel.IN_APP: InAppBackend(),
         NotificationChannel.EMAIL: EmailBackend(),
+        NotificationChannel.SMS: SMSBackend(),
     }
 
 

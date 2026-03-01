@@ -33,6 +33,9 @@ env = environ.Env(
     SESSION_COOKIE_SECURE=(bool, False),
     CSRF_COOKIE_SAMESITE=(str, "Lax"),
     SESSION_COOKIE_SAMESITE=(str, "Lax"),
+    HCAPTCHA_SECRET=(str, ""),
+    HCAPTCHA_SITEVERIFY_URL=(str, "https://hcaptcha.com/siteverify"),
+    OTP_EXPIRES_IN_MINUTES=(int, 10),  # OTP expiration time in minutes
 )
 
 # Quick-start development settings - unsuitable for production
@@ -199,3 +202,11 @@ SESSION_COOKIE_SECURE = env("SESSION_COOKIE_SECURE")
 
 CSRF_COOKIE_SAMESITE = env("CSRF_COOKIE_SAMESITE")
 SESSION_COOKIE_SAMESITE = env("SESSION_COOKIE_SAMESITE")
+
+# hCaptcha
+# Supports both HCAPTCHA_SECRET (preferred) and legacy lowercase hcaptcha key.
+HCAPTCHA_SECRET = env("HCAPTCHA_SECRET") or os.getenv("hcaptcha", "")
+HCAPTCHA_SITEVERIFY_URL = env("HCAPTCHA_SITEVERIFY_URL")
+
+# OTP Configuration
+OTP_EXPIRES_IN_MINUTES = env("OTP_EXPIRES_IN_MINUTES")
