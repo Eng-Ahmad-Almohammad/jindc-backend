@@ -15,7 +15,7 @@ from django.shortcuts import redirect
 from django.utils.translation import gettext_lazy as _
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -24,13 +24,16 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenRefreshView as BaseTokenRefreshView
 
 from identity.adapters import _get_keycloak_refresh_token_from_redis
-from identity.models import ProvidersChoices
+from identity.models import ProvidersChoices, User
 from identity.serializers import (
+    CitizenRegistrationSerializer,
     CustomTokenObtainPairSerializer,
     IdentityProviderAccountSerializer,
     LogoutSerializer,
+    ResendOTPSerializer,
     SSOLogoutSerializer,
     UserPermissionDetailSerializer,
+    VerifyOTPSerializer,
 )
 
 logger = logging.getLogger(__name__)
@@ -217,6 +220,164 @@ def user_identities(request: Request) -> Response:
     identities = request.user.identity_accounts.filter(is_active=True)
     serializer = IdentityProviderAccountSerializer(identities, many=True)
     return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class CitizenRegistrationView(APIView):
+    """Register a new citizen user.
+
+    Creates a User and IdentityProviderAccount with LOCAL provider
+    configured for citizen context only.
+
+    POST /api/v1/auth/register/
+    Request body (JSON):
+        {
+            "email": "citizen@example.com",
+            "password": "securepassword123",
+            "full_name": "Ahmed Ali",
+            "phone_number": "+962791234567",
+            "birthdate": "1990-01-01",  # Required, must be at least 18 years old
+            "accept_policy": true,  # Required, must accept registration policy
+            "captcha_token": "<captcha-token-from-frontend>",  # Required
+            "identity_number": "123456789"  # optional
+        }
+
+    Returns:
+        JSON response indicating registration successful and verification required:
+        {
+            "message": "Registration successful. Please verify your email using the OTP code sent to you.",
+            "requires_verification": true
+        }
+
+        Note: User must verify email and then log in to receive JWT tokens.
+    """
+
+    permission_classes = [AllowAny]
+
+    def post(self: "CitizenRegistrationView", request: Request) -> Response:
+        """Handle citizen registration POST request."""
+        serializer = CitizenRegistrationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        serializer.save()
+
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class VerifyRegistrationOTPView(APIView):
+    """Verify registration OTP code.
+
+    POST /api/v1/auth/register/verify/
+    Request body (JSON):
+        {
+            "email": "citizen@example.com",
+            "code": "123456"
+        }
+
+    Returns:
+        JSON response with success status. User must log in to get tokens.
+    """
+
+    permission_classes = [AllowAny]
+
+    def post(self: "VerifyRegistrationOTPView", request: Request) -> Response:
+        """Handle OTP verification POST request."""
+        serializer = VerifyOTPSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        email = serializer.validated_data["email"]
+        code = serializer.validated_data["code"]
+
+        try:
+            user = User.objects.get(email=email, is_active=True, is_verified=False)
+        except User.DoesNotExist:
+            return Response(
+                {"error": "User not found or already verified."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        from identity.services import verify_registration_otp
+
+        is_valid, message = verify_registration_otp(user, code)
+
+        if is_valid and user.is_verified:
+            return Response(
+                {
+                    "success": True,
+                    "message": message,
+                    "user": {
+                        "id": str(user.id),
+                        "email": user.email,
+                        "full_name": user.full_name,
+                        "is_active": user.is_active,
+                        "is_verified": user.is_verified,
+                    },
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        return Response(
+            {"success": is_valid, "message": message},
+            status=status.HTTP_200_OK if is_valid else status.HTTP_400_BAD_REQUEST,
+        )
+
+
+class ResendRegistrationOTPView(APIView):
+    """Resend registration OTP code.
+
+    POST /api/v1/auth/register/resend-otp/
+    Request body (JSON):
+        {
+            "email": "citizen@example.com"
+        }
+
+    Returns:
+        JSON response with success status.
+    """
+
+    permission_classes = [AllowAny]
+
+    def post(self: "ResendRegistrationOTPView", request: Request) -> Response:
+        """Handle resend OTP POST request."""
+        serializer = ResendOTPSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        email = serializer.validated_data["email"]
+
+        try:
+            user = User.objects.get(email=email, is_active=True, is_verified=False)
+        except User.DoesNotExist:
+            return Response(
+                {"error": "User not found or already verified."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        from identity.services import has_valid_registration_otp, send_registration_otp
+
+        # Check if there's already a valid OTP
+        if has_valid_registration_otp(user):
+            return Response(
+                {
+                    "success": False,
+                    "message": (
+                        "A valid OTP code has already been sent. "
+                        "Please check your email or wait for it to expire before requesting a new one."
+                    ),
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        sent = send_registration_otp(user)
+
+        return Response(
+            {
+                "success": sent,
+                "message": (
+                    "OTP sent successfully to your email."
+                    if sent
+                    else "Failed to send OTP. Please try again later."
+                ),
+            },
+        )
 
 
 def keycloak_oauth_callback(request: HttpRequest) -> HttpResponse:

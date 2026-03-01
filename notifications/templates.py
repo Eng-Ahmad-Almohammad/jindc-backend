@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any, TypedDict
 
+from django.conf import settings
+
 from notifications.models import NotificationType
 
 
@@ -126,6 +128,30 @@ def build_workflow_status_change_notification(
     }
 
 
+def build_registration_otp_notification(otp_code: str) -> dict[str, str]:
+    """Build notification content for registration OTP.
+
+    Args:
+        otp_code: The OTP code to include in the message
+
+    Returns:
+        Dictionary with title_en, title_ar, message_en, message_ar
+    """
+    expires_in_minutes = getattr(settings, "OTP_EXPIRES_IN_MINUTES", 10)
+    return {
+        "title_en": "Verify Your Email - Registration Code",
+        "title_ar": "تحقق من بريدك الإلكتروني - رمز التسجيل",
+        "message_en": (
+            f"Your registration verification code is: {otp_code}\n\n"
+            f"This code will expire in {expires_in_minutes} minutes."
+        ),
+        "message_ar": (
+            f"رمز التحقق من التسجيل الخاص بك هو: {otp_code}\n\n"
+            f"سينتهي صلاحية هذا الرمز خلال {expires_in_minutes} دقائق."
+        ),
+    }
+
+
 def build_feedback_received_notification(feedback: Any) -> dict[str, str]:
     """Build notification content for new feedback received."""
     from django.utils import timezone
@@ -224,8 +250,20 @@ def build_notification_content(
     workflow_instance: Any | None = None,
     status_label: str | None = None,
     feedback: Any | None = None,
+    otp_code: str | None = None,
 ) -> dict[str, str]:
     """Dispatch template builder by notification type."""
+    # Handle registration OTP notifications
+    if notification_type == NotificationType.REGISTRATION_OTP:
+        if otp_code:
+            return build_registration_otp_notification(otp_code)
+        return {
+            "title_en": "Verify Your Email - Registration Code",
+            "title_ar": "تحقق من بريدك الإلكتروني - رمز التسجيل",
+            "message_en": "Your registration verification code has been sent.",
+            "message_ar": "تم إرسال رمز التحقق من التسجيل.",
+        }
+
     # Handle feedback notifications
     if notification_type == NotificationType.FEEDBACK_RECEIVED:
         if feedback:

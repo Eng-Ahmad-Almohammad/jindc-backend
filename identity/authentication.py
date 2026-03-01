@@ -31,10 +31,14 @@ class LocalAuthenticationBackend(ModelBackend):
             return None
 
         try:
-            # Try to get user by email
-            user = User.objects.get(email=username, is_active=True)
+            # User must be active AND verified (both email and phone verified)
+            user = User.objects.get(
+                email=username,
+                is_active=True,
+                is_verified=True,
+            )
         except User.DoesNotExist:
-            logger.warning("User not found: %s", username)
+            logger.warning("User not found or not verified: %s", username)
             return None
 
         # Check password

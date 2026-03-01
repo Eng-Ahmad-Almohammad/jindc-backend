@@ -120,4 +120,5 @@ ERROR_CODES = {
     "protected_role_cannot_be_updated": "Protected roles cannot be updated.",
     "protected_role_cannot_assign_permissions": "Cannot assign permissions to protected roles.",
     "active_version_in_workflow": "Active version is in workflow.",
+    "policy_not_accepted": "You must accept the registration policy to register.",
 }

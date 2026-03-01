@@ -1,27 +1,18 @@
 """Serializers for identity app."""
 
+import logging
 from datetime import date
 
-from django.conf import settings
-from django.db import transaction
-from django.utils.translation import gettext_lazy as _
-from django.contrib.auth.password_validation import validate_password
-from rest_framework import serializers
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 import phonenumbers
 import requests
-import logging
+from django.conf import settings
+from django.contrib.auth.password_validation import validate_password
+from django.db import transaction
+from django.utils.translation import gettext_lazy as _
+from rest_framework import serializers
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from identity.models import (
-    IdentityProviderAccount,
-    Permission,
-    ProvidersChoices,
-    Role,
-    RolePermission,
-    User,
-    UserRole,
-)
-
+from identity.models import IdentityProviderAccount, Permission, ProvidersChoices, Role, RolePermission, User, UserRole
 
 logger = logging.getLogger(__name__)
 
@@ -150,7 +141,10 @@ class CitizenRegistrationSerializer(serializers.Serializer):
         help_text=_("Captcha verification token from the frontend."),
     )
 
-    def validate_accept_policy(self: "CitizenRegistrationSerializer", value: bool) -> bool:
+    def validate_accept_policy(
+        self: "CitizenRegistrationSerializer",
+        value: bool,
+    ) -> bool:
         """Validate that the user has accepted the registration policy."""
         if not value:
             raise serializers.ValidationError(
@@ -241,7 +235,11 @@ class CitizenRegistrationSerializer(serializers.Serializer):
     ) -> date:
         """Validate that user is at least 18 years old."""
         today = date.today()
-        age = today.year - value.year - ((today.month, today.day) < (value.month, value.day))
+        age = (
+            today.year
+            - value.year
+            - ((today.month, today.day) < (value.month, value.day))
+        )
 
         if age < 18:
             raise serializers.ValidationError(
@@ -267,7 +265,7 @@ class CitizenRegistrationSerializer(serializers.Serializer):
     def create(
         self: "CitizenRegistrationSerializer",
         validated_data: dict,
-    ) -> tuple[User, IdentityProviderAccount]:
+    ) -> User:
         """Create User and IdentityProviderAccount for citizen registration."""
         # Extract password before creating user
         password = validated_data.pop("password")
@@ -275,7 +273,7 @@ class CitizenRegistrationSerializer(serializers.Serializer):
         validated_data.pop("accept_policy", None)
         validated_data.pop("captcha_token", None)
 
-        # Create User
+        # Create User (active but unverified)
         user = User.objects.create_user(
             email=validated_data["email"],
             password=password,
@@ -284,23 +282,63 @@ class CitizenRegistrationSerializer(serializers.Serializer):
             birthdate=validated_data.get("birthdate"),
             identity_number=validated_data.get("identity_number") or None,
             accept_policy=True,
-            is_active=True,
+            is_active=True,  # Active, but can't log in until verified
+            is_verified=False,  # Must verify both email and phone
         )
 
         # Create IdentityProviderAccount with citizen context only
-        identity_account = IdentityProviderAccount.objects.create(
+        IdentityProviderAccount.objects.create(
             user=user,
             provider=ProvidersChoices.LOCAL,
-            external_user_id=validated_data["email"],  # Use email as external_user_id for LOCAL
+            # Use email as external_user_id for LOCAL
+            external_user_id=validated_data["email"],
             allows_citizen_context=True,
             allows_employee_context=False,  # Citizen registration = citizen context only
             is_active=True,
         )
 
-        # Attach identity account to user for token generation
-        user._identity_account = identity_account
+        # Send OTP code via email
+        from identity.services import send_registration_otp
+
+        send_registration_otp(user)
 
         return user
+
+    def to_representation(
+        self: "CitizenRegistrationSerializer",
+        instance: User,
+    ) -> dict:
+        """Return registration success message."""
+        return {
+            "message": (
+                "Registration successful. Please verify your email "
+                "using the OTP code sent to you."
+            ),
+            "requires_verification": True,
+        }
+
+
+class VerifyOTPSerializer(serializers.Serializer):
+    """Serializer for OTP verification."""
+
+    email = serializers.EmailField(
+        required=True,
+        help_text=_("Email address of the user to verify"),
+    )
+    code = serializers.CharField(
+        required=True,
+        max_length=10,
+        help_text=_("OTP code to verify"),
+    )
+
+
+class ResendOTPSerializer(serializers.Serializer):
+    """Serializer for resending OTP."""
+
+    email = serializers.EmailField(
+        required=True,
+        help_text=_("Email address of the user"),
+    )
 
 
 class UserSerializer(serializers.ModelSerializer):

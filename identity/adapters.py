@@ -80,10 +80,18 @@ def _upsert_user(email: Optional[str], full_name: str) -> User:
     if email:
         user, _created = User.objects.get_or_create(
             email=email,
-            defaults={"full_name": full_name, "is_active": True},
+            defaults={
+                "full_name": full_name,
+                "is_active": True,
+                "is_verified": True,  # Keycloak users are auto-verified
+            },
         )
     else:
-        user = User.objects.create(full_name=full_name, is_active=True)
+        user = User.objects.create(
+            full_name=full_name,
+            is_active=True,
+            is_verified=True,  # Keycloak users are auto-verified
+        )
 
     if full_name and user.full_name != full_name:
         user.full_name = full_name
@@ -91,6 +99,8 @@ def _upsert_user(email: Optional[str], full_name: str) -> User:
         user.email = email
     if not user.is_active:
         user.is_active = True
+    if not user.is_verified:
+        user.is_verified = True  # Ensure Keycloak users are verified
     user.save()
     return user
 
