@@ -33,9 +33,12 @@ env = environ.Env(
     SESSION_COOKIE_SECURE=(bool, False),
     CSRF_COOKIE_SAMESITE=(str, "Lax"),
     SESSION_COOKIE_SAMESITE=(str, "Lax"),
-    HCAPTCHA_SECRET=(str, ""),
-    HCAPTCHA_SITEVERIFY_URL=(str, "https://hcaptcha.com/siteverify"),
+    RECAPTCHA_SECRET=(str, ""),
+    RECAPTCHA_SITEVERIFY_URL=(str, "https://www.google.com/recaptcha/api/siteverify"),
+    RSA_PRIVATE_KEY_PATH=(str, ""),  # Path to RSA private key for field encryption
     OTP_EXPIRES_IN_MINUTES=(int, 10),  # OTP expiration time in minutes
+    LOGIN_MAX_FAILED_ATTEMPTS=(int, 5),
+    LOGIN_LOCKOUT_SECONDS=(int, 900),
 )
 
 # Quick-start development settings - unsuitable for production
@@ -203,10 +206,19 @@ SESSION_COOKIE_SECURE = env("SESSION_COOKIE_SECURE")
 CSRF_COOKIE_SAMESITE = env("CSRF_COOKIE_SAMESITE")
 SESSION_COOKIE_SAMESITE = env("SESSION_COOKIE_SAMESITE")
 
-# hCaptcha
-# Supports both HCAPTCHA_SECRET (preferred) and legacy lowercase hcaptcha key.
-HCAPTCHA_SECRET = env("HCAPTCHA_SECRET") or os.getenv("hcaptcha", "")
-HCAPTCHA_SITEVERIFY_URL = env("HCAPTCHA_SITEVERIFY_URL")
+# Google reCAPTCHA v2
+# Supports both RECAPTCHA_SECRET (preferred)
+RECAPTCHA_SECRET = env("RECAPTCHA_SECRET")
+RECAPTCHA_SITEVERIFY_URL = env("RECAPTCHA_SITEVERIFY_URL")
+
+# RSA Encryption Configuration
+# Path to RSA private key file (PEM format) for decrypting sensitive fields
+# If not set, encryption/decryption will be disabled and plaintext will be accepted
+RSA_PRIVATE_KEY_PATH = env("RSA_PRIVATE_KEY_PATH")
 
 # OTP Configuration
 OTP_EXPIRES_IN_MINUTES = env("OTP_EXPIRES_IN_MINUTES")
+
+# Login brute-force protection
+LOGIN_MAX_FAILED_ATTEMPTS = env("LOGIN_MAX_FAILED_ATTEMPTS")
+LOGIN_LOCKOUT_SECONDS = env("LOGIN_LOCKOUT_SECONDS")

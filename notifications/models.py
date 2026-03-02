@@ -42,6 +42,7 @@ class NotificationType(models.TextChoices):
     WORKFLOW_STATUS_CHANGE = "workflow_status_change", _("Workflow Status Change")
     FEEDBACK_RECEIVED = "feedback_received", _("Feedback Received")
     REGISTRATION_OTP = "registration_otp", _("Registration OTP")
+    LOGIN_OTP = "login_otp", _("Login OTP")
 
 
 class Notification(BaseModel):

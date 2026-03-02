@@ -14,7 +14,8 @@ logger = logging.getLogger(__name__)
 class LocalAuthenticationBackend(ModelBackend):
     """Local authentication backend for users with email/password.
 
-    Creates or retrieves IdentityProviderAccount with LOCAL provider.
+    Validates that the user has an active IdentityProviderAccount with LOCAL provider.
+    The identity account must be created during registration - this backend only validates it exists.
     """
 
     def authenticate(
@@ -24,7 +25,13 @@ class LocalAuthenticationBackend(ModelBackend):
         password: Optional[str] = None,
         **kwargs: Any,
     ) -> Optional["User"]:
-        """Authenticate user with email and password."""
+        """Authenticate user with email and password.
+
+        Requires:
+        - User exists, is active, and is verified
+        - Password is correct
+        - User has an active IdentityProviderAccount with LOCAL provider
+        """
         if username is None:
             username = kwargs.get("email")
         if username is None or password is None:
@@ -46,19 +53,20 @@ class LocalAuthenticationBackend(ModelBackend):
             logger.warning("Invalid password for user: %s", username)
             return None
 
-        # Get or create LOCAL identity account
-        identity_account, created = IdentityProviderAccount.objects.get_or_create(
+        # Validate that user has an active LOCAL identity account
+        # The identity account must be created during registration, not here
+        identity_account = IdentityProviderAccount.objects.filter(
             user=user,
             provider=ProvidersChoices.LOCAL,
-            defaults={
-                "allows_citizen_context": True,
-                "allows_employee_context": True,  # Change this to False when we have active directory
-                "is_active": True,
-            },
-        )
+            is_active=True,
+        ).first()
 
-        if not identity_account.is_active:
-            logger.warning("Identity account is inactive for user: %s", username)
+        if not identity_account:
+            logger.warning(
+                "User %s does not have an active LOCAL identity account. "
+                "Email/password login requires a LOCAL identity account created during registration.",
+                username,
+            )
             return None
 
         # Attach identity account to user for token generation

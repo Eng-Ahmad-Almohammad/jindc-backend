@@ -21,7 +21,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
-from rest_framework_simplejwt.views import TokenRefreshView as BaseTokenRefreshView
+from rest_framework_simplejwt.views import (
+    TokenObtainPairView as BaseTokenObtainPairView,
+    TokenRefreshView as BaseTokenRefreshView,
+)
 
 from identity.adapters import _get_keycloak_refresh_token_from_redis
 from identity.models import ProvidersChoices, User
@@ -43,6 +46,167 @@ _REFRESH_CACHE_TIMEOUT = 5  # Seconds to cache a successful refresh result
 _REFRESH_LOCK_TIMEOUT = 10  # Seconds before the lock auto-expires (prevents deadlocks)
 _REFRESH_POLL_ATTEMPTS = 10  # Number of poll attempts while waiting for another request
 _REFRESH_POLL_INTERVAL = 0.1  # Seconds between poll attempts (total wait ≈ 1 second)
+
+# Login brute-force protection
+_LOGIN_MAX_FAILED_ATTEMPTS = 5
+_LOGIN_LOCKOUT_SECONDS = 15 * 60
+
+
+class TokenObtainPairView(BaseTokenObtainPairView):
+    """JWT login endpoint with temporary lockout on repeated failures."""
+
+    def post(
+        self: "TokenObtainPairView",
+        request: Request,
+        *args: object,
+        **kwargs: object,
+    ) -> Response:
+        """Handle login with temporary lockout after repeated failures.
+
+        Lockout behavior:
+        - After 5 failed attempts, user is blocked for 15 minutes
+        - Each new failed attempt during the block period renews the 15-minute block
+        - Only successful login resets the failure counter and lockout
+        """
+        username = (
+            (request.data.get("email") or request.data.get("username") or "")
+            .strip()
+            .lower()
+        )
+
+        if not username:
+            # No username provided, delegate to parent for proper validation error
+            return super().post(request, *args, **kwargs)
+
+        max_attempts = int(
+            getattr(settings, "LOGIN_MAX_FAILED_ATTEMPTS", _LOGIN_MAX_FAILED_ATTEMPTS),
+        )
+        lockout_seconds = int(
+            getattr(settings, "LOGIN_LOCKOUT_SECONDS", _LOGIN_LOCKOUT_SECONDS),
+        )
+
+        failures_key = f"login:failures:{username}"
+        lockout_key = f"login:lockout:{username}"
+
+        # Check if user is currently locked out
+        locked_until = cache.get(lockout_key)
+        is_locked_out = locked_until and locked_until > time.time()
+        # If already locked out, short‑circuit BEFORE attempting authentication.
+        # This ensures the client always sees a 429 while locked, instead of a 401 from SimpleJWT.
+        if is_locked_out:
+            retry_after = max(1, int(locked_until - time.time()))
+            return Response(
+                {
+                    "detail": _(
+                        "Too many failed login attempts. Please try again later.",
+                    ),
+                    "code": "login_temporarily_blocked",
+                    "retry_after_seconds": retry_after,
+                },
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+        # Authenticate user manually to check credentials
+        from django.contrib.auth import authenticate
+
+        from identity.utils.encryption import RSAEncryption
+
+        password = request.data.get("password")
+        authenticated_user = None
+        if password:
+            # Decrypt password if encrypted
+            decrypted_password = RSAEncryption.decrypt_if_encrypted(password)
+            # Try to authenticate
+            authenticated_user = authenticate(
+                request=request._request if hasattr(request, "_request") else request,
+                username=username,
+                password=decrypted_password,
+            )
+        # Handle successful authentication - send OTP instead of returning tokens
+        if authenticated_user:
+            # Verify that user has a LOCAL identity provider account
+            # Email/password login is only allowed for users with LOCAL provider
+            from identity.models import IdentityProviderAccount
+
+            local_identity = IdentityProviderAccount.objects.filter(
+                user=authenticated_user,
+                provider=ProvidersChoices.LOCAL,
+                is_active=True,
+            ).first()
+
+            if not local_identity:
+                # User authenticated but doesn't have LOCAL provider
+                # This shouldn't happen if LocalAuthenticationBackend is working correctly,
+                # but we check anyway for security
+                logger.warning(
+                    "User %s authenticated but does not have LOCAL identity account. "
+                    "Email/password login requires LOCAL provider.",
+                    username,
+                )
+                # Return generic error to avoid revealing user existence
+                return Response(
+                    {
+                        "detail": _("Invalid email or password."),
+                    },
+                    status=status.HTTP_401_UNAUTHORIZED,
+                )
+
+            # Reset lockout on successful authentication
+            cache.delete(failures_key)
+            cache.delete(lockout_key)
+
+            # Send login OTP
+            from identity.services import send_login_otp
+
+            otp_sent = send_login_otp(authenticated_user)
+
+            if otp_sent:
+                return Response(
+                    {
+                        "message": _(
+                            "Authentication successful. Please check your email for the verification code.",
+                        ),
+                        "requires_otp": True,
+                        "email": authenticated_user.email,
+                    },
+                    status=status.HTTP_200_OK,
+                )
+            else:
+                return Response(
+                    {
+                        "detail": _(
+                            "Authentication successful but failed to send verification code. Please try again.",
+                        ),
+                    },
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
+
+        # If we reach here, authentication failed (invalid email or password).
+        # Increment failure counter and apply lockout if threshold reached.
+        failures = int(cache.get(failures_key, 0)) + 1
+        cache.set(failures_key, failures, timeout=lockout_seconds * 2)
+
+        if failures >= max_attempts:
+            locked_until = time.time() + lockout_seconds
+            cache.set(lockout_key, locked_until, timeout=lockout_seconds)
+            return Response(
+                {
+                    "detail": _(
+                        "Too many failed login attempts. Please try again later.",
+                    ),
+                    "code": "login_temporarily_blocked",
+                    "retry_after_seconds": lockout_seconds,
+                },
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+        # Still under threshold -> return generic 401
+        return Response(
+            {
+                "detail": _("Invalid email or password."),
+            },
+            status=status.HTTP_401_UNAUTHORIZED,
+        )
 
 
 class TokenRefreshView(BaseTokenRefreshView):
@@ -237,7 +401,7 @@ class CitizenRegistrationView(APIView):
             "phone_number": "+962791234567",
             "birthdate": "1990-01-01",  # Required, must be at least 18 years old
             "accept_policy": true,  # Required, must accept registration policy
-            "captcha_token": "<captcha-token-from-frontend>",  # Required
+            "captcha_token": "<google-recaptcha-v2-token-from-frontend>",  # Required
             "identity_number": "123456789"  # optional
         }
 
@@ -263,71 +427,189 @@ class CitizenRegistrationView(APIView):
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
-class VerifyRegistrationOTPView(APIView):
-    """Verify registration OTP code.
+class VerifyOTPView(APIView):
+    """Verify OTP code for registration, login, or password reset.
 
-    POST /api/v1/auth/register/verify/
+    POST /api/v1/auth/verify-otp/
     Request body (JSON):
         {
-            "email": "citizen@example.com",
-            "code": "123456"
+            "email": "user@example.com",
+            "code": "123456",
+            "purpose": "LOGIN"  // REGISTRATION, LOGIN, or PASSWORD_RESET
         }
 
     Returns:
-        JSON response with success status. User must log in to get tokens.
+        - For REGISTRATION: JSON response with success status and user info (no tokens)
+        - For LOGIN: JSON response with access and refresh tokens
+        - For PASSWORD_RESET: JSON response with success status (to be implemented)
     """
 
     permission_classes = [AllowAny]
 
-    def post(self: "VerifyRegistrationOTPView", request: Request) -> Response:
+    def _get_user_for_purpose(
+        self: "VerifyOTPView",
+        email: str,
+        purpose: str,
+    ) -> tuple[User | None, Response | None]:
+        """Get user based on OTP purpose and validate requirements.
+
+        Returns:
+            Tuple of (user, error_response). If user is None, error_response contains the error.
+        """
+        from identity.models import OTPVerificationPurposeChoices
+
+        if purpose == OTPVerificationPurposeChoices.REGISTRATION:
+            # Registration: user must be unverified
+            try:
+                user = User.objects.get(email=email, is_active=True, is_verified=False)
+                return user, None
+            except User.DoesNotExist:
+                return None, Response(
+                    {"error": _("User not found or already verified.")},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+        if purpose == OTPVerificationPurposeChoices.LOGIN:
+            # Login: user must be verified and have LOCAL provider
+            try:
+                user = User.objects.get(email=email, is_active=True, is_verified=True)
+            except User.DoesNotExist:
+                return None, Response(
+                    {"detail": _("User not found or not verified.")},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+            # Verify user has LOCAL provider
+            from identity.models import IdentityProviderAccount
+
+            local_identity = IdentityProviderAccount.objects.filter(
+                user=user,
+                provider=ProvidersChoices.LOCAL,
+                is_active=True,
+            ).first()
+
+            if not local_identity:
+                return None, Response(
+                    {
+                        "detail": _(
+                            "Email/password login is not available for this account.",
+                        ),
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            return user, None
+
+        # PASSWORD_RESET or other purposes
+        try:
+            user = User.objects.get(email=email, is_active=True)
+            return user, None
+        except User.DoesNotExist:
+            return None, Response(
+                {"error": _("User not found.")},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+    def post(self: "VerifyOTPView", request: Request) -> Response:
         """Handle OTP verification POST request."""
         serializer = VerifyOTPSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         email = serializer.validated_data["email"]
         code = serializer.validated_data["code"]
+        purpose = serializer.validated_data["purpose"]
 
-        try:
-            user = User.objects.get(email=email, is_active=True, is_verified=False)
-        except User.DoesNotExist:
+        from identity.models import OTPVerificationPurposeChoices
+
+        # Get user and validate requirements
+        user, error_response = self._get_user_for_purpose(email, purpose)
+        if error_response:
+            return error_response
+
+        # Verify OTP based on purpose
+        if purpose == OTPVerificationPurposeChoices.REGISTRATION:
+            from identity.services import verify_registration_otp
+
+            is_valid, message = verify_registration_otp(user, code)
+
+            if is_valid and user.is_verified:
+                return Response(
+                    {
+                        "success": True,
+                        "message": message,
+                        "user": {
+                            "id": str(user.id),
+                            "email": user.email,
+                            "full_name": user.full_name,
+                            "is_active": user.is_active,
+                            "is_verified": user.is_verified,
+                        },
+                    },
+                    status=status.HTTP_200_OK,
+                )
+
             return Response(
-                {"error": "User not found or already verified."},
-                status=status.HTTP_404_NOT_FOUND,
+                {"success": is_valid, "message": message},
+                status=status.HTTP_200_OK if is_valid else status.HTTP_400_BAD_REQUEST,
             )
 
-        from identity.services import verify_registration_otp
+        if purpose == OTPVerificationPurposeChoices.LOGIN:
+            from identity.services import verify_login_otp
 
-        is_valid, message = verify_registration_otp(user, code)
+            is_valid, message = verify_login_otp(user, code)
 
-        if is_valid and user.is_verified:
+            if not is_valid:
+                return Response(
+                    {"detail": message},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # OTP verified successfully - generate and return JWT tokens
+            # Ensure user has identity account attached for token generation
+            from identity.models import IdentityProviderAccount
+
+            identity_account = IdentityProviderAccount.objects.filter(
+                user=user,
+                provider=ProvidersChoices.LOCAL,
+                is_active=True,
+            ).first()
+
+            if not identity_account:
+                return Response(
+                    {"detail": _("User does not have a valid local identity account.")},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Attach identity account to user for token generation
+            user._identity_account = identity_account
+
+            # Generate tokens using the custom serializer
+            refresh_token = CustomTokenObtainPairSerializer.get_token(user)
+            access_token = refresh_token.access_token
+
             return Response(
                 {
-                    "success": True,
-                    "message": message,
-                    "user": {
-                        "id": str(user.id),
-                        "email": user.email,
-                        "full_name": user.full_name,
-                        "is_active": user.is_active,
-                        "is_verified": user.is_verified,
-                    },
+                    "access": str(access_token),
+                    "refresh": str(refresh_token),
                 },
                 status=status.HTTP_200_OK,
             )
 
+        # PASSWORD_RESET or other purposes - to be implemented
         return Response(
-            {"success": is_valid, "message": message},
-            status=status.HTTP_200_OK if is_valid else status.HTTP_400_BAD_REQUEST,
+            {"detail": _(f"OTP verification for {purpose} is not yet implemented.")},
+            status=status.HTTP_501_NOT_IMPLEMENTED,
         )
 
 
-class ResendRegistrationOTPView(APIView):
-    """Resend registration OTP code.
+class ResendOTPView(APIView):
+    """Resend OTP code for registration, login, or password reset.
 
-    POST /api/v1/auth/register/resend-otp/
+    POST /api/v1/auth/resend-otp/
     Request body (JSON):
         {
-            "email": "citizen@example.com"
+            "email": "user@example.com",
+            "purpose": "LOGIN"  // REGISTRATION, LOGIN, or PASSWORD_RESET
         }
 
     Returns:
@@ -336,47 +618,103 @@ class ResendRegistrationOTPView(APIView):
 
     permission_classes = [AllowAny]
 
-    def post(self: "ResendRegistrationOTPView", request: Request) -> Response:
+    def _get_user_for_purpose(
+        self: "ResendOTPView",
+        email: str,
+        purpose: str,
+    ) -> tuple[User | None, Response | None]:
+        """Get user based on OTP purpose and validate requirements.
+
+        Returns:
+            Tuple of (user, error_response). If user is None, error_response contains the error.
+        """
+        from identity.models import OTPVerificationPurposeChoices
+
+        if purpose == OTPVerificationPurposeChoices.REGISTRATION:
+            # Registration: user must be unverified
+            try:
+                user = User.objects.get(email=email, is_active=True, is_verified=False)
+                return user, None
+            except User.DoesNotExist:
+                return None, Response(
+                    {"error": _("User not found or already verified.")},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+        if purpose == OTPVerificationPurposeChoices.LOGIN:
+            # Login: user must be verified and have LOCAL provider
+            try:
+                user = User.objects.get(email=email, is_active=True, is_verified=True)
+            except User.DoesNotExist:
+                return None, Response(
+                    {"error": _("User not found or not verified.")},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+            # Verify user has LOCAL provider
+            from identity.models import IdentityProviderAccount
+
+            local_identity = IdentityProviderAccount.objects.filter(
+                user=user,
+                provider=ProvidersChoices.LOCAL,
+                is_active=True,
+            ).first()
+
+            if not local_identity:
+                return None, Response(
+                    {
+                        "error": _(
+                            "Email/password login is not available for this account.",
+                        ),
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            return user, None
+
+        # PASSWORD_RESET or other purposes
+        try:
+            user = User.objects.get(email=email, is_active=True)
+            return user, None
+        except User.DoesNotExist:
+            return None, Response(
+                {"error": _("User not found.")},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+    def post(self: "ResendOTPView", request: Request) -> Response:
         """Handle resend OTP POST request."""
         serializer = ResendOTPSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         email = serializer.validated_data["email"]
+        purpose = serializer.validated_data["purpose"]
 
-        try:
-            user = User.objects.get(email=email, is_active=True, is_verified=False)
-        except User.DoesNotExist:
-            return Response(
-                {"error": "User not found or already verified."},
-                status=status.HTTP_404_NOT_FOUND,
-            )
+        # Get user and validate requirements
+        user, error_response = self._get_user_for_purpose(email, purpose)
+        if error_response:
+            return error_response
 
-        from identity.services import has_valid_registration_otp, send_registration_otp
+        # Resend OTP
+        from identity.services import resend_otp
 
-        # Check if there's already a valid OTP
-        if has_valid_registration_otp(user):
+        success, message = resend_otp(user, purpose)
+
+        if success:
             return Response(
                 {
-                    "success": False,
-                    "message": (
-                        "A valid OTP code has already been sent. "
-                        "Please check your email or wait for it to expire before requesting a new one."
-                    ),
+                    "success": True,
+                    "message": message,
                 },
-                status=status.HTTP_400_BAD_REQUEST,
+                status=status.HTTP_200_OK,
             )
-
-        sent = send_registration_otp(user)
 
         return Response(
             {
-                "success": sent,
-                "message": (
-                    "OTP sent successfully to your email."
-                    if sent
-                    else "Failed to send OTP. Please try again later."
-                ),
+                "success": False,
+                "message": message,
             },
+            status=status.HTTP_400_BAD_REQUEST,
         )
 
 

@@ -20,9 +20,10 @@ from identity.views import (
     CitizenRegistrationView,
     KeycloakLogoutView,
     KeycloakSSOLogoutView,
-    ResendRegistrationOTPView,
+    ResendOTPView,
+    TokenObtainPairView,
     TokenRefreshView,
-    VerifyRegistrationOTPView,
+    VerifyOTPView,
     keycloak_oauth_callback,
     user_identities,
     user_profile,
@@ -31,18 +32,12 @@ from identity.views import (
 urlpatterns = [
     # Public registration endpoints
     path("register/", CitizenRegistrationView.as_view(), name="citizen_registration"),
-    path(
-        "register/verify/",
-        VerifyRegistrationOTPView.as_view(),
-        name="verify_registration_otp",
-    ),
-    path(
-        "register/resend-otp/",
-        ResendRegistrationOTPView.as_view(),
-        name="resend_registration_otp",
-    ),
-    # Use default JWT views - serializers are configured in SIMPLE_JWT settings
+    # JWT endpoints
+    path("login/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("refresh/", TokenRefreshView.as_view(), name="token_refresh"),
+    # Unified OTP endpoints (supports REGISTRATION, LOGIN, PASSWORD_RESET)
+    path("verify-otp/", VerifyOTPView.as_view(), name="verify_otp"),
+    path("resend-otp/", ResendOTPView.as_view(), name="resend_otp"),
     path("profile/", user_profile, name="user_profile"),
     path("identities/", user_identities, name="user_identities"),
     # OIDC only (Keycloak). We intentionally do NOT expose allauth account-management UIs.

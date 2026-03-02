@@ -107,7 +107,9 @@ class CitizenRegistrationSerializer(serializers.Serializer):
         required=True,
         write_only=True,
         min_length=8,
-        help_text=_("Password (minimum 8 characters)"),
+        help_text=_(
+            "Password (minimum 8 characters). Can be RSA-encrypted with ENC: prefix.",
+        ),
     )
     full_name = serializers.CharField(
         required=True,
@@ -138,7 +140,7 @@ class CitizenRegistrationSerializer(serializers.Serializer):
     captcha_token = serializers.CharField(
         required=True,
         write_only=True,
-        help_text=_("Captcha verification token from the frontend."),
+        help_text=_("Google reCAPTCHA v2 verification token from the frontend."),
     )
 
     def validate_accept_policy(
@@ -157,29 +159,29 @@ class CitizenRegistrationSerializer(serializers.Serializer):
         self: "CitizenRegistrationSerializer",
         value: str,
     ) -> str:
-        """Validate captcha token against hCaptcha siteverify endpoint."""
+        """Validate captcha token against Google reCAPTCHA v2 siteverify endpoint."""
         if not value:
             raise serializers.ValidationError(
                 _("Captcha verification failed."),
                 code="captcha_invalid",
             )
 
-        hcaptcha_secret = getattr(settings, "HCAPTCHA_SECRET", "")
-        hcaptcha_siteverify_url = getattr(
+        recaptcha_secret = getattr(settings, "RECAPTCHA_SECRET", "")
+        recaptcha_siteverify_url = getattr(
             settings,
-            "HCAPTCHA_SITEVERIFY_URL",
-            "https://hcaptcha.com/siteverify",
+            "RECAPTCHA_SITEVERIFY_URL",
+            "https://www.google.com/recaptcha/api/siteverify",
         )
 
-        if not hcaptcha_secret:
-            logger.error("HCAPTCHA_SECRET is not configured")
+        if not recaptcha_secret:
+            logger.error("RECAPTCHA_SECRET is not configured")
             raise serializers.ValidationError(
                 _("Captcha verification is unavailable."),
                 code="captcha_unavailable",
             )
 
         payload = {
-            "secret": hcaptcha_secret,
+            "secret": recaptcha_secret,
             "response": value,
         }
 
@@ -196,14 +198,14 @@ class CitizenRegistrationSerializer(serializers.Serializer):
 
         try:
             response = requests.post(
-                hcaptcha_siteverify_url,
+                recaptcha_siteverify_url,
                 data=payload,
                 timeout=5,
             )
             response.raise_for_status()
             result = response.json()
         except (requests.RequestException, ValueError) as exc:
-            logger.warning("hCaptcha verification request failed: %s", str(exc))
+            logger.warning("Google reCAPTCHA verification request failed: %s", str(exc))
             raise serializers.ValidationError(
                 _("Captcha verification failed."),
                 code="captcha_unreachable",
@@ -211,7 +213,7 @@ class CitizenRegistrationSerializer(serializers.Serializer):
 
         if not result.get("success", False):
             logger.info(
-                "hCaptcha verification rejected token. errors=%s",
+                "Google reCAPTCHA verification rejected token. errors=%s",
                 result.get("error-codes", []),
             )
             raise serializers.ValidationError(
@@ -327,9 +329,38 @@ class VerifyOTPSerializer(serializers.Serializer):
     )
     code = serializers.CharField(
         required=True,
-        max_length=10,
-        help_text=_("OTP code to verify"),
+        max_length=500,  # Increased to accommodate encrypted OTP codes
+        help_text=_(
+            "OTP code to verify. Can be RSA-encrypted with ENC: prefix.",
+        ),
     )
+    purpose = serializers.ChoiceField(
+        choices=[
+            ("REGISTRATION", _("Registration Verification")),
+            ("LOGIN", _("Login Verification")),
+            ("PASSWORD_RESET", _("Password Reset")),
+        ],
+        required=True,
+        help_text=_(
+            "Purpose of the OTP verification (REGISTRATION, LOGIN, or PASSWORD_RESET)",
+        ),
+    )
+
+    def validate_code(self: "VerifyOTPSerializer", value: str) -> str:
+        """Validate and decrypt OTP code if encrypted."""
+        from identity.utils.encryption import RSAEncryption
+
+        # Decrypt if encrypted
+        decrypted_code = RSAEncryption.decrypt_if_encrypted(value)
+
+        # Validate length after decryption (OTP codes are typically 6 digits)
+        if len(decrypted_code) > 10:
+            raise serializers.ValidationError(
+                _("Invalid OTP code format."),
+                code="invalid",
+            )
+
+        return decrypted_code
 
 
 class ResendOTPSerializer(serializers.Serializer):
@@ -338,6 +369,15 @@ class ResendOTPSerializer(serializers.Serializer):
     email = serializers.EmailField(
         required=True,
         help_text=_("Email address of the user"),
+    )
+    purpose = serializers.ChoiceField(
+        choices=[
+            ("REGISTRATION", _("Registration Verification")),
+            ("LOGIN", _("Login Verification")),
+            ("PASSWORD_RESET", _("Password Reset")),
+        ],
+        required=True,
+        help_text=_("Purpose of the OTP (REGISTRATION, LOGIN, or PASSWORD_RESET)"),
     )
 
 

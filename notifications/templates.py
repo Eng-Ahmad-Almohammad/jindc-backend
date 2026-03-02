@@ -152,6 +152,32 @@ def build_registration_otp_notification(otp_code: str) -> dict[str, str]:
     }
 
 
+def build_login_otp_notification(otp_code: str) -> dict[str, str]:
+    """Build notification content for login OTP.
+
+    Args:
+        otp_code: The OTP code to include in the message
+
+    Returns:
+        Dictionary with title_en, title_ar, message_en, message_ar
+    """
+    expires_in_minutes = getattr(settings, "OTP_EXPIRES_IN_MINUTES", 10)
+    return {
+        "title_en": "Your Login Verification Code",
+        "title_ar": "رمز التحقق من تسجيل الدخول",
+        "message_en": (
+            f"Your login verification code is: {otp_code}\n\n"
+            f"This code will expire in {expires_in_minutes} minutes.\n\n"
+            "If you did not request this code, please ignore this message."
+        ),
+        "message_ar": (
+            f"رمز التحقق من تسجيل الدخول الخاص بك هو: {otp_code}\n\n"
+            f"سينتهي صلاحية هذا الرمز خلال {expires_in_minutes} دقائق.\n\n"
+            "إذا لم تطلب هذا الرمز، يرجى تجاهل هذه الرسالة."
+        ),
+    }
+
+
 def build_feedback_received_notification(feedback: Any) -> dict[str, str]:
     """Build notification content for new feedback received."""
     from django.utils import timezone
@@ -262,6 +288,17 @@ def build_notification_content(
             "title_ar": "تحقق من بريدك الإلكتروني - رمز التسجيل",
             "message_en": "Your registration verification code has been sent.",
             "message_ar": "تم إرسال رمز التحقق من التسجيل.",
+        }
+
+    # Handle login OTP notifications
+    if notification_type == NotificationType.LOGIN_OTP:
+        if otp_code:
+            return build_login_otp_notification(otp_code)
+        return {
+            "title_en": "Your Login Verification Code",
+            "title_ar": "رمز التحقق من تسجيل الدخول",
+            "message_en": "Your login verification code has been sent.",
+            "message_ar": "تم إرسال رمز التحقق من تسجيل الدخول.",
         }
 
     # Handle feedback notifications
