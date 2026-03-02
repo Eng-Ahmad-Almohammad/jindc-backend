@@ -56,7 +56,7 @@ Register a new citizen user account. After successful registration, an OTP code 
 ```json
 {
   "email": "citizen@example.com",
-  "password": "securepassword123",
+  "password": "ENC:base64_encoded_encrypted_password",  // Can be encrypted with RSA-OAEP
   "full_name": "Ahmed Ali",
   "phone_number": "+962791234567",
   "birthdate": "1990-01-01",
@@ -65,6 +65,8 @@ Register a new citizen user account. After successful registration, an OTP code 
   "identity_number": "123456789"
 }
 ```
+
+> **Note**: The `password` field can be sent as plaintext or RSA-encrypted with `ENC:` prefix. If RSA encryption is configured on the backend, encrypted passwords are recommended for enhanced security.
 
 **Validation Rules:**
 
@@ -81,8 +83,12 @@ Register a new citizen user account. After successful registration, an OTP code 
 
 - `password` (String)
   - Must be provided
-  - Minimum length: 8 characters
+  - Minimum length: 8 characters (after decryption if encrypted)
   - Must meet Django password validation requirements (not too common, not entirely numeric, etc.)
+  - **Encryption Support**: Can be RSA-encrypted with `ENC:` prefix (recommended for production)
+    - Format: `ENC:base64_encoded_encrypted_data`
+    - Uses RSA-OAEP padding with SHA-256 (matches backend decryption)
+    - If encryption is not configured on backend, plaintext passwords are accepted
   - Error codes:
     - `required`: "This field is required."
     - `min_length`: "Ensure this field has at least 8 characters."
@@ -256,10 +262,12 @@ Verify OTP code for registration, login, or password reset. This is a unified en
 ```json
 {
   "email": "citizen@example.com",
-  "code": "123456",
+  "code": "ENC:base64_encoded_encrypted_otp",  // Can be encrypted with RSA-OAEP
   "purpose": "REGISTRATION"  // REGISTRATION, LOGIN, or PASSWORD_RESET
 }
 ```
+
+> **Note**: The `code` field can be sent as plaintext or RSA-encrypted with `ENC:` prefix. If RSA encryption is configured on the backend, encrypted OTP codes are recommended for enhanced security.
 
 **Validation Rules:**
 
@@ -275,11 +283,17 @@ Verify OTP code for registration, login, or password reset. This is a unified en
 
 - `code` (String)
   - Must be provided
-  - Maximum length: 10 characters
+  - Maximum length: 500 characters (to accommodate encrypted data)
+  - After decryption (if encrypted), must be maximum 10 characters
   - Must match the OTP code sent to the user's email
+  - **Encryption Support**: Can be RSA-encrypted with `ENC:` prefix (recommended for production)
+    - Format: `ENC:base64_encoded_encrypted_data`
+    - Uses RSA-OAEP padding with SHA-256 (matches backend decryption)
+    - If encryption is not configured on backend, plaintext OTP codes are accepted
   - Error codes:
     - `required`: "This field is required."
-    - `max_length`: "Ensure this field has no more than 10 characters."
+    - `max_length`: "Ensure this field has no more than 500 characters."
+    - `invalid`: "Invalid OTP code format." (if decrypted value exceeds 10 characters)
 
 - `purpose` (String)
   - Must be provided
@@ -590,9 +604,11 @@ This endpoint validates the citizen's email and password, enforces a temporary l
 ```json
 {
   "email": "citizen@example.com",
-  "password": "securepassword123"
+  "password": "ENC:base64_encoded_encrypted_password"  // Can be encrypted with RSA-OAEP
 }
 ```
+
+> **Note**: The `password` field can be sent as plaintext or RSA-encrypted with `ENC:` prefix. If RSA encryption is configured on the backend, encrypted passwords are recommended for enhanced security.
 
 **Validation Rules:**
 
@@ -605,7 +621,11 @@ This endpoint validates the citizen's email and password, enforces a temporary l
 
 - `password` (String)  
   - Must be provided  
-  - Must match the stored password for the user  
+  - Must match the stored password for the user
+  - **Encryption Support**: Can be RSA-encrypted with `ENC:` prefix (recommended for production)
+    - Format: `ENC:base64_encoded_encrypted_data`
+    - Uses RSA-OAEP padding with SHA-256 (matches backend decryption)
+    - If encryption is not configured on backend, plaintext passwords are accepted  
 
 #### Business Rules
 
@@ -768,8 +788,9 @@ Before sending a POST request to `/verify-otp/`:
 - [ ] **OTP code validation:**
   - [ ] Field is present and not empty
   - [ ] Field is a string
-  - [ ] Maximum length: 10 characters
-  - [ ] Code is numeric (6 digits typically)
+  - [ ] Maximum length: 500 characters (if encrypted) or 10 characters (if plaintext)
+  - [ ] Code is numeric (6 digits typically) after decryption
+  - [ ] If using RSA encryption, ensure code is properly encrypted with `ENC:` prefix
 
 - [ ] **Purpose validation:**
   - [ ] Field is present and not empty
@@ -841,12 +862,19 @@ All validation errors follow the DRF Standardized Errors format wrapped by middl
    - Never send passwords in GET requests or URLs
    - Implement password strength requirements on frontend
    - Minimum 8 characters required
+   - **RSA Encryption**: Passwords can be encrypted using RSA-OAEP before transmission (recommended for production)
+     - Frontend encrypts with public key, backend decrypts with private key
+     - Adds an extra layer of security beyond HTTPS
+     - See [RSA Encryption Setup Guide](../../identity/utils/RSA_SETUP.md) for implementation details
 
 2. **OTP Security:**
    - OTP codes are hashed before storage
    - OTP codes expire after a configurable time (default: 10 minutes)
    - Maximum verification attempts per OTP (default: 5 attempts)
    - Only one valid OTP can exist at a time per user
+   - **RSA Encryption**: OTP codes can be encrypted using RSA-OAEP before transmission (recommended for production)
+     - Frontend encrypts with public key, backend decrypts with private key
+     - Prevents OTP interception even if HTTPS is compromised
 
 3. **Email Verification:**
    - Users cannot log in until email is verified
@@ -861,6 +889,17 @@ All validation errors follow the DRF Standardized Errors format wrapped by middl
 5. **Rate Limiting:**
    - Unified resend OTP endpoint prevents multiple OTPs if a valid one exists
    - OTP attempts are limited to prevent brute force attacks
+
+6. **RSA Encryption (Field-Level):**
+   - **Supported Fields**: `password` (registration/login), `code` (OTP verification)
+   - **Encryption Format**: `ENC:base64_encoded_encrypted_data`
+   - **Algorithm**: RSA-OAEP with SHA-256
+   - **Key Management**: 
+     - Backend uses private key (configured via `RSA_PRIVATE_KEY_PATH`)
+     - Frontend uses public key (distributed securely)
+     - Private key must never be exposed or committed to version control
+   - **Backward Compatibility**: If encryption is not configured, plaintext is accepted
+   - **Implementation**: See [RSA Encryption Setup Guide](../../identity/utils/RSA_SETUP.md) for setup instructions
 
 ---
 
@@ -878,6 +917,11 @@ All validation errors follow the DRF Standardized Errors format wrapped by middl
    - Success responses: `{success: true, data: ...}`
    - Error responses: `{success: false, error: ...}`
 10. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
+11. **RSA Encryption**: Sensitive fields (`password`, `code`) support RSA-OAEP encryption with `ENC:` prefix
+    - Encryption is optional but recommended for production
+    - Backend automatically detects and decrypts encrypted fields
+    - If encryption is not configured, plaintext is accepted (backward compatible)
+    - See [RSA Encryption Setup Guide](../../identity/utils/RSA_SETUP.md) for implementation details
 
 ---
 

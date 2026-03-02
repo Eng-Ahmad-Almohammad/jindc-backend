@@ -29,7 +29,7 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.AnonRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
-        "anon": "1000/hour",  # Default for anonymous users
+        "anon": "10000/hour",  # Default for anonymous users
         "feedback_submit": "10/hour",  # Feedback submission limit
         "feedback_categories": "60/minute",  # Category listing limit
     },

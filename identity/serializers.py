@@ -107,7 +107,9 @@ class CitizenRegistrationSerializer(serializers.Serializer):
         required=True,
         write_only=True,
         min_length=8,
-        help_text=_("Password (minimum 8 characters)"),
+        help_text=_(
+            "Password (minimum 8 characters). Can be RSA-encrypted with ENC: prefix.",
+        ),
     )
     full_name = serializers.CharField(
         required=True,
@@ -327,8 +329,10 @@ class VerifyOTPSerializer(serializers.Serializer):
     )
     code = serializers.CharField(
         required=True,
-        max_length=10,
-        help_text=_("OTP code to verify"),
+        max_length=500,  # Increased to accommodate encrypted OTP codes
+        help_text=_(
+            "OTP code to verify. Can be RSA-encrypted with ENC: prefix.",
+        ),
     )
     purpose = serializers.ChoiceField(
         choices=[
@@ -341,6 +345,22 @@ class VerifyOTPSerializer(serializers.Serializer):
             "Purpose of the OTP verification (REGISTRATION, LOGIN, or PASSWORD_RESET)",
         ),
     )
+
+    def validate_code(self: "VerifyOTPSerializer", value: str) -> str:
+        """Validate and decrypt OTP code if encrypted."""
+        from identity.utils.encryption import RSAEncryption
+
+        # Decrypt if encrypted
+        decrypted_code = RSAEncryption.decrypt_if_encrypted(value)
+
+        # Validate length after decryption (OTP codes are typically 6 digits)
+        if len(decrypted_code) > 10:
+            raise serializers.ValidationError(
+                _("Invalid OTP code format."),
+                code="invalid",
+            )
+
+        return decrypted_code
 
 
 class ResendOTPSerializer(serializers.Serializer):

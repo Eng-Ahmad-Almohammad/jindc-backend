@@ -109,14 +109,18 @@ class TokenObtainPairView(BaseTokenObtainPairView):
         # Authenticate user manually to check credentials
         from django.contrib.auth import authenticate
 
+        from identity.utils.encryption import RSAEncryption
+
         password = request.data.get("password")
         authenticated_user = None
         if password:
+            # Decrypt password if encrypted
+            decrypted_password = RSAEncryption.decrypt_if_encrypted(password)
             # Try to authenticate
             authenticated_user = authenticate(
                 request=request._request if hasattr(request, "_request") else request,
                 username=username,
-                password=password,
+                password=decrypted_password,
             )
         # Handle successful authentication - send OTP instead of returning tokens
         if authenticated_user:
