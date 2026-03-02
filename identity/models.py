@@ -324,6 +324,7 @@ class OTPVerificationPurposeChoices(models.TextChoices):
 
     REGISTRATION = "REGISTRATION", _("Registration Verification")
     PASSWORD_RESET = "PASSWORD_RESET", _("Password Reset")
+    LOGIN = "LOGIN", _("Login Verification")
 
 
 class OTPVerification(BaseModel):

@@ -67,6 +67,27 @@ def has_valid_registration_otp(user: User) -> bool:
     return any(otp.is_valid() for otp in valid_otps)
 
 
+def has_valid_otp(user: User, purpose: str) -> bool:
+    """Check if user has a valid (unverified, not expired, not exceeded attempts) OTP for a specific purpose.
+
+    Args:
+        user: User to check
+        purpose: OTP purpose (REGISTRATION, LOGIN, PASSWORD_RESET)
+
+    Returns:
+        True if user has a valid OTP, False otherwise
+    """
+    valid_otps = OTPVerification.objects.filter(
+        user=user,
+        purpose=purpose,
+        verified_at__isnull=True,
+        expires_at__gt=timezone.now(),
+    )
+
+    # Check if any OTP is still valid (not exceeded attempts)
+    return any(otp.is_valid() for otp in valid_otps)
+
+
 def verify_registration_otp(user: User, code: str) -> tuple[bool, str]:
     """Verify registration OTP code.
 
@@ -94,3 +115,110 @@ def verify_registration_otp(user: User, code: str) -> tuple[bool, str]:
             return True, "Account verified and activated successfully."
 
     return False, "Invalid or expired verification code."
+
+
+def send_login_otp(user: User) -> bool:
+    """Send OTP code via email for login verification.
+
+    Args:
+        user: User to send OTP code to
+
+    Returns:
+        True if email was sent successfully, False otherwise
+    """
+    if not user.email:
+        logger.warning("Cannot send login OTP: user %s has no email", user.id)
+        return False
+
+    # Generate and store OTP
+    otp, code = OTPVerification.create_otp(
+        user=user,
+        purpose=OTPVerificationPurposeChoices.LOGIN,
+        expires_in_minutes=settings.OTP_EXPIRES_IN_MINUTES,
+    )
+
+    # Send email OTP using template
+    try:
+        create_notification(
+            user=user,
+            notification_type=NotificationType.LOGIN_OTP,
+            channels=[NotificationChannel.EMAIL],
+            template_context={"otp_code": code},
+        )
+        logger.info("Login OTP email sent to %s", user.email)
+        return True
+    except Exception as e:
+        logger.error("Failed to send login OTP email: %s", str(e))
+        return False
+
+
+def verify_login_otp(user: User, code: str) -> tuple[bool, str]:
+    """Verify login OTP code.
+
+    Args:
+        user: User to verify
+        code: OTP code to verify
+
+    Returns:
+        Tuple of (is_valid, message)
+    """
+    # Find unverified OTPs for this user
+    otps = OTPVerification.objects.filter(
+        user=user,
+        purpose=OTPVerificationPurposeChoices.LOGIN,
+        verified_at__isnull=True,
+        expires_at__gt=timezone.now(),
+    )
+
+    # Try to verify against any valid OTP
+    for otp in otps:
+        if otp.verify(code):
+            return True, "Login OTP verified successfully."
+
+    return False, "Invalid or expired verification code."
+
+
+def resend_otp(user: User, purpose: str) -> tuple[bool, str]:
+    """Resend OTP code for a specific purpose.
+
+    Args:
+        user: User to send OTP to
+        purpose: OTP purpose (REGISTRATION, LOGIN, PASSWORD_RESET)
+
+    Returns:
+        Tuple of (success, message)
+    """
+    from identity.models import OTPVerificationPurposeChoices
+
+    # Validate purpose
+    valid_purposes = [choice[0] for choice in OTPVerificationPurposeChoices.choices]
+    if purpose not in valid_purposes:
+        return False, f"Invalid OTP purpose: {purpose}"
+
+    # Check if there's already a valid OTP
+    if has_valid_otp(user, purpose):
+        return False, (
+            "A valid OTP code has already been sent. "
+            "Please check your email or wait for it to expire before requesting a new one."
+        )
+
+    # Send OTP based on purpose
+    if purpose == OTPVerificationPurposeChoices.REGISTRATION:
+        sent = send_registration_otp(user)
+        message = (
+            "OTP sent successfully to your email."
+            if sent
+            else "Failed to send OTP. Please try again later."
+        )
+        return sent, message
+    elif purpose == OTPVerificationPurposeChoices.LOGIN:
+        sent = send_login_otp(user)
+        message = (
+            "OTP sent successfully to your email."
+            if sent
+            else "Failed to send OTP. Please try again later."
+        )
+        return sent, message
+    else:
+        # PASSWORD_RESET or other purposes - implement as needed
+        return False, f"OTP resend for {purpose} is not yet implemented."

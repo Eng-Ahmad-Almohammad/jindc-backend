@@ -4,7 +4,7 @@ This document describes the citizen registration endpoints and their validation 
 
 ## Base URL
 
-All endpoints are under `/api/v1/auth/register/` (exact base path may vary based on your Django URL configuration).
+Registration endpoints are under `/api/v1/auth/register/`. Unified OTP endpoints are under `/api/v1/auth/` (exact base path may vary based on your Django URL configuration).
 
 ## Response Format
 
@@ -127,8 +127,8 @@ Register a new citizen user account. After successful registration, an OTP code 
 
 - `captcha_token` (String)
   - Must be provided
-  - hCaptcha verification token from frontend
-  - Must be valid and verified against hCaptcha service
+  - Google reCAPTCHA v2 verification token from frontend
+  - Must be valid and verified against Google reCAPTCHA service
   - Error codes:
     - `required`: "This field is required."
     - `captcha_invalid`: "Captcha verification failed."
@@ -243,20 +243,21 @@ Register a new citizen user account. After successful registration, an OTP code 
 
 ---
 
-### 2. Verify Registration OTP
+### 2. Verify OTP (Unified Endpoint)
 
-**POST** `/register/verify/`
+**POST** `/verify-otp/`
 
 **Authentication:** Not required (public endpoint)
 
-Verify the OTP code sent to the user's email during registration. Once verified, the user's account is activated and they can log in.
+Verify OTP code for registration, login, or password reset. This is a unified endpoint that handles all OTP verification purposes.
 
 **Request Body (JSON):**
 
 ```json
 {
   "email": "citizen@example.com",
-  "code": "123456"
+  "code": "123456",
+  "purpose": "REGISTRATION"  // REGISTRATION, LOGIN, or PASSWORD_RESET
 }
 ```
 
@@ -267,7 +268,7 @@ Verify the OTP code sent to the user's email during registration. Once verified,
 - `email` (String)
   - Must be provided
   - Must be a valid email format
-  - Must belong to an existing, active, unverified user
+  - Must belong to an existing, active user (verification status depends on purpose)
   - Error codes:
     - `required`: "This field is required."
     - `invalid`: "Enter a valid email address."
@@ -280,71 +281,96 @@ Verify the OTP code sent to the user's email during registration. Once verified,
     - `required`: "This field is required."
     - `max_length`: "Ensure this field has no more than 10 characters."
 
+- `purpose` (String)
+  - Must be provided
+  - Must be one of: `REGISTRATION`, `LOGIN`, or `PASSWORD_RESET`
+  - Determines which OTP verification flow to use
+  - Error codes:
+    - `required`: "This field is required."
+    - `invalid_choice`: "Invalid choice. Must be one of: REGISTRATION, LOGIN, PASSWORD_RESET."
+
 #### Business Rules
 
+**For REGISTRATION purpose:**
 1. **User Status**: User must exist, be active (`is_active=True`), and unverified (`is_verified=False`)
-2. **OTP Validation**: The code must match an unverified, non-expired OTP for the user
+2. **OTP Validation**: The code must match an unverified, non-expired OTP with `REGISTRATION` purpose for the user
 3. **Attempt Limiting**: OTP has a maximum number of verification attempts (default: 5)
 4. **Account Activation**: Upon successful verification, `is_verified` is set to `True`
 5. **No Tokens**: Tokens are NOT returned - user must log in separately after verification
 
-**Response (200 OK) - Successful Verification:**
+**For LOGIN purpose:**
+1. **User Status**: User must exist, be active (`is_active=True`), verified (`is_verified=True`), and have a LOCAL identity provider account
+2. **OTP Validation**: The code must match an unverified, non-expired OTP with `LOGIN` purpose for the user
+3. **Attempt Limiting**: OTP has a maximum number of verification attempts (default: 5)
+4. **Token Generation**: Upon successful verification, JWT access and refresh tokens are returned
+5. **Identity Requirement**: User must have an active LOCAL `IdentityProviderAccount` to use email/password login
+
+**For PASSWORD_RESET purpose:**
+- Currently not implemented (returns 501 Not Implemented)
+
+**Response (200 OK) - Successful Registration Verification:**
 
 ```json
 {
   "success": true,
-  "data": {
-    "success": true,
-    "message": "Account verified and activated successfully.",
-    "user": {
-      "id": "550e8400-e29b-41d4-a716-446655440000",
-      "email": "citizen@example.com",
-      "full_name": "Ahmed Ali",
-      "is_active": true,
-      "is_verified": true
-    }
+  "message": "Account verified and activated successfully.",
+  "user": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "email": "citizen@example.com",
+    "full_name": "Ahmed Ali",
+    "is_active": true,
+    "is_verified": true
   }
 }
 ```
 
-**Response (200 OK) - Invalid Code (but request was valid):**
+**Response (200 OK) - Successful Login Verification:**
 
 ```json
 {
-  "success": true,
-  "data": {
-    "success": false,
-    "message": "Invalid or expired verification code."
-  }
+  "access": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "refresh": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
+```
+
+**Response (400 Bad Request) - Invalid Code:**
+
+```json
+{
+  "detail": "Invalid or expired verification code."
 }
 ```
 
 **Error Responses:**
 
-- **404 Not Found** - User not found or already verified:
+- **404 Not Found** - User not found (varies by purpose):
+  - For REGISTRATION: User not found or already verified
+  - For LOGIN: User not found or not verified
 
   ```json
   {
-    "success": false,
-    "error": {
-      "type": "client_error",
-      "errors": [
-        {
-          "attr": null,
-          "code": "not_found",
-          "detail": "User not found or already verified.",
-          "type": "client_error"
-        }
-      ]
-    }
+    "error": "User not found or already verified."
+  }
+  ```
+  or
+  ```json
+  {
+    "detail": "User not found or not verified."
   }
   ```
 
-- **400 Bad Request** - Validation errors:
+- **400 Bad Request** - Invalid OTP code or validation errors:
 
   ```json
   {
-    "success": false,
+    "detail": "Invalid or expired verification code."
+  }
+  ```
+
+  or
+
+  ```json
+  {
     "error": {
       "type": "validation_error",
       "errors": [
@@ -359,9 +385,31 @@ Verify the OTP code sent to the user's email during registration. Once verified,
           "code": "required",
           "detail": "This field is required.",
           "type": "validation_error"
+        },
+        {
+          "attr": "purpose",
+          "code": "required",
+          "detail": "This field is required.",
+          "type": "validation_error"
         }
       ]
     }
+  }
+  ```
+
+- **400 Bad Request** - Login not available (for LOGIN purpose):
+
+  ```json
+  {
+    "detail": "Email/password login is not available for this account."
+  }
+  ```
+
+- **501 Not Implemented** - PASSWORD_RESET purpose:
+
+  ```json
+  {
+    "detail": "OTP verification for PASSWORD_RESET is not yet implemented."
   }
   ```
 
@@ -370,24 +418,27 @@ Verify the OTP code sent to the user's email during registration. Once verified,
 - OTP codes expire after the time specified in `OTP_EXPIRES_IN_MINUTES` setting (default: 10 minutes)
 - Each OTP has a maximum number of verification attempts (default: 5 attempts)
 - Once an OTP is verified, it cannot be used again
-- After successful verification, user must log in to receive JWT tokens
-- If verification fails, user can request a new OTP using the resend endpoint
+- **For REGISTRATION**: After successful verification, user must log in separately to receive JWT tokens
+- **For LOGIN**: Upon successful verification, JWT tokens are returned immediately
+- If verification fails, user can request a new OTP using the unified `/resend-otp/` endpoint with the appropriate `purpose`
+- This endpoint replaces the old `/register/verify/` and `/login/verify/` endpoints
 
 ---
 
-### 3. Resend Registration OTP
+### 3. Resend OTP (Unified Endpoint)
 
-**POST** `/register/resend-otp/`
+**POST** `/resend-otp/`
 
 **Authentication:** Not required (public endpoint)
 
-Resend a new OTP code to the user's email. This endpoint will only send a new OTP if there is no valid (unexpired, unverified) OTP already sent.
+Resend OTP code for registration, login, or password reset. This is a unified endpoint that handles all OTP resend purposes.
 
 **Request Body (JSON):**
 
 ```json
 {
-  "email": "citizen@example.com"
+  "email": "user@example.com",
+  "purpose": "REGISTRATION"  // REGISTRATION, LOGIN, or PASSWORD_RESET
 }
 ```
 
@@ -398,72 +449,87 @@ Resend a new OTP code to the user's email. This endpoint will only send a new OT
 - `email` (String)
   - Must be provided
   - Must be a valid email format
-  - Must belong to an existing, active, unverified user
+  - Must belong to an existing, active user (verification status depends on purpose)
   - Error codes:
     - `required`: "This field is required."
     - `invalid`: "Enter a valid email address."
 
+- `purpose` (String)
+  - Must be provided
+  - Must be one of: `REGISTRATION`, `LOGIN`, or `PASSWORD_RESET`
+  - Determines which OTP resend flow to use
+  - Error codes:
+    - `required`: "This field is required."
+    - `invalid_choice`: "Invalid choice. Must be one of: REGISTRATION, LOGIN, PASSWORD_RESET."
+
 #### Business Rules
 
+**For REGISTRATION purpose:**
 1. **User Status**: User must exist, be active (`is_active=True`), and unverified (`is_verified=False`)
 2. **Valid OTP Check**: If a valid (unexpired, unverified, not exceeded attempts) OTP already exists, a new one will NOT be sent
 3. **New OTP Generation**: Only sends a new OTP if no valid OTP exists
 4. **OTP Expiration**: New OTP expires after the time specified in `OTP_EXPIRES_IN_MINUTES` setting (default: 10 minutes)
+
+**For LOGIN purpose:**
+1. **User Status**: User must exist, be active (`is_active=True`), verified (`is_verified=True`), and have a LOCAL identity provider account
+2. **Valid OTP Check**: If a valid (unexpired, unverified, not exceeded attempts) OTP already exists, a new one will NOT be sent
+3. **New OTP Generation**: Only sends a new OTP if no valid OTP exists
+4. **OTP Expiration**: New OTP expires after the time specified in `OTP_EXPIRES_IN_MINUTES` setting (default: 10 minutes)
+5. **Identity Requirement**: User must have an active LOCAL `IdentityProviderAccount` to use email/password login
+
+**For PASSWORD_RESET purpose:**
+- Currently not implemented (returns 400 Bad Request with error message)
 
 **Response (200 OK) - OTP Sent Successfully:**
 
 ```json
 {
   "success": true,
-  "data": {
-    "success": true,
-    "message": "OTP sent successfully to your email."
-  }
+  "message": "OTP sent successfully to your email."
 }
 ```
 
-**Response (200 OK) - Valid OTP Already Exists:**
+**Response (400 Bad Request) - Valid OTP Already Exists:**
 
 ```json
 {
-  "success": true,
-  "data": {
-    "success": false,
-    "message": "A valid OTP code has already been sent. Please check your email or wait for it to expire before requesting a new one."
-  }
+  "success": false,
+  "message": "A valid OTP code has already been sent. Please check your email or wait for it to expire before requesting a new one."
 }
 ```
 
-**Response (200 OK) - Failed to Send:**
+**Response (400 Bad Request) - Failed to Send:**
 
 ```json
 {
-  "success": true,
-  "data": {
-    "success": false,
-    "message": "Failed to send OTP. Please try again later."
-  }
+  "success": false,
+  "message": "Failed to send OTP. Please try again later."
 }
 ```
 
 **Error Responses:**
 
-- **404 Not Found** - User not found or already verified:
+- **404 Not Found** - User not found (varies by purpose):
+  - For REGISTRATION: User not found or already verified
+  - For LOGIN: User not found or not verified
 
   ```json
   {
-    "success": false,
-    "error": {
-      "type": "client_error",
-      "errors": [
-        {
-          "attr": null,
-          "code": "not_found",
-          "detail": "User not found or already verified.",
-          "type": "client_error"
-        }
-      ]
-    }
+    "error": "User not found or already verified."
+  }
+  ```
+  or
+  ```json
+  {
+    "error": "User not found or not verified."
+  }
+  ```
+
+- **400 Bad Request** - Login not available (for LOGIN purpose):
+
+  ```json
+  {
+    "error": "Email/password login is not available for this account."
   }
   ```
 
@@ -471,12 +537,17 @@ Resend a new OTP code to the user's email. This endpoint will only send a new OT
 
   ```json
   {
-    "success": false,
     "error": {
       "type": "validation_error",
       "errors": [
         {
           "attr": "email",
+          "code": "required",
+          "detail": "This field is required.",
+          "type": "validation_error"
+        },
+        {
+          "attr": "purpose",
           "code": "required",
           "detail": "This field is required.",
           "type": "validation_error"
@@ -493,6 +564,146 @@ Resend a new OTP code to the user's email. This endpoint will only send a new OT
 - If a valid OTP exists, wait for it to expire before requesting a new one
 - OTP codes are sent via email only
 - The OTP expiration time is configurable via `OTP_EXPIRES_IN_MINUTES` environment variable (default: 10 minutes)
+- This unified endpoint replaces separate resend endpoints for different purposes
+
+---
+
+## Login Endpoints (Citizen Email + Password + OTP)
+
+Citizen login uses a **two-step** flow:
+
+1. **Step 1**: Email + password to request a login OTP  
+2. **Step 2**: Submit OTP via `/verify-otp/` with `purpose: "LOGIN"`
+
+These endpoints live under `/api/v1/auth/`.
+
+### 4. Login – Step 1: Request Login OTP
+
+**POST** `/login/`
+
+**Authentication:** Not required (public endpoint)
+
+This endpoint validates the citizen's email and password, enforces a temporary lockout on repeated failures, and sends a login OTP code to the user's email. It does **not** return JWT tokens directly; tokens are issued only after OTP verification.
+
+**Request Body (JSON):**
+
+```json
+{
+  "email": "citizen@example.com",
+  "password": "securepassword123"
+}
+```
+
+**Validation Rules:**
+
+#### Required Fields
+
+- `email` (String)  
+  - Must be provided  
+  - Must be a valid email format  
+  - Must belong to an existing, active, verified user  
+
+- `password` (String)  
+  - Must be provided  
+  - Must match the stored password for the user  
+
+#### Business Rules
+
+1. **User Status**:  
+   - User must exist, be active (`is_active=True`), and verified (`is_verified=True`)  
+   - User must have an active `LOCAL` `IdentityProviderAccount` (email/password login only)
+
+2. **Lockout Behavior** (brute-force protection):  
+   - After **N** failed attempts (configured via `LOGIN_MAX_FAILED_ATTEMPTS`, default: 5), the user is blocked for **T** seconds (configured via `LOGIN_LOCKOUT_SECONDS`, default: 900s / 15 minutes)  
+   - While locked, all login attempts return **429 Too Many Requests** with `retry_after_seconds`  
+   - A successful login (correct email + password) resets the failure counter and lockout
+
+3. **OTP Generation**:  
+   - On successful authentication, an OTP with `LOGIN` purpose is generated and sent to the user's email  
+   - User must then call `/verify-otp/` with `purpose: "LOGIN"` to obtain JWT tokens
+
+**Response (200 OK) – OTP Required:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "message": "Authentication successful. Please check your email for the verification code.",
+    "requires_otp": true,
+    "email": "citizen@example.com"
+  }
+}
+```
+
+**Response (401 Unauthorized) – Invalid Credentials:**
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "invalid_credentials",
+        "detail": "Invalid email or password."
+      }
+    ]
+  }
+}
+```
+
+**Response (429 Too Many Requests) – Temporarily Blocked:**
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "login_temporarily_blocked",
+        "detail": "Too many failed login attempts. Please try again later."
+      }
+    ]
+  },
+  "retry_after_seconds": 900
+}
+```
+
+> **Note:** The actual `retry_after_seconds` value comes from the `LOGIN_LOCKOUT_SECONDS` setting.
+
+### 5. Login – Step 2: Verify Login OTP
+
+**POST** `/verify-otp/` with `purpose: "LOGIN"`
+
+- See [**2. Verify OTP (Unified Endpoint)**](#2-verify-otp-unified-endpoint)  
+- For login, use:
+
+```json
+{
+  "email": "citizen@example.com",
+  "code": "123456",
+  "purpose": "LOGIN"
+}
+```
+
+On success, the endpoint returns JWT `access` and `refresh` tokens.
+
+### 6. Login – Resend Login OTP
+
+**POST** `/resend-otp/` with `purpose: "LOGIN"`
+
+- See [**3. Resend OTP (Unified Endpoint)**](#3-resend-otp-unified-endpoint)  
+- For login, use:
+
+```json
+{
+  "email": "citizen@example.com",
+  "purpose": "LOGIN"
+}
+```
 
 ---
 
@@ -538,7 +749,7 @@ Before sending a POST request to `/register/`:
 
 - [ ] **Captcha validation:**
   - [ ] Field is present and not empty
-  - [ ] Captcha token is obtained from hCaptcha widget
+  - [ ] Captcha token is obtained from Google reCAPTCHA v2 widget
   - [ ] Token is included in request
   - [ ] Token is valid (verified by backend)
 
@@ -547,12 +758,12 @@ Before sending a POST request to `/register/`:
 
 ### OTP Verification Validation Checklist
 
-Before sending a POST request to `/register/verify/`:
+Before sending a POST request to `/verify-otp/`:
 
 - [ ] **Email validation:**
   - [ ] Field is present and not empty
   - [ ] Field is a valid email format
-  - [ ] Email matches the one used during registration
+  - [ ] Email matches the one used during registration/login
 
 - [ ] **OTP code validation:**
   - [ ] Field is present and not empty
@@ -560,26 +771,22 @@ Before sending a POST request to `/register/verify/`:
   - [ ] Maximum length: 10 characters
   - [ ] Code is numeric (6 digits typically)
 
-- [ ] **Error handling:**
-  - [ ] Handle 404 errors (user not found or already verified)
-  - [ ] Handle invalid/expired OTP codes
-  - [ ] Display appropriate error messages to user
-  - [ ] Provide option to resend OTP if code is invalid
-
-### Resend OTP Validation Checklist
-
-Before sending a POST request to `/register/resend-otp/`:
-
-- [ ] **Email validation:**
+- [ ] **Purpose validation:**
   - [ ] Field is present and not empty
-  - [ ] Field is a valid email format
-  - [ ] Email matches the one used during registration
+  - [ ] Value is one of: `REGISTRATION`, `LOGIN`, or `PASSWORD_RESET`
+  - [ ] Purpose matches the OTP that was sent (e.g., use `REGISTRATION` for registration OTP, `LOGIN` for login OTP)
 
 - [ ] **Error handling:**
-  - [ ] Handle 404 errors (user not found or already verified)
-  - [ ] Handle case where valid OTP already exists
-  - [ ] Display appropriate messages to user
-  - [ ] Inform user to check email or wait for expiration
+  - [ ] Handle 404 errors (user not found or wrong verification status)
+  - [ ] Handle invalid/expired OTP codes
+  - [ ] Handle 400 errors for login not available (user doesn't have LOCAL provider)
+  - [ ] Display appropriate error messages to user
+  - [ ] Provide option to resend OTP if code is invalid (use unified `/resend-otp/` endpoint with matching `purpose`)
+
+- [ ] **Response handling:**
+  - [ ] For REGISTRATION purpose: Handle user info response (no tokens)
+  - [ ] For LOGIN purpose: Handle JWT tokens response (access and refresh tokens)
+  - [ ] Store tokens securely if LOGIN purpose succeeds
 
 ---
 
@@ -620,8 +827,10 @@ All validation errors follow the DRF Standardized Errors format wrapped by middl
 
 #### OTP Verification Errors
 
-- `not_found`: "User not found or already verified."
+- `not_found`: "User not found or already verified." (for REGISTRATION) or "User not found or not verified." (for LOGIN)
 - `invalid`: "Invalid or expired verification code."
+- `required`: "This field is required." (for email, code, or purpose)
+- `invalid_choice`: "Invalid choice. Must be one of: REGISTRATION, LOGIN, PASSWORD_RESET." (for purpose field)
 
 ---
 
@@ -645,12 +854,12 @@ All validation errors follow the DRF Standardized Errors format wrapped by middl
    - OTP codes are sent via email only
 
 4. **Captcha Protection:**
-   - hCaptcha is used to prevent automated registrations
+   - Google reCAPTCHA v2 is used to prevent automated registrations
    - Captcha token must be verified before registration
    - Captcha verification happens server-side
 
 5. **Rate Limiting:**
-   - Resend OTP endpoint prevents multiple OTPs if a valid one exists
+   - Unified resend OTP endpoint prevents multiple OTPs if a valid one exists
    - OTP attempts are limited to prevent brute force attacks
 
 ---
@@ -680,19 +889,22 @@ All validation errors follow the DRF Standardized Errors format wrapped by middl
    - OTP code is generated and sent to user's email
    - User receives success message indicating verification is required
 
-2. **Email Verification:**
+2. **Email Verification (Registration):**
    - User checks email for OTP code
-   - User submits OTP code via verification endpoint
+   - User submits OTP code via unified `/verify-otp/` endpoint with `purpose: "REGISTRATION"`
    - Backend verifies code and sets `is_verified=True`
-   - User receives success message
+   - User receives success message with user info (no tokens)
 
-3. **Login:**
-   - User can now log in using email and password
-   - Backend returns JWT tokens (access and refresh)
-   - User can access protected endpoints
+3. **Login (Two-Step Process):**
+   - **Step 1**: User submits email and password to `/login/`
+   - Backend validates credentials and sends OTP code to user's email
+   - User receives response indicating OTP is required
+   - **Step 2**: User submits OTP code via unified `/verify-otp/` endpoint with `purpose: "LOGIN"`
+   - Backend verifies OTP and returns JWT tokens (access and refresh)
+   - User can now access protected endpoints
 
 4. **Resend OTP (if needed):**
    - If OTP expires or user didn't receive it
-   - User can request a new OTP
+   - User can request a new OTP using the unified `/resend-otp/` endpoint with appropriate `purpose` (`REGISTRATION` or `LOGIN`)
    - New OTP is only sent if no valid OTP exists
-   - User verifies with new OTP code
+   - User verifies with new OTP code using `/verify-otp/` endpoint

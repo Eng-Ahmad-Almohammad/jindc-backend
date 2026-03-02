@@ -121,4 +121,5 @@ ERROR_CODES = {
     "protected_role_cannot_assign_permissions": "Cannot assign permissions to protected roles.",
     "active_version_in_workflow": "Active version is in workflow.",
     "policy_not_accepted": "You must accept the registration policy to register.",
+    "login_temporarily_blocked": "Too many failed login attempts. Please try again later.",
 }
