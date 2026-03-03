@@ -363,6 +363,38 @@ class VerifyOTPSerializer(serializers.Serializer):
         return decrypted_code
 
 
+class ResetPasswordSerializer(serializers.Serializer):
+    """Serializer for resetting password using a reset token."""
+
+    token = serializers.CharField(
+        required=True,
+        help_text=_("Password reset token obtained after OTP verification."),
+    )
+    new_password = serializers.CharField(
+        required=True,
+        write_only=True,
+        min_length=8,
+        help_text=_(
+            "New password (minimum 8 characters). Can be RSA-encrypted with ENC: prefix.",
+        ),
+    )
+
+    def validate_new_password(
+        self: "ResetPasswordSerializer",
+        value: str,
+    ) -> str:
+        """Decrypt and validate the new password."""
+        from identity.utils.encryption import RSAEncryption
+
+        # Decrypt if encrypted
+        decrypted_password = RSAEncryption.decrypt_if_encrypted(value)
+
+        # Run Django's password validators
+        validate_password(decrypted_password)
+
+        return decrypted_password
+
+
 class ResendOTPSerializer(serializers.Serializer):
     """Serializer for resending OTP."""
 
@@ -844,8 +876,19 @@ class BulkAssignRoleToUsersSerializer(serializers.Serializer):
         if not role:
             raise serializers.ValidationError(_("Role context is required"))
 
-        # Remove all existing user assignments for this role
-        existing_user_roles = UserRole.objects.filter(role=role)
+        # Only consider users that are employees (have employee context)
+        employee_users = User.objects.filter(
+            id__in=user_ids,
+            identity_accounts__allows_employee_context=True,
+            identity_accounts__is_active=True,
+        ).distinct()
+        employee_user_ids = list(employee_users.values_list("id", flat=True))
+
+        # Remove all existing user assignments for this role (for employee users only)
+        existing_user_roles = UserRole.objects.filter(
+            role=role,
+            user_id__in=employee_user_ids,
+        )
         removed_count = existing_user_roles.count()
         existing_user_roles.delete()
 
@@ -865,8 +908,8 @@ class BulkAssignRoleToUsersSerializer(serializers.Serializer):
                         ),
                     },
                 )
-            users = User.objects.filter(id__in=user_ids)
-            for user in users:
+            # Assign role only to employee users
+            for user in employee_users:
                 UserRole.objects.create(user=user, role=role)
                 assigned_count += 1
 

@@ -37,6 +37,7 @@ env = environ.Env(
     RECAPTCHA_SITEVERIFY_URL=(str, "https://www.google.com/recaptcha/api/siteverify"),
     RSA_PRIVATE_KEY_PATH=(str, ""),  # Path to RSA private key for field encryption
     OTP_EXPIRES_IN_MINUTES=(int, 10),  # OTP expiration time in minutes
+    PASSWORD_RESET_TOKEN_EXPIRES_IN_MINUTES=(int, 60),  # Password reset token expiry
     LOGIN_MAX_FAILED_ATTEMPTS=(int, 5),
     LOGIN_LOCKOUT_SECONDS=(int, 900),
 )
@@ -218,6 +219,11 @@ RSA_PRIVATE_KEY_PATH = env("RSA_PRIVATE_KEY_PATH")
 
 # OTP Configuration
 OTP_EXPIRES_IN_MINUTES = env("OTP_EXPIRES_IN_MINUTES")
+
+# Password reset token configuration
+PASSWORD_RESET_TOKEN_EXPIRES_IN_MINUTES = env(
+    "PASSWORD_RESET_TOKEN_EXPIRES_IN_MINUTES",
+)
 
 # Login brute-force protection
 LOGIN_MAX_FAILED_ATTEMPTS = env("LOGIN_MAX_FAILED_ATTEMPTS")

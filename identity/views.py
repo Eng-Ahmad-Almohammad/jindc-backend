@@ -12,6 +12,7 @@ from django.contrib.auth import logout as django_logout
 from django.core.cache import cache
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -34,6 +35,7 @@ from identity.serializers import (
     IdentityProviderAccountSerializer,
     LogoutSerializer,
     ResendOTPSerializer,
+    ResetPasswordSerializer,
     SSOLogoutSerializer,
     UpdatePhoneNumberSerializer,
     UserPermissionDetailSerializer,
@@ -663,7 +665,29 @@ class VerifyOTPView(APIView):
                 status=status.HTTP_200_OK,
             )
 
-        # PASSWORD_RESET or other purposes - to be implemented
+        if purpose == OTPVerificationPurposeChoices.PASSWORD_RESET:
+            from identity.services import generate_password_reset_token, verify_password_reset_otp
+
+            is_valid, message = verify_password_reset_otp(user, code)
+
+            if not is_valid:
+                return Response(
+                    {"detail": message},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # OTP verified successfully - generate password reset token
+            reset_token = generate_password_reset_token(user)
+
+            return Response(
+                {
+                    "message": message,
+                    "reset_token": reset_token,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        # Other purposes - not implemented
         return Response(
             {"detail": _(f"OTP verification for {purpose} is not yet implemented.")},
             status=status.HTTP_501_NOT_IMPLEMENTED,
@@ -686,61 +710,99 @@ class ResendOTPView(APIView):
 
     permission_classes = [AllowAny]
 
+    def _get_user_for_registration(
+        self: "ResendOTPView",
+        email: str,
+    ) -> tuple[User | None, Response | None]:
+        """Get user for REGISTRATION purpose (must be unverified)."""
+        try:
+            user = User.objects.get(email=email, is_active=True, is_verified=False)
+            return user, None
+        except User.DoesNotExist:
+            return None, Response(
+                {"error": _("User not found or already verified.")},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+    def _get_user_for_login(
+        self: "ResendOTPView",
+        email: str,
+    ) -> tuple[User | None, Response | None]:
+        """Get user for LOGIN purpose (verified + LOCAL provider)."""
+        from identity.models import IdentityProviderAccount
+
+        try:
+            user = User.objects.get(email=email, is_active=True, is_verified=True)
+        except User.DoesNotExist:
+            return None, Response(
+                {"error": _("User not found or not verified.")},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        local_identity = IdentityProviderAccount.objects.filter(
+            user=user,
+            provider=ProvidersChoices.LOCAL,
+            is_active=True,
+        ).first()
+
+        if not local_identity:
+            return None, Response(
+                {
+                    "error": _(
+                        "Email/password login is not available for this account.",
+                    ),
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return user, None
+
+    def _get_user_for_password_reset(
+        self: "ResendOTPView",
+        email: str,
+    ) -> tuple[User | None, Response | None]:
+        """Get user for PASSWORD_RESET purpose (LOCAL provider only).
+
+        Returns:
+            (user, None) if eligible, (None, None) otherwise to avoid leaking
+            user existence to the caller.
+        """
+        from identity.models import IdentityProviderAccount
+
+        try:
+            user = User.objects.get(email=email, is_active=True, is_verified=True)
+        except User.DoesNotExist:
+            return None, None
+
+        local_identity = IdentityProviderAccount.objects.filter(
+            user=user,
+            provider=ProvidersChoices.LOCAL,
+            is_active=True,
+        ).first()
+
+        if not local_identity:
+            return None, None
+
+        return user, None
+
     def _get_user_for_purpose(
         self: "ResendOTPView",
         email: str,
         purpose: str,
     ) -> tuple[User | None, Response | None]:
-        """Get user based on OTP purpose and validate requirements.
-
-        Returns:
-            Tuple of (user, error_response). If user is None, error_response contains the error.
-        """
+        """Get user based on OTP purpose and validate requirements."""
         from identity.models import OTPVerificationPurposeChoices
 
         if purpose == OTPVerificationPurposeChoices.REGISTRATION:
-            # Registration: user must be unverified
-            try:
-                user = User.objects.get(email=email, is_active=True, is_verified=False)
-                return user, None
-            except User.DoesNotExist:
-                return None, Response(
-                    {"error": _("User not found or already verified.")},
-                    status=status.HTTP_404_NOT_FOUND,
-                )
+            return self._get_user_for_registration(email)
 
         if purpose == OTPVerificationPurposeChoices.LOGIN:
-            # Login: user must be verified and have LOCAL provider
-            try:
-                user = User.objects.get(email=email, is_active=True, is_verified=True)
-            except User.DoesNotExist:
-                return None, Response(
-                    {"error": _("User not found or not verified.")},
-                    status=status.HTTP_404_NOT_FOUND,
-                )
+            return self._get_user_for_login(email)
 
-            # Verify user has LOCAL provider
-            from identity.models import IdentityProviderAccount
+        if purpose == OTPVerificationPurposeChoices.PASSWORD_RESET:
+            return self._get_user_for_password_reset(email)
 
-            local_identity = IdentityProviderAccount.objects.filter(
-                user=user,
-                provider=ProvidersChoices.LOCAL,
-                is_active=True,
-            ).first()
-
-            if not local_identity:
-                return None, Response(
-                    {
-                        "error": _(
-                            "Email/password login is not available for this account.",
-                        ),
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            return user, None
-
-        # PASSWORD_RESET or other purposes
+        # Other purposes - default: require active user
         try:
             user = User.objects.get(email=email, is_active=True)
             return user, None
@@ -763,6 +825,19 @@ class ResendOTPView(APIView):
         if error_response:
             return error_response
 
+        from identity.models import OTPVerificationPurposeChoices
+
+        # For PASSWORD_RESET, if user is None we should behave as if success
+        # to avoid leaking whether the email is registered.
+        if purpose == OTPVerificationPurposeChoices.PASSWORD_RESET and user is None:
+            return Response(
+                {
+                    "success": True,
+                    "message": _("OTP sent successfully to your email."),
+                },
+                status=status.HTTP_200_OK,
+            )
+
         # Resend OTP
         from identity.services import resend_otp
 
@@ -771,7 +846,6 @@ class ResendOTPView(APIView):
         if success:
             return Response(
                 {
-                    "success": True,
                     "message": message,
                 },
                 status=status.HTTP_200_OK,
@@ -779,10 +853,79 @@ class ResendOTPView(APIView):
 
         return Response(
             {
-                "success": False,
                 "message": message,
             },
             status=status.HTTP_400_BAD_REQUEST,
+        )
+
+
+class ResetPasswordView(APIView):
+    """Reset password using a password reset token.
+
+    POST /api/v1/auth/reset-password/
+    Request body (JSON):
+        {
+            "email": "citizen@example.com",
+            "token": "<reset-token-from-otp-verification>",
+            "new_password": "ENC:base64_encoded_encrypted_password"
+        }
+
+    Behavior:
+        - Verifies the reset token
+        - Ensures the new password is not the same as the current password
+        - Updates the user's password and marks the token as used
+    """
+
+    permission_classes = [AllowAny]
+
+    def post(self: "ResetPasswordView", request: Request) -> Response:
+        """Handle password reset POST request."""
+        serializer = ResetPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        raw_token = serializer.validated_data["token"]
+        new_password = serializer.validated_data["new_password"]
+
+        from identity.models import PasswordResetToken
+
+        # Verify token
+        token = PasswordResetToken.verify_token(raw_token)
+        if not token or not token.is_valid():
+            return Response(
+                {"detail": _("Invalid or expired password reset token.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Get user from token and ensure user is still active
+        user = token.user
+        if not user.is_active:
+            return Response(
+                {"detail": _("Invalid or expired password reset token.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Do not allow using the same password
+        if user.check_password(new_password):
+            return Response(
+                {
+                    "detail": _(
+                        "New password cannot be the same as the current password.",
+                    ),
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Update password
+        user.set_password(new_password)
+        user.save(update_fields=["password", "updated_at"])
+
+        # Mark token as used
+        token.used_at = timezone.now()
+        token.save(update_fields=["used_at", "updated_at"])
+
+        return Response(
+            {"success": True, "message": _("Password has been reset successfully.")},
+            status=status.HTTP_200_OK,
         )
 
 
@@ -854,7 +997,7 @@ def keycloak_oauth_callback(request: HttpRequest) -> HttpResponse:
     return redirect(redirect_url)
 
 
-class KeycloakLogoutView(APIView):
+class LogoutView(APIView):
     """Logout from our app (local logout).
 
     Notes:
@@ -862,7 +1005,7 @@ class KeycloakLogoutView(APIView):
     - The JWT refresh token MUST be provided in the POST request body as `refresh_token`.
       Frontend should extract it from cookies and send it explicitly.
 
-    POST /api/v1/auth/keycloak/logout/
+    POST /api/v1/auth/logout/
     Request body (JSON):
         {
             "refresh_token": "jwt_refresh_token_here"
@@ -872,7 +1015,7 @@ class KeycloakLogoutView(APIView):
         JSON response with success status.
     """
 
-    def post(self: "KeycloakLogoutView", request: Request) -> Response:
+    def post(self: "LogoutView", request: Request) -> Response:
         """Handle logout request."""
         serializer = LogoutSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

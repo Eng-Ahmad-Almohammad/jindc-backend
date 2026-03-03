@@ -18,9 +18,10 @@ from identity.permission_views import (
 )
 from identity.views import (
     CitizenRegistrationView,
-    KeycloakLogoutView,
     KeycloakSSOLogoutView,
+    LogoutView,
     ResendOTPView,
+    ResetPasswordView,
     TokenObtainPairView,
     TokenRefreshView,
     VerifyOTPView,
@@ -39,6 +40,7 @@ urlpatterns = [
     # Unified OTP endpoints (supports REGISTRATION, LOGIN, PASSWORD_RESET)
     path("verify-otp/", VerifyOTPView.as_view(), name="verify_otp"),
     path("resend-otp/", ResendOTPView.as_view(), name="resend_otp"),
+    path("reset-password/", ResetPasswordView.as_view(), name="reset_password"),
     path("profile/", user_profile, name="user_profile"),
     path("profile/update/", update_user_profile, name="update_user_profile"),
     path("identities/", user_identities, name="user_identities"),
@@ -50,7 +52,8 @@ urlpatterns = [
     ),
     # After allauth finishes, it redirects here to issue our JWT cookies
     path("keycloak/callback/", keycloak_oauth_callback, name="keycloak_oauth_callback"),
-    path("keycloak/logout/", KeycloakLogoutView.as_view(), name="keycloak_logout"),
+    # Local logout (blacklists JWT refresh token, independent of IdP)
+    path("logout/", LogoutView.as_view(), name="logout"),
     path(
         "keycloak/sso-logout/",
         KeycloakSSOLogoutView.as_view(),

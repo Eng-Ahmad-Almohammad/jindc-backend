@@ -284,8 +284,25 @@ class UserRolesAssignmentView(APIView):
 
         If role_ids is empty, removes all roles from the user.
         Otherwise, removes all existing role assignments and assigns only the specified roles.
+
+        This endpoint is intended for managing EMPLOYEE users only.
         """
         user = get_object_or_404(User, id=user_id)
+
+        # Ensure user is an employee (has at least one identity account with employee context)
+        has_employee_identity = user.identity_accounts.filter(
+            allows_employee_context=True,
+            is_active=True,
+        ).exists()
+        if not has_employee_identity:
+            raise serializers.ValidationError(
+                {
+                    "error": _(
+                        "Roles can only be assigned to employee users with employee context.",
+                    ),
+                },
+                code="user_not_employee",
+            )
 
         serializer = AssignRolesToUserSerializer(
             data=request.data,
@@ -427,9 +444,17 @@ class PermissionRolesAssignmentView(APIView):
 
 
 class UserListView(ListAPIView):
-    """List users with role information."""
+    """List EMPLOYEE users with role information."""
 
-    queryset = User.objects.all().order_by("-created_at")
+    # Only list users that have at least one identity account with employee context
+    queryset = (
+        User.objects.filter(
+            identity_accounts__allows_employee_context=True,
+            identity_accounts__is_active=True,
+        )
+        .distinct()
+        .order_by("-created_at")
+    )
     pagination_class = LimitOffsetPagination
     serializer_class = UserWithRolesSerializer
     filter_backends = [DjangoFilterBackend]
@@ -448,9 +473,13 @@ class UserListView(ListAPIView):
 
 
 class UserRetrieveView(RetrieveAPIView):
-    """Retrieve a user with detailed permission information."""
+    """Retrieve an EMPLOYEE user with detailed permission information."""
 
-    queryset = User.objects.all()
+    # Only allow fetching users that have employee context
+    queryset = User.objects.filter(
+        identity_accounts__allows_employee_context=True,
+        identity_accounts__is_active=True,
+    ).distinct()
     serializer_class = UserPermissionDetailSerializer
 
     def get_permissions(self: "UserRetrieveView") -> list[BasePermission]:

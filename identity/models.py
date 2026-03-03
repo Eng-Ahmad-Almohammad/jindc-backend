@@ -421,3 +421,91 @@ class OTPVerification(BaseModel):
         if self.attempts >= self.max_attempts:
             return False
         return True
+
+
+class PasswordResetToken(BaseModel):
+    """Password reset tokens for secure password reset flow."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="password_reset_tokens",
+        verbose_name=_("User"),
+    )
+    token_hash = models.CharField(
+        _("Token Hash"),
+        max_length=255,
+        help_text=_("Hashed password reset token"),
+    )
+    expires_at = models.DateTimeField(_("Expires At"))
+    used_at = models.DateTimeField(_("Used At"), null=True, blank=True)
+
+    class Meta:
+        """Meta options."""
+
+        verbose_name = _("Password Reset Token")
+        verbose_name_plural = _("Password Reset Tokens")
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user"]),
+            models.Index(fields=["expires_at"]),
+        ]
+
+    def __str__(self: "PasswordResetToken") -> str:
+        """Return string representation."""
+        return f"PasswordResetToken<{self.user.email}>"
+
+    @classmethod
+    def create_token(
+        cls: type["PasswordResetToken"],
+        user: User,
+        expires_in_minutes: int,
+    ) -> tuple["PasswordResetToken", str]:
+        """Create a new password reset token for the given user.
+
+        Returns:
+            Tuple of (token_instance, raw_token)
+        """
+        raw_token = secrets.token_urlsafe(32)
+        token_hash = make_password(raw_token)
+        expires_at = timezone.now() + timezone.timedelta(minutes=expires_in_minutes)
+
+        token = cls.objects.create(
+            user=user,
+            token_hash=token_hash,
+            expires_at=expires_at,
+        )
+        return token, raw_token
+
+    @classmethod
+    def verify_token(
+        cls: type["PasswordResetToken"],
+        raw_token: str,
+    ) -> "PasswordResetToken | None":
+        """Verify a raw token and return the matching token instance if valid.
+
+        Token is valid if:
+        - Not expired
+        - Not used
+        - Hash matches the provided raw token
+        """
+        now = timezone.now()
+        # Only consider non-expired, unused tokens
+        candidates = cls.objects.filter(
+            expires_at__gt=now,
+            used_at__isnull=True,
+        )
+
+        for token in candidates:
+            if check_password(raw_token, token.token_hash):
+                return token
+
+        return None
+
+    def is_valid(self: "PasswordResetToken") -> bool:
+        """Check if token is still valid (not expired and not used)."""
+        if self.used_at:
+            return False
+        if timezone.now() > self.expires_at:
+            return False
+        return True
