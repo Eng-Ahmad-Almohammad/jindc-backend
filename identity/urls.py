@@ -21,6 +21,7 @@ from identity.views import (
     KeycloakLogoutView,
     KeycloakSSOLogoutView,
     ResendOTPView,
+    ResetPasswordView,
     TokenObtainPairView,
     TokenRefreshView,
     VerifyOTPView,
@@ -38,6 +39,7 @@ urlpatterns = [
     # Unified OTP endpoints (supports REGISTRATION, LOGIN, PASSWORD_RESET)
     path("verify-otp/", VerifyOTPView.as_view(), name="verify_otp"),
     path("resend-otp/", ResendOTPView.as_view(), name="resend_otp"),
+    path("reset-password/", ResetPasswordView.as_view(), name="reset_password"),
     path("profile/", user_profile, name="user_profile"),
     path("identities/", user_identities, name="user_identities"),
     # OIDC only (Keycloak). We intentionally do NOT expose allauth account-management UIs.

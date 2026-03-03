@@ -306,6 +306,7 @@ Verify OTP code for registration, login, or password reset. This is a unified en
 #### Business Rules
 
 **For REGISTRATION purpose:**
+
 1. **User Status**: User must exist, be active (`is_active=True`), and unverified (`is_verified=False`)
 2. **OTP Validation**: The code must match an unverified, non-expired OTP with `REGISTRATION` purpose for the user
 3. **Attempt Limiting**: OTP has a maximum number of verification attempts (default: 5)
@@ -313,6 +314,7 @@ Verify OTP code for registration, login, or password reset. This is a unified en
 5. **No Tokens**: Tokens are NOT returned - user must log in separately after verification
 
 **For LOGIN purpose:**
+
 1. **User Status**: User must exist, be active (`is_active=True`), verified (`is_verified=True`), and have a LOCAL identity provider account
 2. **OTP Validation**: The code must match an unverified, non-expired OTP with `LOGIN` purpose for the user
 3. **Attempt Limiting**: OTP has a maximum number of verification attempts (default: 5)
@@ -320,7 +322,12 @@ Verify OTP code for registration, login, or password reset. This is a unified en
 5. **Identity Requirement**: User must have an active LOCAL `IdentityProviderAccount` to use email/password login
 
 **For PASSWORD_RESET purpose:**
-- Currently not implemented (returns 501 Not Implemented)
+
+1. **User Status**: User must exist, be active (`is_active=True`), and verified (`is_verified=True`)
+2. **Provider Requirement**: User must have an active `LOCAL` `IdentityProviderAccount` (email/password login only)
+3. **OTP Validation**: The code must match an unverified, non-expired OTP with `PASSWORD_RESET` purpose for the user
+4. **Attempt Limiting**: OTP has a maximum number of verification attempts (default: 5)
+5. **Reset Token Generation**: Upon successful verification, a single-use, time-limited password reset token is generated and returned
 
 **Response (200 OK) - Successful Registration Verification:**
 
@@ -366,7 +373,9 @@ Verify OTP code for registration, login, or password reset. This is a unified en
     "error": "User not found or already verified."
   }
   ```
+
   or
+
   ```json
   {
     "detail": "User not found or not verified."
@@ -479,12 +488,14 @@ Resend OTP code for registration, login, or password reset. This is a unified en
 #### Business Rules
 
 **For REGISTRATION purpose:**
+
 1. **User Status**: User must exist, be active (`is_active=True`), and unverified (`is_verified=False`)
 2. **Valid OTP Check**: If a valid (unexpired, unverified, not exceeded attempts) OTP already exists, a new one will NOT be sent
 3. **New OTP Generation**: Only sends a new OTP if no valid OTP exists
 4. **OTP Expiration**: New OTP expires after the time specified in `OTP_EXPIRES_IN_MINUTES` setting (default: 10 minutes)
 
 **For LOGIN purpose:**
+
 1. **User Status**: User must exist, be active (`is_active=True`), verified (`is_verified=True`), and have a LOCAL identity provider account
 2. **Valid OTP Check**: If a valid (unexpired, unverified, not exceeded attempts) OTP already exists, a new one will NOT be sent
 3. **New OTP Generation**: Only sends a new OTP if no valid OTP exists
@@ -492,7 +503,12 @@ Resend OTP code for registration, login, or password reset. This is a unified en
 5. **Identity Requirement**: User must have an active LOCAL `IdentityProviderAccount` to use email/password login
 
 **For PASSWORD_RESET purpose:**
-- Currently not implemented (returns 400 Bad Request with error message)
+
+1. **User Status**: User must exist, be active (`is_active=True`), verified (`is_verified=True`), and have a LOCAL identity provider account
+2. **Valid OTP Check**: If a valid (unexpired, unverified, not exceeded attempts) OTP already exists, a new one will NOT be sent
+3. **New OTP Generation**: Only sends a new OTP if no valid OTP exists
+4. **OTP Expiration**: New OTP expires after the time specified in `OTP_EXPIRES_IN_MINUTES` setting (default: 10 minutes)
+5. **Email Existence Privacy**: If the email is not registered or not eligible for password reset, the endpoint still returns `200` with a generic success message (does not leak whether email exists)
 
 **Response (200 OK) - OTP Sent Successfully:**
 
@@ -532,7 +548,9 @@ Resend OTP code for registration, login, or password reset. This is a unified en
     "error": "User not found or already verified."
   }
   ```
+
   or
+
   ```json
   {
     "error": "User not found or not verified."
@@ -727,6 +745,157 @@ On success, the endpoint returns JWT `access` and `refresh` tokens.
 
 ---
 
+### 7. Forgot Password – Step 1: Request Password Reset OTP
+
+**POST** `/resend-otp/` with `purpose: "PASSWORD_RESET"`
+
+**Authentication:** Not required (public endpoint)
+
+This endpoint initiates the forgot password flow. It sends a password reset OTP to the user's email **only if**:
+
+- The user exists and is active (`is_active=True`)
+- The user is verified (`is_verified=True`)
+- The user has an active `LOCAL` `IdentityProviderAccount` (email/password login)
+
+If the email is **not registered** or the user is **not eligible**, the endpoint still returns `200` with a generic success message and does **not** send an OTP (to avoid leaking user existence).
+
+**Request Body (JSON):**
+
+```json
+{
+  "email": "citizen@example.com",
+  "purpose": "PASSWORD_RESET"
+}
+```
+
+**Response (200 OK) – Generic Success (email may or may not exist):**
+
+```json
+{
+  "success": true,
+  "message": "OTP sent successfully to your email."
+}
+```
+
+> **Note:** Frontend should always show a generic message like "If this email is registered, you will receive a password reset code" and should not attempt to infer whether the email exists.
+
+---
+
+### 8. Forgot Password – Step 2: Verify Password Reset OTP
+
+**POST** `/verify-otp/` with `purpose: "PASSWORD_RESET"`
+
+**Authentication:** Not required (public endpoint)
+
+This step verifies the password reset OTP and, on success, returns a **password reset token** that will be used in the next step to set a new password.
+
+**Request Body (JSON):**
+
+```json
+{
+  "email": "citizen@example.com",
+  "code": "ENC:base64_encoded_encrypted_otp",
+  "purpose": "PASSWORD_RESET"
+}
+```
+
+> **Note:** The `code` field can be sent as plaintext or RSA-encrypted with `ENC:` prefix. If RSA encryption is configured on the backend, encrypted OTP codes are recommended for enhanced security.
+
+**Response (200 OK) – OTP Verified, Reset Token Issued:**
+
+```json
+{
+  "success": true,
+  "message": "Password reset OTP verified successfully.",
+  "reset_token": "<reset-token>"
+}
+```
+
+**Response (400 Bad Request) – Invalid or Expired OTP:**
+
+```json
+{
+  "detail": "Invalid or expired verification code."
+}
+```
+
+---
+
+### 9. Forgot Password – Step 3: Reset Password
+
+**POST** `/reset-password/`
+
+**Authentication:** Not required (public endpoint)
+
+This endpoint completes the forgot password flow by setting a new password using the reset token.
+
+**Request Body (JSON):**
+
+```json
+{
+  "token": "<reset-token-from-previous-step>",
+  "new_password": "ENC:base64_encoded_encrypted_password"
+}
+```
+
+> **Note:** The `new_password` field can be sent as plaintext or RSA-encrypted with `ENC:` prefix. If RSA encryption is configured on the backend, encrypted passwords are recommended for enhanced security.
+
+**Validation Rules:**
+
+#### Required Fields
+
+- `token` (String)  
+  - Must be provided  
+  - Must be a valid, non-expired, unused password reset token  
+
+- `new_password` (String)  
+  - Must be provided  
+  - Minimum length: 8 characters (after decryption if encrypted)  
+  - Must meet Django password validation requirements (not too common, not entirely numeric, etc.)  
+  - Must **not be the same** as the user's current password  
+
+**Business Rules:**
+
+1. **Token Validation:**
+   - Token must be valid, not expired, and not used  
+   - Token is linked to a specific user; it cannot be used to reset another user's password  
+
+2. **User Status:**
+   - User must still be active (`is_active=True`)  
+
+3. **Password Reuse Prevention:**
+   - New password must not match the current password  
+
+4. **One Active Token per User:**
+   - When a new password reset token is generated, any previous unused, unexpired tokens for that user are invalidated
+
+**Response (200 OK) – Successful Password Reset:**
+
+```json
+{
+  "success": true,
+  "message": "Password has been reset successfully."
+}
+```
+
+**Response (400 Bad Request) – Invalid or Expired Token:**
+
+```json
+{
+  "detail": "Invalid or expired password reset token."
+}
+```
+
+**Response (400 Bad Request) – New Password Same as Old:**
+
+```json
+{
+  "detail": "New password cannot be the same as the current password."
+}
+```
+
+---
+
 ## Frontend Validation Implementation Guide
 
 ### Registration Validation Checklist
@@ -894,7 +1063,7 @@ All validation errors follow the DRF Standardized Errors format wrapped by middl
    - **Supported Fields**: `password` (registration/login), `code` (OTP verification)
    - **Encryption Format**: `ENC:base64_encoded_encrypted_data`
    - **Algorithm**: RSA-OAEP with SHA-256
-   - **Key Management**: 
+   - **Key Management**:
      - Backend uses private key (configured via `RSA_PRIVATE_KEY_PATH`)
      - Frontend uses public key (distributed securely)
      - Private key must never be exposed or committed to version control

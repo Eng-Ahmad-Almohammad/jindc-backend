@@ -5,7 +5,7 @@ import logging
 from django.conf import settings
 from django.utils import timezone
 
-from identity.models import OTPVerification, OTPVerificationPurposeChoices, User
+from identity.models import OTPVerification, OTPVerificationPurposeChoices, PasswordResetToken, User
 from notifications.models import NotificationChannel, NotificationType
 from notifications.services import create_notification
 
@@ -205,20 +205,93 @@ def resend_otp(user: User, purpose: str) -> tuple[bool, str]:
     # Send OTP based on purpose
     if purpose == OTPVerificationPurposeChoices.REGISTRATION:
         sent = send_registration_otp(user)
-        message = (
-            "OTP sent successfully to your email."
-            if sent
-            else "Failed to send OTP. Please try again later."
-        )
-        return sent, message
     elif purpose == OTPVerificationPurposeChoices.LOGIN:
         sent = send_login_otp(user)
-        message = (
-            "OTP sent successfully to your email."
-            if sent
-            else "Failed to send OTP. Please try again later."
-        )
-        return sent, message
+    elif purpose == OTPVerificationPurposeChoices.PASSWORD_RESET:
+        sent = send_password_reset_otp(user)
     else:
-        # PASSWORD_RESET or other purposes - implement as needed
-        return False, f"OTP resend for {purpose} is not yet implemented."
+        # Other purposes - not supported
+        return False, f"OTP resend for {purpose} is not implemented."
+
+    message = (
+        "OTP sent successfully to your email."
+        if sent
+        else "Failed to send OTP. Please try again later."
+    )
+    return sent, message
+
+
+def send_password_reset_otp(user: User) -> bool:
+    """Send OTP code via email for password reset."""
+    if not user.email:
+        logger.warning("Cannot send password reset OTP: user %s has no email", user.id)
+        return False
+
+    # Generate and store OTP
+    otp, code = OTPVerification.create_otp(
+        user=user,
+        purpose=OTPVerificationPurposeChoices.PASSWORD_RESET,
+        expires_in_minutes=settings.OTP_EXPIRES_IN_MINUTES,
+    )
+
+    try:
+        create_notification(
+            user=user,
+            notification_type=NotificationType.LOGIN_OTP,  # Reuse login OTP template
+            channels=[NotificationChannel.EMAIL],
+            template_context={"otp_code": code},
+        )
+        logger.info("Password reset OTP email sent to %s", user.email)
+        return True
+    except Exception as e:
+        logger.error("Failed to send password reset OTP email: %s", str(e))
+        return False
+
+
+def verify_password_reset_otp(user: User, code: str) -> tuple[bool, str]:
+    """Verify password reset OTP code.
+
+    Args:
+        user: User to verify
+        code: OTP code to verify
+
+    Returns:
+        Tuple of (is_valid, message)
+    """
+    # Find unverified OTPs for this user
+    otps = OTPVerification.objects.filter(
+        user=user,
+        purpose=OTPVerificationPurposeChoices.PASSWORD_RESET,
+        verified_at__isnull=True,
+        expires_at__gt=timezone.now(),
+    )
+
+    # Try to verify against any valid OTP
+    for otp in otps:
+        if otp.verify(code):
+            return True, "Password reset OTP verified successfully."
+
+    return False, "Invalid or expired verification code."
+
+
+def generate_password_reset_token(user: User) -> str:
+    """Generate a password reset token for the given user and return the raw token.
+
+    Ensures that only ONE active reset token exists per user at a time by
+    invalidating any previous unused, unexpired tokens for this user before
+    issuing a new one.
+    """
+    # Invalidate existing active tokens for this user
+    now = timezone.now()
+    PasswordResetToken.objects.filter(
+        user=user,
+        used_at__isnull=True,
+        expires_at__gt=now,
+    ).update(used_at=now, updated_at=now)
+
+    expires_in = settings.PASSWORD_RESET_TOKEN_EXPIRES_IN_MINUTES
+    _, raw_token = PasswordResetToken.create_token(
+        user=user,
+        expires_in_minutes=expires_in,
+    )
+    return raw_token

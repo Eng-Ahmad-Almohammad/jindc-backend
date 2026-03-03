@@ -1015,12 +1015,6 @@ For multiple field errors:
 
 The following endpoints may be added in the future:
 
-- **POST** `/change-password/` - Change user password
-- **POST** `/reset-password/` - Request password reset
-- **POST** `/verify-email/` - Verify email address
-- **GET** `/capabilities/` - Get user's public capabilities
-
-- **POST** `/change-password/` - Change user password
-- **POST** `/reset-password/` - Request password reset
+- **POST** `/change-password/` - Change user password (authenticated)
 - **POST** `/verify-email/` - Verify email address
 - **GET** `/capabilities/` - Get user's public capabilities
