@@ -188,7 +188,156 @@ Same as standard authentication errors described in `IDENTITY_API_DOCUMENTATION.
 
 ---
 
-## 3. Delete Citizen Account (LOCAL Users Only)
+## 3. Change Citizen Password (LOCAL Users Only)
+
+**POST** `/api/v1/auth/profile/change-password/`
+
+**Authentication:** Required (JWT Token)
+
+**Audience:**  
+Only available for users who have an active **LOCAL** `IdentityProviderAccount`.  
+Employee / Keycloak-only users will receive **403 Forbidden**.
+
+**Purpose:**  
+Allow a citizen (LOCAL user) to change their account password by providing the current password and a new password.
+
+> **Security Note:** Passwords can be sent RSA-encrypted with the `ENC:` prefix.  
+> The backend will decrypt them using the configured RSA private key before validation.
+
+### 3.1 Request
+
+**Headers:**
+
+```text
+Authorization: Bearer <jwt_token>
+Content-Type: application/json
+```
+
+**Request Body (JSON):**
+
+```json
+{
+  "old_password": "ENC:base64_encoded_encrypted_old_password",
+  "new_password": "ENC:base64_encoded_encrypted_new_password"
+}
+```
+
+### 3.2 Validation Rules
+
+#### Required Fields
+
+- `old_password` (String)
+  - Must be provided
+  - Represents the **current account password**
+  - Can be RSA-encrypted with the `ENC:` prefix
+
+- `new_password` (String)
+  - Must be provided
+  - Minimum length: 8 characters
+  - Can be RSA-encrypted with the `ENC:` prefix
+  - Must satisfy Django password validators (complexity, common-password checks, etc.)
+  - Must **not** be the same as the current password
+
+#### Business Rules
+
+1. **LOCAL Provider Requirement**  
+   - The authenticated user must have at least one active `IdentityProviderAccount` with:
+     - `provider = "LOCAL"`
+     - `is_active = true`
+   - If this condition is not met, the request fails with **403 Forbidden**.
+
+2. **Old Password Verification**  
+   - The backend decrypts `old_password` if it is prefixed with `ENC:` using the configured RSA private key.
+   - The decrypted `old_password` must match the user's current password.
+   - If the old password is incorrect, the request fails with **400 Bad Request**.
+
+3. **New Password Validation & Reuse Prevention**  
+   - The backend decrypts `new_password` if needed and runs Django's password validators.
+   - If validation fails, the request fails with **400 Bad Request** and appropriate validation errors.
+   - If `new_password` is the same as the current password, the request fails with **400 Bad Request**.
+
+4. **Confirmation Email**  
+   - On success, the backend sends a **password changed** confirmation email to the user.
+   - This helps detect suspicious password changes.
+
+### 3.3 Responses
+
+#### 3.3.1 Success (200 OK)
+
+```json
+{
+  "success": true,
+  "data": {
+    "message": "Password has been changed successfully."
+  }
+}
+```
+
+#### 3.3.2 Forbidden (403) – Non-LOCAL User
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "permission_denied",
+        "detail": "Password change is only available for users with a LOCAL provider account."
+      }
+    ]
+  }
+}
+```
+
+#### 3.3.3 Validation Error (400) – Invalid Old Password or New Password
+
+Example (invalid old password):
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": "old_password",
+        "code": "invalid",
+        "detail": "Invalid old password."
+      }
+    ]
+  }
+}
+```
+
+Example (new password same as current):
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": "new_password",
+        "code": "invalid",
+        "detail": "New password cannot be the same as the current password."
+      }
+    ]
+  }
+}
+```
+
+> Other password validation errors (e.g., too common, too short, too similar) follow the same standardized error format, with `attr = "new_password"`.
+
+#### 3.3.4 Unauthorized (401) – Missing or Invalid Token
+
+Same as standard authentication errors described in `IDENTITY_API_DOCUMENTATION.md`.
+
+---
+
+## 4. Delete Citizen Account (LOCAL Users Only)
 
 **DELETE** `/api/v1/auth/profile/delete/`
 
@@ -204,7 +353,7 @@ Allow a citizen (LOCAL user) to permanently delete their account after confirmin
 > **Important:** This is a **hard delete**. The user account and its related identity records are permanently removed.  
 > The same email address can be used to register a new account later.
 
-### 3.1 Request
+### 4.1 Request
 
 **Headers:**
 
@@ -221,7 +370,7 @@ Content-Type: application/json
 }
 ```
 
-### 3.2 Validation Rules
+### 4.2 Validation Rules
 
 #### Required Fields
 
@@ -251,9 +400,9 @@ Content-Type: application/json
      - Notifications, notification preferences, and device tokens
    - Some historical/audit records in other apps may remain but will no longer reference this user.
 
-### 3.3 Responses
+### 4.3 Responses
 
-#### 3.3.1 Success (200 OK)
+#### 4.3.1 Success (200 OK)
 
 ```json
 {
@@ -270,7 +419,7 @@ Content-Type: application/json
 > - Redirect the user to a public landing page or login page  
 > - Show a confirmation message that the account was deleted
 
-#### 3.3.2 Forbidden (403) – Non-LOCAL User
+#### 4.3.2 Forbidden (403) – Non-LOCAL User
 
 ```json
 {
@@ -288,7 +437,7 @@ Content-Type: application/json
 }
 ```
 
-#### 3.3.3 Validation Error (400) – Invalid Password
+#### 4.3.3 Validation Error (400) – Invalid Password
 
 ```json
 {
@@ -306,15 +455,15 @@ Content-Type: application/json
 }
 ```
 
-#### 3.3.4 Unauthorized (401) – Missing or Invalid Token
+#### 4.3.4 Unauthorized (401) – Missing or Invalid Token
 
 Same as standard authentication errors described in `IDENTITY_API_DOCUMENTATION.md`.
 
 ---
 
-## 4. Frontend Validation Checklist (Citizen Profile)
+## 5. Frontend Validation Checklist (Citizen Profile)
 
-### 4.1 Before Calling `/profile/`
+### 5.1 Before Calling `/profile/`
 
 - [ ] Access token is available  
 - [ ] Token is not expired  
@@ -322,7 +471,7 @@ Same as standard authentication errors described in `IDENTITY_API_DOCUMENTATION.
 - [ ] Handle 401 responses by attempting token refresh (if applicable)  
 - [ ] If refresh fails, redirect user to login
 
-### 4.2 Before Calling `/profile/update/`
+### 5.2 Before Calling `/profile/update/`
 
 - [ ] **Authentication:**
   - [ ] Access token is available and valid
@@ -339,7 +488,7 @@ Same as standard authentication errors described in `IDENTITY_API_DOCUMENTATION.
   - [ ] Handle 400 responses (validation errors on `phone_number`)
   - [ ] Handle 401 responses (token missing/expired) by redirecting to login
 
-### 4.3 Before Calling `/profile/delete/`
+### 5.3 Before Calling `/profile/delete/`
 
 - [ ] **Authentication:**
   - [ ] Access token is available and valid
@@ -357,7 +506,7 @@ Same as standard authentication errors described in `IDENTITY_API_DOCUMENTATION.
 
 ---
 
-## 5. Notes
+## 6. Notes
 
 1. This profile API is designed for **citizen/LOCAL** users; employees should use the existing employee profile/permission endpoints.  
 2. Only **phone number** can be updated via `/profile/update/`; other profile details are effectively read-only from the citizen side.  

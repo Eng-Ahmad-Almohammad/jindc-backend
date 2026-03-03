@@ -25,6 +25,7 @@ from identity.views import (
     TokenObtainPairView,
     TokenRefreshView,
     VerifyOTPView,
+    change_user_password,
     delete_user_account,
     keycloak_oauth_callback,
     update_user_profile,
@@ -45,6 +46,11 @@ urlpatterns = [
     path("profile/", user_profile, name="user_profile"),
     path("profile/update/", update_user_profile, name="update_user_profile"),
     path("profile/delete/", delete_user_account, name="delete_user_account"),
+    path(
+        "profile/change-password/",
+        change_user_password,
+        name="change_user_password",
+    ),
     path("identities/", user_identities, name="user_identities"),
     # OIDC only (Keycloak). We intentionally do NOT expose allauth account-management UIs.
     # This keeps /accounts/ pages like change-password/email/connections out of the API.

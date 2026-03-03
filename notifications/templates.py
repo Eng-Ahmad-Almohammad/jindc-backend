@@ -204,6 +204,22 @@ def build_password_reset_otp_notification(otp_code: str) -> dict[str, str]:
     }
 
 
+def build_password_changed_notification() -> dict[str, str]:
+    """Build notification content for successful password change."""
+    return {
+        "title_en": "Your password has been changed",
+        "title_ar": "تم تغيير كلمة المرور الخاصة بك",
+        "message_en": (
+            "This is a confirmation that your account password has been changed successfully.\n\n"
+            "If you did not perform this change, please contact support immediately."
+        ),
+        "message_ar": (
+            "هذه رسالة تأكيد بأنه تم تغيير كلمة المرور لحسابك بنجاح.\n\n"
+            "إذا لم تقم بهذا التغيير، يرجى الاتصال بالدعم فوراً."
+        ),
+    }
+
+
 def build_feedback_received_notification(feedback: Any) -> dict[str, str]:
     """Build notification content for new feedback received."""
     from django.utils import timezone
@@ -296,16 +312,11 @@ def _build_workflow_notification(
     }
 
 
-def build_notification_content(
+def _build_otp_notification(
     notification_type: str,
-    *,
-    workflow_instance: Any | None = None,
-    status_label: str | None = None,
-    feedback: Any | None = None,
-    otp_code: str | None = None,
+    otp_code: str | None,
 ) -> dict[str, str]:
-    """Dispatch template builder by notification type."""
-    # Handle registration OTP notifications
+    """Build notification content for OTP-related notifications."""
     if notification_type == NotificationType.REGISTRATION_OTP:
         if otp_code:
             return build_registration_otp_notification(otp_code)
@@ -316,7 +327,6 @@ def build_notification_content(
             "message_ar": "تم إرسال رمز التحقق من التسجيل.",
         }
 
-    # Handle login OTP notifications
     if notification_type == NotificationType.LOGIN_OTP:
         if otp_code:
             return build_login_otp_notification(otp_code)
@@ -327,7 +337,6 @@ def build_notification_content(
             "message_ar": "تم إرسال رمز التحقق من تسجيل الدخول.",
         }
 
-    # Handle password reset OTP notifications
     if notification_type == NotificationType.PASSWORD_RESET_OTP:
         if otp_code:
             return build_password_reset_otp_notification(otp_code)
@@ -337,6 +346,36 @@ def build_notification_content(
             "message_en": "Your password reset verification code has been sent.",
             "message_ar": "تم إرسال رمز التحقق من إعادة تعيين كلمة المرور.",
         }
+
+    # Fallback (should not normally be hit)
+    return {
+        "title_en": "Notification",
+        "title_ar": "إشعار",
+        "message_en": "You have a new notification.",
+        "message_ar": "لديك إشعار جديد.",
+    }
+
+
+def build_notification_content(
+    notification_type: str,
+    *,
+    workflow_instance: Any | None = None,
+    status_label: str | None = None,
+    feedback: Any | None = None,
+    otp_code: str | None = None,
+) -> dict[str, str]:
+    """Dispatch template builder by notification type."""
+    # Handle OTP notifications (registration, login, password reset)
+    if notification_type in {
+        NotificationType.REGISTRATION_OTP,
+        NotificationType.LOGIN_OTP,
+        NotificationType.PASSWORD_RESET_OTP,
+    }:
+        return _build_otp_notification(notification_type, otp_code)
+
+    # Handle password changed notifications
+    if notification_type == NotificationType.PASSWORD_CHANGED:
+        return build_password_changed_notification()
 
     # Handle feedback notifications
     if notification_type == NotificationType.FEEDBACK_RECEIVED:

@@ -30,6 +30,7 @@ from rest_framework_simplejwt.views import (
 from identity.adapters import _get_keycloak_refresh_token_from_redis
 from identity.models import IdentityProviderAccount, ProvidersChoices, User
 from identity.serializers import (
+    ChangePasswordSerializer,
     CitizenRegistrationSerializer,
     CustomTokenObtainPairSerializer,
     DeleteAccountSerializer,
@@ -492,6 +493,81 @@ def delete_user_account(request: Request) -> Response:
 
     return Response(
         {"success": True, "message": _("Account has been deleted successfully.")},
+        status=status.HTTP_200_OK,
+    )
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def change_user_password(request: Request) -> Response:
+    """Change the authenticated LOCAL user's password.
+
+    POST /api/v1/auth/profile/change-password/
+
+    Behavior:
+    - Only users with an active LOCAL IdentityProviderAccount can change their password.
+    - Requires the current (old) password and a new password.
+    - New password cannot be the same as the current password.
+    - Passwords can be RSA-encrypted with ENC: prefix.
+    - On success, sends a confirmation email notification.
+    """
+    # Ensure user has a LOCAL provider account
+    local_identity = IdentityProviderAccount.objects.filter(
+        user=request.user,
+        provider=ProvidersChoices.LOCAL,
+        is_active=True,
+    ).first()
+
+    if not local_identity:
+        return Response(
+            {
+                "detail": _(
+                    "Password change is only available for users with a LOCAL provider account.",
+                ),
+            },
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    serializer = ChangePasswordSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    old_password = serializer.validated_data["old_password"]
+    new_password = serializer.validated_data["new_password"]
+
+    # Verify old password
+    if not request.user.check_password(old_password):
+        return Response(
+            {"detail": _("Invalid old password.")},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    # Do not allow using the same password as the current one
+    if request.user.check_password(new_password):
+        return Response(
+            {
+                "detail": _(
+                    "New password cannot be the same as the current password.",
+                ),
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    # Update password
+    request.user.set_password(new_password)
+    request.user.save(update_fields=["password", "updated_at"])
+
+    # Send confirmation notification (email)
+    from notifications.models import NotificationChannel, NotificationType
+    from notifications.services import create_notification
+
+    create_notification(
+        user=request.user,
+        notification_type=NotificationType.PASSWORD_CHANGED,
+        channels=[NotificationChannel.EMAIL],
+    )
+
+    return Response(
+        {"message": _("Password has been changed successfully.")},
         status=status.HTTP_200_OK,
     )
 
