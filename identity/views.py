@@ -27,7 +27,7 @@ from rest_framework_simplejwt.views import (
 )
 
 from identity.adapters import _get_keycloak_refresh_token_from_redis
-from identity.models import ProvidersChoices, User
+from identity.models import IdentityProviderAccount, ProvidersChoices, User
 from identity.serializers import (
     CitizenRegistrationSerializer,
     CustomTokenObtainPairSerializer,
@@ -35,7 +35,9 @@ from identity.serializers import (
     LogoutSerializer,
     ResendOTPSerializer,
     SSOLogoutSerializer,
+    UpdatePhoneNumberSerializer,
     UserPermissionDetailSerializer,
+    UserSerializer,
     VerifyOTPSerializer,
 )
 
@@ -366,12 +368,78 @@ def _perform_keycloak_backchannel_logout(refresh_token: str) -> None:
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def user_profile(request: Request) -> Response:
-    """Get current user profile with detailed permission information.
+    """Get current user profile.
 
     GET /api/v1/auth/profile/
+
+    - For LOCAL provider (public) accounts:
+      Returns basic user information only (no roles/permissions tree).
+    - For other providers (employee / Keycloak, etc.):
+      Returns detailed profile with permissions and roles.
     """
-    serializer = UserPermissionDetailSerializer(request.user)
+    # AccessContextMiddleware attaches `identity_id` to request from JWT claims
+    identity_id = getattr(request, "identity_id", None)
+    identity_account = None
+    if identity_id:
+        # Use the specific identity from the token (current login context)
+        identity_account = IdentityProviderAccount.objects.filter(
+            id=identity_id,
+            user=request.user,
+            is_active=True,
+        ).first()
+    if (
+        identity_account is not None
+        and identity_account.provider == ProvidersChoices.LOCAL
+    ):
+        # Public/local profile: return basic user data only
+        serializer = UserSerializer(request.user)
+    else:
+        # Employee / non-local profile: return detailed permissions/roles
+        serializer = UserPermissionDetailSerializer(request.user)
+
     return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+@api_view(["PATCH", "PUT"])
+@permission_classes([IsAuthenticated])
+def update_user_profile(request: Request) -> Response:
+    """Update user profile (LOCAL provider users only).
+
+    PATCH/PUT /api/v1/auth/profile/update/
+    - Updates phone_number only
+    - Only available for users with LOCAL provider accounts
+    - Request body: {"phone_number": "+962791234567"}
+    """
+    # Check if user has LOCAL provider account
+    local_identity = IdentityProviderAccount.objects.filter(
+        user=request.user,
+        provider=ProvidersChoices.LOCAL,
+        is_active=True,
+    ).first()
+
+    if not local_identity:
+        return Response(
+            {
+                "detail": _(
+                    "Only users with LOCAL provider accounts can update their profile.",
+                ),
+            },
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    serializer = UpdatePhoneNumberSerializer(
+        data=request.data,
+        partial=request.method == "PATCH",
+    )
+    serializer.is_valid(raise_exception=True)
+
+    # Update phone number
+    request.user.phone_number = serializer.validated_data["phone_number"]
+    request.user.save(update_fields=["phone_number", "updated_at"])
+
+    # Return updated profile
+    profile_serializer = UserPermissionDetailSerializer(request.user)
+    return Response(profile_serializer.data, status=status.HTTP_200_OK)
 
 
 @api_view(["GET"])

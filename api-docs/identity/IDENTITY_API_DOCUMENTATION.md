@@ -542,6 +542,18 @@ Performs Keycloak back-channel logout using the Keycloak refresh token retrieved
 Authorization: Bearer <jwt_token>
 ```
 
+This endpoint behaves differently depending on the active identity provider in the JWT:
+
+- **LOCAL provider (citizen/public users)**  
+  - Returns **basic user profile only** (no permissions/roles tree)  
+  - Uses `UserSerializer` internally
+
+- **Non-LOCAL providers (employee / Keycloak, etc.)**  
+  - Returns **detailed profile with permissions and roles**  
+  - Uses `UserPermissionDetailSerializer` internally (see Users API docs)
+
+#### 4.1 LOCAL Provider Response (Citizen/Public Profile)
+
 **Response (200 OK):**
 
 ```json
@@ -553,6 +565,7 @@ Authorization: Bearer <jwt_token>
     "full_name": "Ahmed Ali",
     "phone_number": "+962791234567",
     "identity_number": "1234567890",
+    "birthdate": "1990-01-01",
     "is_active": true,
     "created_at": "2024-01-01T00:00:00Z",
     "updated_at": "2024-01-01T00:00:00Z"
@@ -560,16 +573,28 @@ Authorization: Bearer <jwt_token>
 }
 ```
 
-**Field Descriptions:**
+**Field Descriptions (LOCAL provider):**
 
 - `id`: UUID (read-only) - User's unique identifier
-- `email`: String (nullable, read-only) - User's email address (may be null for AD-only users)
+- `email`: String (nullable, read-only) - User's email address
 - `full_name`: String (read-only) - User's full name
-- `phone_number`: String (nullable, read-only) - User's phone number
+- `phone_number`: String (nullable, read-only) - User's phone number (E.164 format)
 - `identity_number`: String (nullable, read-only) - User's identity/national ID number
+- `birthdate`: Date (read-only, `YYYY-MM-DD`) - User's date of birth
 - `is_active`: Boolean (read-only) - Whether the user account is active
 - `created_at`: ISO 8601 datetime (read-only) - Account creation timestamp
 - `updated_at`: ISO 8601 datetime (read-only) - Last update timestamp
+
+#### 4.2 Employee/Non-LOCAL Provider Response
+
+For non-LOCAL providers (e.g., employee/Keycloak), the endpoint returns a **detailed profile** that includes:
+
+- Basic user information
+- Assigned roles
+- Effective permissions
+
+The exact structure is defined by `UserPermissionDetailSerializer` and documented in  
+`api-docs/identity/user-management/USERS_API_DOCUMENTATION.md` under the **Retrieve User** section.
 
 **Error Responses:**
 
