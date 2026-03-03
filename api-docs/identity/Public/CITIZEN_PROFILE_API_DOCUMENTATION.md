@@ -1,0 +1,228 @@
+## Citizen Profile API Documentation
+
+This document describes the **citizen profile** endpoints for LOCAL provider users (public users).  
+Use this as a reference for frontend validation and integration.
+
+All responses are wrapped by middleware in the standard format (see `IDENTITY_API_DOCUMENTATION.md`).
+
+---
+
+## 1. Get Current Citizen Profile
+
+> This is a specialization of the general `/profile/` endpoint for LOCAL provider users.  
+> See also: `IDENTITY_API_DOCUMENTATION.md` → **User Profile Endpoints**.
+
+**GET** `/api/v1/auth/profile/`
+
+**Authentication:** Required (JWT Token)
+
+**Headers:**
+
+```text
+Authorization: Bearer <jwt_token>
+```
+
+When the active identity in the JWT is a **LOCAL** provider account, the endpoint returns a **basic profile** using `UserSerializer`:
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "email": "citizen@example.com",
+    "full_name": "Ahmed Ali",
+    "phone_number": "+962791234567",
+    "identity_number": "1234567890",
+    "birthdate": "1990-01-01",
+    "is_active": true,
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-01T00:00:00Z"
+  }
+}
+```
+
+**Field Descriptions:**
+
+- `id`: UUID (read-only) – User's unique identifier  
+- `email`: String (nullable, read-only) – User's email address  
+- `full_name`: String (read-only) – User's full name  
+- `phone_number`: String (nullable, read-only) – User's phone number (E.164 format, e.g. `+962791234567`)  
+- `identity_number`: String (nullable, read-only) – User's identity/national ID number  
+- `birthdate`: Date (read-only, `YYYY-MM-DD`) – User's date of birth  
+- `is_active`: Boolean (read-only) – Whether the user account is active  
+- `created_at`: ISO 8601 datetime (read-only) – Account creation timestamp  
+- `updated_at`: ISO 8601 datetime (read-only) – Last update timestamp  
+
+**Error Responses:**
+
+- **401 Unauthorized** – Not authenticated or invalid/expired token  
+  (see standard error formats in `IDENTITY_API_DOCUMENTATION.md`)
+
+---
+
+## 2. Update Citizen Profile (Phone Number Only)
+
+**PATCH/PUT** `/api/v1/auth/profile/update/`
+
+**Authentication:** Required (JWT Token)
+
+**Audience:**  
+Only available for users who have an active **LOCAL** `IdentityProviderAccount`.  
+Employee / Keycloak-only users will receive **403 Forbidden**.
+
+**Purpose:**  
+Allow a citizen (LOCAL user) to update **only** their `phone_number`.  
+No other fields can be changed via this endpoint.
+
+### 2.1 Request
+
+**Headers:**
+
+```text
+Authorization: Bearer <jwt_token>
+Content-Type: application/json
+```
+
+**Request Body (JSON):**
+
+```json
+{
+  "phone_number": "+962791234567"
+}
+```
+
+> **Note:** Both `PATCH` and `PUT` behave the same here – they only consider `phone_number`.
+
+### 2.2 Validation Rules
+
+#### Required Fields
+
+- `phone_number` (String)
+  - Must be provided
+  - Must be in international E.164 format (e.g. `+962791234567`)
+  - Maximum length: 20 characters
+  - Error codes:
+    - `required`: `"This field is required."`
+    - `invalid`: `"Invalid phone number format. Use international format like +123456789."`
+    - `max_length`: `"Ensure this field has no more than 20 characters."`
+
+#### Business Rules
+
+1. **LOCAL Provider Requirement**  
+   - The authenticated user must have at least one active `IdentityProviderAccount` with:
+     - `provider = "LOCAL"`
+     - `is_active = true`
+   - If this condition is not met, the request fails with **403 Forbidden**.
+
+2. **Immutable Fields**  
+   - Only `phone_number` is updated.  
+   - All other profile attributes (email, full_name, identity_number, birthdate, etc.) are **read-only** via this endpoint.
+
+3. **Phone Number Normalization**  
+   - The backend stores phone numbers in normalized E.164 format using the same validator as registration.
+
+### 2.3 Responses
+
+#### 2.3.1 Success (200 OK)
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "email": "citizen@example.com",
+    "full_name": "Ahmed Ali",
+    "phone_number": "+962791234567",
+    "identity_number": "1234567890",
+    "birthdate": "1990-01-01",
+    "is_active": true,
+    "created_at": "2024-01-01T00:00:00Z",
+    "updated_at": "2024-01-02T12:34:56Z"
+  }
+}
+```
+
+The `data` payload is the same shape as **Get Current Citizen Profile** and reflects the updated `phone_number`.
+
+#### 2.3.2 Forbidden (403) – Non-LOCAL User
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "permission_denied",
+        "detail": "Only users with LOCAL provider accounts can update their profile."
+      }
+    ]
+  }
+}
+```
+
+#### 2.3.3 Validation Error (400) – Invalid Phone Number
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": "phone_number",
+        "code": "invalid",
+        "detail": "Invalid phone number format. Use international format like +123456789."
+      }
+    ]
+  }
+}
+```
+
+#### 2.3.4 Unauthorized (401) – Missing or Invalid Token
+
+Same as standard authentication errors described in `IDENTITY_API_DOCUMENTATION.md`.
+
+---
+
+## 3. Frontend Validation Checklist (Citizen Profile)
+
+### 3.1 Before Calling `/profile/`
+
+- [ ] Access token is available  
+- [ ] Token is not expired  
+- [ ] `Authorization: Bearer <token>` header is set  
+- [ ] Handle 401 responses by attempting token refresh (if applicable)  
+- [ ] If refresh fails, redirect user to login
+
+### 3.2 Before Calling `/profile/update/`
+
+- [ ] **Authentication:**
+  - [ ] Access token is available and valid
+  - [ ] User is logged in as a LOCAL provider (citizen) account
+
+- [ ] **Phone number validation:**
+  - [ ] Field is present and not empty
+  - [ ] Field is a string
+  - [ ] Format: starts with `+` and contains country code + subscriber number (E.164)
+  - [ ] Maximum length: 20 characters
+
+- [ ] **Error handling:**
+  - [ ] Handle 403 responses (non-LOCAL users): show a generic “profile update not allowed” message
+  - [ ] Handle 400 responses (validation errors on `phone_number`)
+  - [ ] Handle 401 responses (token missing/expired) by redirecting to login
+
+---
+
+## 4. Notes
+
+1. This profile API is designed for **citizen/LOCAL** users; employees should use the existing employee profile/permission endpoints.  
+2. Only **phone number** can be updated via `/profile/update/`; other profile details are effectively read-only from the citizen side.  
+3. The same phone number validator is used across registration and profile update, ensuring consistent E.164 formatting.  
+4. All responses are wrapped by middleware:
+   - Success responses: `{ "success": true, "data": ... }`
+   - Error responses: `{ "success": false, "error": ... }`  
+5. Error payloads follow the DRF Standardized Errors format documented in `IDENTITY_API_DOCUMENTATION.md`.

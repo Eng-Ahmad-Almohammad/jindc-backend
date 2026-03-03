@@ -137,11 +137,11 @@ class CitizenRegistrationSerializer(serializers.Serializer):
         required=True,
         help_text=_("You must accept the registration policy to register."),
     )
-    captcha_token = serializers.CharField(
-        required=True,
-        write_only=True,
-        help_text=_("Google reCAPTCHA v2 verification token from the frontend."),
-    )
+    # captcha_token = serializers.CharField(
+    #     required=True,
+    #     write_only=True,
+    #     help_text=_("Google reCAPTCHA v2 verification token from the frontend."),
+    # )
 
     def validate_accept_policy(
         self: "CitizenRegistrationSerializer",
@@ -394,6 +394,7 @@ class UserSerializer(serializers.ModelSerializer):
             "full_name",
             "phone_number",
             "identity_number",
+            "birthdate",
             "is_active",
             "created_at",
             "updated_at",
@@ -403,6 +404,17 @@ class UserSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
+
+
+class UpdatePhoneNumberSerializer(serializers.Serializer):
+    """Serializer for updating phone number (LOCAL provider users only)."""
+
+    phone_number = serializers.CharField(
+        required=True,
+        max_length=20,
+        help_text=_("Phone number in international format (e.g., +9627XXXXXXXX)"),
+        validators=[validate_phone_numbers],
+    )
 
 
 class IdentityProviderAccountSerializer(serializers.ModelSerializer):
