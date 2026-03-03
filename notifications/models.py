@@ -43,6 +43,7 @@ class NotificationType(models.TextChoices):
     FEEDBACK_RECEIVED = "feedback_received", _("Feedback Received")
     REGISTRATION_OTP = "registration_otp", _("Registration OTP")
     LOGIN_OTP = "login_otp", _("Login OTP")
+    PASSWORD_RESET_OTP = "password_reset_otp", _("Password Reset OTP")
 
 
 class Notification(BaseModel):

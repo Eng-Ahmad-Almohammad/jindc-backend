@@ -449,6 +449,27 @@ class UpdatePhoneNumberSerializer(serializers.Serializer):
     )
 
 
+class DeleteAccountSerializer(serializers.Serializer):
+    """Serializer for deleting account (LOCAL provider users only)."""
+
+    password = serializers.CharField(
+        required=True,
+        write_only=True,
+        help_text=_(
+            "Current account password. Can be RSA-encrypted with ENC: prefix.",
+        ),
+    )
+
+    def validate_password(
+        self: "DeleteAccountSerializer",
+        value: str,
+    ) -> str:
+        """Decrypt password if encrypted; actual check is done in the view."""
+        from identity.utils.encryption import RSAEncryption
+
+        return RSAEncryption.decrypt_if_encrypted(value)
+
+
 class IdentityProviderAccountSerializer(serializers.ModelSerializer):
     """Serializer for IdentityProviderAccount model."""
 
