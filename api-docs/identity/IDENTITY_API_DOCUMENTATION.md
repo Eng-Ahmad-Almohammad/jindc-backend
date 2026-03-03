@@ -273,7 +273,7 @@ Obtain a new access token using a refresh token. Optionally returns a new refres
 
 ### 3. Logout
 
-**POST** `/keycloak/logout/`
+**POST** `/logout/`
 
 **Authentication:** Not required
 

@@ -18,8 +18,8 @@ from identity.permission_views import (
 )
 from identity.views import (
     CitizenRegistrationView,
-    KeycloakLogoutView,
     KeycloakSSOLogoutView,
+    LogoutView,
     ResendOTPView,
     ResetPasswordView,
     TokenObtainPairView,
@@ -50,7 +50,8 @@ urlpatterns = [
     ),
     # After allauth finishes, it redirects here to issue our JWT cookies
     path("keycloak/callback/", keycloak_oauth_callback, name="keycloak_oauth_callback"),
-    path("keycloak/logout/", KeycloakLogoutView.as_view(), name="keycloak_logout"),
+    # Local logout (blacklists JWT refresh token, independent of IdP)
+    path("logout/", LogoutView.as_view(), name="logout"),
     path(
         "keycloak/sso-logout/",
         KeycloakSSOLogoutView.as_view(),

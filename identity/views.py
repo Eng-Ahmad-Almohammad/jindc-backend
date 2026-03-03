@@ -929,7 +929,7 @@ def keycloak_oauth_callback(request: HttpRequest) -> HttpResponse:
     return redirect(redirect_url)
 
 
-class KeycloakLogoutView(APIView):
+class LogoutView(APIView):
     """Logout from our app (local logout).
 
     Notes:
@@ -937,7 +937,7 @@ class KeycloakLogoutView(APIView):
     - The JWT refresh token MUST be provided in the POST request body as `refresh_token`.
       Frontend should extract it from cookies and send it explicitly.
 
-    POST /api/v1/auth/keycloak/logout/
+    POST /api/v1/auth/logout/
     Request body (JSON):
         {
             "refresh_token": "jwt_refresh_token_here"
@@ -947,7 +947,7 @@ class KeycloakLogoutView(APIView):
         JSON response with success status.
     """
 
-    def post(self: "KeycloakLogoutView", request: Request) -> Response:
+    def post(self: "LogoutView", request: Request) -> Response:
         """Handle logout request."""
         serializer = LogoutSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
