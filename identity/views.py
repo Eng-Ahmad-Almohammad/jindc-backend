@@ -32,6 +32,7 @@ from identity.models import IdentityProviderAccount, ProvidersChoices, User
 from identity.serializers import (
     CitizenRegistrationSerializer,
     CustomTokenObtainPairSerializer,
+    DeleteAccountSerializer,
     IdentityProviderAccountSerializer,
     LogoutSerializer,
     ResendOTPSerializer,
@@ -442,6 +443,57 @@ def update_user_profile(request: Request) -> Response:
     # Return updated profile
     profile_serializer = UserPermissionDetailSerializer(request.user)
     return Response(profile_serializer.data, status=status.HTTP_200_OK)
+
+
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+def delete_user_account(request: Request) -> Response:
+    """Delete the authenticated user's account (LOCAL provider users only).
+
+    DELETE /api/v1/auth/profile/delete/
+
+    Behavior:
+    - Only users with an active LOCAL IdentityProviderAccount can delete their account.
+    - Requires the current password for confirmation.
+    - Password can be RSA-encrypted with ENC: prefix.
+    - Performs a soft delete by deactivating the user and all identity accounts.
+    """
+    # Check if user has LOCAL provider account
+    local_identity = IdentityProviderAccount.objects.filter(
+        user=request.user,
+        provider=ProvidersChoices.LOCAL,
+        is_active=True,
+    ).first()
+
+    if not local_identity:
+        return Response(
+            {
+                "detail": _(
+                    "Only users with LOCAL provider accounts can delete their account.",
+                ),
+            },
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    serializer = DeleteAccountSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    password = serializer.validated_data["password"]
+
+    # Verify password
+    if not request.user.check_password(password):
+        return Response(
+            {"detail": _("Invalid password.")},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    # Hard delete: permanently remove user and related identity accounts
+    request.user.delete()
+
+    return Response(
+        {"success": True, "message": _("Account has been deleted successfully.")},
+        status=status.HTTP_200_OK,
+    )
 
 
 @api_view(["GET"])

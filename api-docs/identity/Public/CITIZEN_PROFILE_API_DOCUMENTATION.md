@@ -188,9 +188,133 @@ Same as standard authentication errors described in `IDENTITY_API_DOCUMENTATION.
 
 ---
 
-## 3. Frontend Validation Checklist (Citizen Profile)
+## 3. Delete Citizen Account (LOCAL Users Only)
 
-### 3.1 Before Calling `/profile/`
+**DELETE** `/api/v1/auth/profile/delete/`
+
+**Authentication:** Required (JWT Token)
+
+**Audience:**  
+Only available for users who have an active **LOCAL** `IdentityProviderAccount`.  
+Employee / Keycloak-only users will receive **403 Forbidden**.
+
+**Purpose:**  
+Allow a citizen (LOCAL user) to permanently delete their account after confirming their current password.
+
+> **Important:** This is a **hard delete**. The user account and its related identity records are permanently removed.  
+> The same email address can be used to register a new account later.
+
+### 3.1 Request
+
+**Headers:**
+
+```text
+Authorization: Bearer <jwt_token>
+Content-Type: application/json
+```
+
+**Request Body (JSON):**
+
+```json
+{
+  "password": "ENC:base64_encoded_encrypted_password"
+}
+```
+
+### 3.2 Validation Rules
+
+#### Required Fields
+
+- `password` (String)
+  - Must be provided
+  - Represents the **current account password**
+  - Can be sent as plain text over HTTPS in non-production environments, or
+  - Can be RSA-encrypted with the `ENC:` prefix (recommended in production)
+
+#### Business Rules
+
+1. **LOCAL Provider Requirement**  
+   - The authenticated user must have at least one active `IdentityProviderAccount` with:
+     - `provider = "LOCAL"`
+     - `is_active = true`
+   - If this condition is not met, the request fails with **403 Forbidden**.
+
+2. **Password Verification**  
+   - The backend decrypts the password if it is prefixed with `ENC:` using the configured RSA private key.
+   - The decrypted password must match the user's current password.
+   - If the password is incorrect, the request fails with **400 Bad Request**.
+
+3. **Account Deletion Behavior**  
+   - On success, the user account is **permanently deleted**, along with:
+     - All linked identity accounts (`IdentityProviderAccount`)
+     - OTP records and password reset tokens
+     - Notifications, notification preferences, and device tokens
+   - Some historical/audit records in other apps may remain but will no longer reference this user.
+
+### 3.3 Responses
+
+#### 3.3.1 Success (200 OK)
+
+```json
+{
+  "success": true,
+  "data": {
+    "message": "Account has been deleted successfully."
+  }
+}
+```
+
+> After a successful deletion, the frontend should:
+>
+> - Clear any stored tokens/cookies  
+> - Redirect the user to a public landing page or login page  
+> - Show a confirmation message that the account was deleted
+
+#### 3.3.2 Forbidden (403) – Non-LOCAL User
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "permission_denied",
+        "detail": "Only users with LOCAL provider accounts can delete their account."
+      }
+    ]
+  }
+}
+```
+
+#### 3.3.3 Validation Error (400) – Invalid Password
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": "password",
+        "code": "invalid",
+        "detail": "Invalid password."
+      }
+    ]
+  }
+}
+```
+
+#### 3.3.4 Unauthorized (401) – Missing or Invalid Token
+
+Same as standard authentication errors described in `IDENTITY_API_DOCUMENTATION.md`.
+
+---
+
+## 4. Frontend Validation Checklist (Citizen Profile)
+
+### 4.1 Before Calling `/profile/`
 
 - [ ] Access token is available  
 - [ ] Token is not expired  
@@ -198,7 +322,7 @@ Same as standard authentication errors described in `IDENTITY_API_DOCUMENTATION.
 - [ ] Handle 401 responses by attempting token refresh (if applicable)  
 - [ ] If refresh fails, redirect user to login
 
-### 3.2 Before Calling `/profile/update/`
+### 4.2 Before Calling `/profile/update/`
 
 - [ ] **Authentication:**
   - [ ] Access token is available and valid
@@ -215,14 +339,31 @@ Same as standard authentication errors described in `IDENTITY_API_DOCUMENTATION.
   - [ ] Handle 400 responses (validation errors on `phone_number`)
   - [ ] Handle 401 responses (token missing/expired) by redirecting to login
 
+### 4.3 Before Calling `/profile/delete/`
+
+- [ ] **Authentication:**
+  - [ ] Access token is available and valid
+  - [ ] User is logged in as a LOCAL provider (citizen) account
+
+- [ ] **Password input & confirmation:**
+  - [ ] User is prompted to enter their **current password**
+  - [ ] User is warned that account deletion is **permanent** and cannot be undone
+  - [ ] Password is optionally RSA-encrypted on the frontend using the provided public key (`ENC:` prefix)
+
+- [ ] **Error handling:**
+  - [ ] Handle 403 responses (non-LOCAL users): show a generic “account deletion not allowed” message
+  - [ ] Handle 400 responses (invalid password)
+  - [ ] Handle 401 responses (token missing/expired) by redirecting to login
+
 ---
 
-## 4. Notes
+## 5. Notes
 
 1. This profile API is designed for **citizen/LOCAL** users; employees should use the existing employee profile/permission endpoints.  
 2. Only **phone number** can be updated via `/profile/update/`; other profile details are effectively read-only from the citizen side.  
-3. The same phone number validator is used across registration and profile update, ensuring consistent E.164 formatting.  
-4. All responses are wrapped by middleware:
+3. Account deletion via `/profile/delete/` is a **hard delete**; the user must register again to use the system in the future.  
+4. The same phone number validator is used across registration and profile update, ensuring consistent E.164 formatting.  
+5. All responses are wrapped by middleware:
    - Success responses: `{ "success": true, "data": ... }`
    - Error responses: `{ "success": false, "error": ... }`  
-5. Error payloads follow the DRF Standardized Errors format documented in `IDENTITY_API_DOCUMENTATION.md`.
+6. Error payloads follow the DRF Standardized Errors format documented in `IDENTITY_API_DOCUMENTATION.md`.

@@ -237,7 +237,7 @@ def send_password_reset_otp(user: User) -> bool:
     try:
         create_notification(
             user=user,
-            notification_type=NotificationType.LOGIN_OTP,  # Reuse login OTP template
+            notification_type=NotificationType.PASSWORD_RESET_OTP,
             channels=[NotificationChannel.EMAIL],
             template_context={"otp_code": code},
         )
