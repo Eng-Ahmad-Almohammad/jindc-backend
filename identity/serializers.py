@@ -470,6 +470,46 @@ class DeleteAccountSerializer(serializers.Serializer):
         return RSAEncryption.decrypt_if_encrypted(value)
 
 
+class ChangePasswordSerializer(serializers.Serializer):
+    """Serializer for changing user password (authenticated LOCAL users only)."""
+
+    old_password = serializers.CharField(
+        required=True,
+        write_only=True,
+        help_text=_(
+            "Current account password. Can be RSA-encrypted with ENC: prefix.",
+        ),
+    )
+    new_password = serializers.CharField(
+        required=True,
+        write_only=True,
+        min_length=8,
+        help_text=_(
+            "New password (minimum 8 characters). Can be RSA-encrypted with ENC: prefix.",
+        ),
+    )
+
+    def validate_old_password(
+        self: "ChangePasswordSerializer",
+        value: str,
+    ) -> str:
+        """Decrypt old password if encrypted; actual check is done in the view."""
+        from identity.utils.encryption import RSAEncryption
+
+        return RSAEncryption.decrypt_if_encrypted(value)
+
+    def validate_new_password(
+        self: "ChangePasswordSerializer",
+        value: str,
+    ) -> str:
+        """Decrypt and validate the new password."""
+        from identity.utils.encryption import RSAEncryption
+
+        decrypted_password = RSAEncryption.decrypt_if_encrypted(value)
+        validate_password(decrypted_password)
+        return decrypted_password
+
+
 class IdentityProviderAccountSerializer(serializers.ModelSerializer):
     """Serializer for IdentityProviderAccount model."""
 

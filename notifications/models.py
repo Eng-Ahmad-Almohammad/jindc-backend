@@ -44,6 +44,7 @@ class NotificationType(models.TextChoices):
     REGISTRATION_OTP = "registration_otp", _("Registration OTP")
     LOGIN_OTP = "login_otp", _("Login OTP")
     PASSWORD_RESET_OTP = "password_reset_otp", _("Password Reset OTP")
+    PASSWORD_CHANGED = "password_changed", _("Password Changed")
 
 
 class Notification(BaseModel):
