@@ -161,6 +161,38 @@ def get_all_versions_in_chain(content_object: "models.Model") -> set[str]:
     return version_ids or {str(object_id)}
 
 
+def has_newer_unarchived_version_in_chain(
+    content_object: "models.Model",
+) -> bool:
+    """Return True if there is any newer, non-archived version in the same chain.
+
+    This is used to enforce linear evolution rules for versioned content:
+    - Prevents deleting or editing an older published version when a newer
+      draft (or otherwise unarchived) version already exists.
+    - Works for any model that has `version_number`, `is_archived`, and
+      participates in the `previous_version` / `next_versions` chain.
+    """
+    # Only applies to versioned models with version_number and is_archived
+    if not hasattr(content_object, "version_number") or not hasattr(
+        content_object,
+        "is_archived",
+    ):
+        return False
+
+    version_ids = get_all_versions_in_chain(content_object)
+    if not version_ids:
+        return False
+
+    model_class: type["models.Model"] = content_object.__class__
+    current_version_number = getattr(content_object, "version_number", 0)
+
+    return model_class.objects.filter(
+        id__in=version_ids,
+        is_archived=False,
+        version_number__gt=current_version_number,
+    ).exists()
+
+
 def check_active_workflow_in_version_chain(
     content_object: "models.Model",
     exclude_instance_id: str | None = None,
