@@ -33,4 +33,12 @@ NOTIFICATION_DEFAULT_CHANNELS = {
     "workflow_returned": ["in_app", "email"],
     "workflow_status_change": ["in_app", "email"],
     "feedback_received": ["in_app", "email"],
+    "topic_updated": ["in_app", "email"],
+    "topic_section_updated": ["in_app", "email"],
+    "topic_folder_updated": ["in_app", "email"],
+    "topic_dataset_updated": ["in_app", "email"],
+    "topic_kpi_updated": ["in_app", "email"],
+    "topic_kpi_trends_updated": ["in_app", "email"],
+    "topic_dashboard_updated": ["in_app", "email"],
+    "topic_calendar_event_updated": ["in_app", "email"],
 }

@@ -124,6 +124,32 @@ class ContentNode(MultiLangMixin, BaseModel):
 
         return None
 
+    def get_root_topic(self: "ContentNode") -> "ContentNode | None":
+        """Get the root topic for this content node.
+
+        For topics: returns self
+        For sections: returns parent (topic)
+        For folders: traverses up to find the topic ancestor
+        """
+        if self.type == "topic":
+            return self
+        if self.type == "section" and self.parent and self.parent.type == "topic":
+            return self.parent
+        if self.type == "folder":
+            # Traverse up to find topic
+            current = self.parent
+            while current:
+                if current.type == "topic":
+                    return current
+                if (
+                    current.type == "section"
+                    and current.parent
+                    and current.parent.type == "topic"
+                ):
+                    return current.parent
+                current = current.parent
+        return None
+
 
 # ============================================================
 # =============== Type-specific Metadata Models ==============
@@ -184,6 +210,39 @@ class SectionMetadata(BaseModel):
     def __str__(self: "SectionMetadata") -> str:
         """Return string representation."""
         return f"Metadata for {self.node.name_en}"
+
+
+class TopicFollow(BaseModel):
+    """Track which users follow which topics for change notifications."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="topic_follows",
+        verbose_name=_("User"),
+    )
+    topic = models.ForeignKey(
+        ContentNode,
+        on_delete=models.CASCADE,
+        related_name="followers",
+        limit_choices_to={"type": "topic"},
+        verbose_name=_("Topic"),
+    )
+
+    class Meta:
+        """Meta options."""
+
+        verbose_name = _("Topic Follow")
+        verbose_name_plural = _("Topic Follows")
+        unique_together = ("user", "topic")
+        indexes = [
+            models.Index(fields=["user", "topic"]),
+            models.Index(fields=["topic"]),
+        ]
+
+    def __str__(self: "TopicFollow") -> str:
+        """Return string representation."""
+        return f"{self.user.full_name} follows {self.topic.name_en}"
 
 
 class Region(MultiLangMixin, BaseModel):

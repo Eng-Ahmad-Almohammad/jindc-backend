@@ -414,13 +414,16 @@ def update_user_profile(request: Request) -> Response:
     - Only available for users with LOCAL provider accounts
     - Request body: {"phone_number": "+962791234567"}
     """
+    identity_id = getattr(request, "identity_id", None)
+    local_identity = None
+    if identity_id:
+        # Use the specific identity from the token (current login context)
+        local_identity = IdentityProviderAccount.objects.filter(
+            id=identity_id,
+            user=request.user,
+            is_active=True,
+        ).first()
     # Check if user has LOCAL provider account
-    local_identity = IdentityProviderAccount.objects.filter(
-        user=request.user,
-        provider=ProvidersChoices.LOCAL,
-        is_active=True,
-    ).first()
-
     if not local_identity:
         return Response(
             {
@@ -459,12 +462,15 @@ def delete_user_account(request: Request) -> Response:
     - Password can be RSA-encrypted with ENC: prefix.
     - Performs a soft delete by deactivating the user and all identity accounts.
     """
-    # Check if user has LOCAL provider account
-    local_identity = IdentityProviderAccount.objects.filter(
-        user=request.user,
-        provider=ProvidersChoices.LOCAL,
-        is_active=True,
-    ).first()
+    identity_id = getattr(request, "identity_id", None)
+    local_identity = None
+    if identity_id:
+        # Use the specific identity from the token (current login context)
+        local_identity = IdentityProviderAccount.objects.filter(
+            id=identity_id,
+            user=request.user,
+            is_active=True,
+        ).first()
 
     if not local_identity:
         return Response(
@@ -511,13 +517,16 @@ def change_user_password(request: Request) -> Response:
     - Passwords can be RSA-encrypted with ENC: prefix.
     - On success, sends a confirmation email notification.
     """
+    identity_id = getattr(request, "identity_id", None)
+    local_identity = None
+    if identity_id:
+        # Use the specific identity from the token (current login context)
+        local_identity = IdentityProviderAccount.objects.filter(
+            id=identity_id,
+            user=request.user,
+            is_active=True,
+        ).first()
     # Ensure user has a LOCAL provider account
-    local_identity = IdentityProviderAccount.objects.filter(
-        user=request.user,
-        provider=ProvidersChoices.LOCAL,
-        is_active=True,
-    ).first()
-
     if not local_identity:
         return Response(
             {
@@ -678,7 +687,6 @@ class VerifyOTPView(APIView):
                 )
 
             # Verify user has LOCAL provider
-            from identity.models import IdentityProviderAccount
 
             local_identity = IdentityProviderAccount.objects.filter(
                 user=user,

@@ -9,7 +9,7 @@ from rest_framework import serializers
 
 from workflow.utils import get_latest_published_versions
 
-from .models import ContentNode, District, Governorate, Region, SectionMetadata, TopicMetadata
+from .models import ContentNode, District, Governorate, Region, SectionMetadata, TopicFollow, TopicMetadata
 
 
 def _get_published_dashboards_queryset(queryset: Any) -> Any:
@@ -1565,3 +1565,59 @@ class GovernorateSerializer(serializers.ModelSerializer):
             "name_ar",
             "code",
         ]
+
+
+class TopicFollowListSerializer(serializers.ModelSerializer):
+    """Serializer for reading TopicFollow model."""
+
+    topic = ContentNodeListSerializer(read_only=True)
+
+    class Meta:
+        """Meta options."""
+
+        model = TopicFollow
+        fields = ["id", "topic", "created_at"]
+        read_only_fields = ["id", "topic", "created_at"]
+
+
+class TopicFollowCreateSerializer(serializers.ModelSerializer):
+    """Serializer for creating TopicFollow model."""
+
+    topic_id = serializers.CharField()
+
+    class Meta:
+        """Meta options."""
+
+        model = TopicFollow
+        fields = ["topic_id"]
+        read_only_fields = []
+
+    def validate_topic_id(self: "TopicFollowCreateSerializer", value: str) -> str:
+        """Validate that topic_id exists and is a topic."""
+        try:
+            ContentNode.objects.get(id=value, type="topic")
+        except ContentNode.DoesNotExist:
+            raise serializers.ValidationError(
+                _("Topic with id '%(topic_id)s' does not exist.") % {"topic_id": value},
+            )
+        return value
+
+    def create(
+        self: "TopicFollowCreateSerializer",
+        validated_data: dict,
+    ) -> TopicFollow:
+        """Create a TopicFollow instance."""
+        user = self.context["request"].user
+        topic_id = validated_data.pop("topic_id")
+        topic = ContentNode.objects.get(id=topic_id, type="topic")
+
+        topic_follow, created = TopicFollow.objects.get_or_create(
+            user=user,
+            topic=topic,
+        )
+        if not created:
+            raise serializers.ValidationError(
+                _("You are already following this topic."),
+            )
+
+        return topic_follow

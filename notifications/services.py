@@ -104,7 +104,7 @@ def create_notification(
 
     content = build_notification_content(
         notification_type,
-        **(template_context or {}),
+        template_context=template_context,
     )
     notification = Notification.objects.create(
         user=user,
@@ -135,17 +135,76 @@ def create_bulk_notifications(
     template_context: dict[str, Any] | None = None,
 ) -> list[Notification]:
     """Create notifications in bulk and dispatch in batches."""
-    notifications: list[Notification] = []
+    # Bulk fetch preferences to avoid N+1
+    user_ids = [user.id for user in users]
+
+    # Fetch all preferences in one query
+    existing_prefs = {
+        pref.user_id: pref
+        for pref in NotificationPreference.objects.filter(user_id__in=user_ids)
+    }
+
+    # Build preferences dict, creating defaults for missing ones
+    preferences_map: dict[str, NotificationPreference] = {}
+    prefs_to_create: list[NotificationPreference] = []
+
     for user in users:
-        preferences = get_user_preferences(user)
+        cache_key = preferences_cache_key(str(user.id))
+        cached = cache.get(cache_key)
+        if cached is not None:
+            preferences_map[str(user.id)] = cached
+        elif user.id in existing_prefs:
+            pref = existing_prefs[user.id]
+            preferences_map[str(user.id)] = pref
+            cache.set(
+                cache_key,
+                pref,
+                timeout=getattr(
+                    settings,
+                    "NOTIFICATION_PREFERENCES_CACHE_TIMEOUT",
+                    300,
+                ),
+            )
+        else:
+            # Create default preference (will bulk_create later)
+            pref = NotificationPreference(
+                user=user,
+                email_enabled=True,
+                in_app_enabled=True,
+                sms_enabled=False,
+                push_enabled=False,
+            )
+            prefs_to_create.append(pref)
+            preferences_map[str(user.id)] = pref
+
+    # Bulk create missing preferences
+    if prefs_to_create:
+        NotificationPreference.objects.bulk_create(prefs_to_create)
+        # Cache the newly created ones
+        for pref in prefs_to_create:
+            cache.set(
+                preferences_cache_key(str(pref.user_id)),
+                pref,
+                timeout=getattr(
+                    settings,
+                    "NOTIFICATION_PREFERENCES_CACHE_TIMEOUT",
+                    300,
+                ),
+            )
+
+    notifications: list[Notification] = []
+    default_channels = get_default_channels_for_type(notification_type)
+    content = build_notification_content(
+        notification_type,
+        template_context=template_context,
+    )
+
+    for user in users:
+        preferences = preferences_map[str(user.id)]
         channels = filter_channels_by_preferences(
             user,
-            get_default_channels_for_type(notification_type),
+            default_channels,
             preferences,
-        )
-        content = build_notification_content(
-            notification_type,
-            **(template_context or {}),
         )
         notifications.append(
             Notification(
