@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: JINDC Backend\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-24 12:36+0300\n"
+"POT-Creation-Date: 2026-03-05 13:52+0300\n"
 "PO-Revision-Date: 2026-02-02 16:25+0300\n"
 "Last-Translator: JINDC Team\n"
 "Language-Team: Arabic <ar@jindc.org>\n"
@@ -154,8 +154,8 @@ msgstr "يجب أن ينتمي القسم للموضوع المحدد."
 msgid "Topic must be a ContentNode with type 'topic'."
 msgstr "يجب أن يكون الموضوع عقدة محتوى من نوع 'topic'."
 
-#: calendar_events/serializers.py:153 kpi/serializers.py:490
-#: kpi/serializers.py:518 kpi/serializers.py:1477 kpi/serializers.py:1505
+#: calendar_events/serializers.py:153 kpi/serializers.py:582
+#: kpi/serializers.py:610 kpi/serializers.py:1569 kpi/serializers.py:1597
 msgid "Color must be a valid hex color code (e.g., #10b981)"
 msgstr "يجب أن يكون اللون رمز لون سداسي صحيح (مثال: #10b981)"
 
@@ -418,7 +418,7 @@ msgstr "مغلق"
 msgid "Name"
 msgstr "الاسم"
 
-#: cms/feedback/models.py:39
+#: cms/feedback/models.py:39 notifications/models.py:25
 msgid "Email"
 msgstr "البريد الإلكتروني"
 
@@ -443,7 +443,7 @@ msgid "Customer-friendly ticket number (e.g., 2025-001)"
 msgstr "رقم التذكرة الصديق للعميل (مثال: 2025-001)"
 
 #: cms/feedback/models.py:56 identity/admin.py:249 identity/admin.py:325
-#: kpi/models.py:246 kpi/models.py:296
+#: kpi/models.py:250 kpi/models.py:300
 msgid "Status"
 msgstr "الحالة"
 
@@ -643,8 +643,8 @@ msgid ""
 msgstr ""
 "توجد تعليمات لهذه الخدمة بالفعل. يُرجى تحديث التعليمات الموجودة بدلاً من ذلك."
 
-#: cms/social_media/models.py:16 content/models.py:143 content/models.py:171
-#: kpi/models.py:83 kpi/models.py:512
+#: cms/social_media/models.py:16 content/models.py:169 content/models.py:197
+#: kpi/models.py:83 kpi/models.py:516
 msgid "Icon"
 msgstr "الأيقونة"
 
@@ -696,7 +696,7 @@ msgstr "يجب أن تكون نسبة السكان الذكور بين 0 و 1."
 msgid "Female population percentage must be between 0 and 1."
 msgstr "يجب أن تكون نسبة السكان الإناث بين 0 و 1."
 
-#: config/serializers.py:62 content/serializers.py:1580
+#: config/serializers.py:62 content/serializers.py:1549
 msgid "Population count must be a non-negative number."
 msgstr "يجب أن يكون عدد السكان رقماً غير سالب."
 
@@ -715,7 +715,7 @@ msgid "Arabic Content"
 msgstr "المحتوى بالعربية"
 
 #: content/admin.py:42 content/admin.py:74 content/admin.py:109
-#: content/models.py:36 identity/admin.py:255 identity/models.py:167
+#: content/models.py:36 identity/admin.py:255 identity/models.py:188
 #: workflow/admin.py:59 workflow/admin.py:115
 msgid "Metadata"
 msgstr "البيانات الوصفية"
@@ -728,7 +728,7 @@ msgstr "معلومات السكان"
 msgid "Relationships"
 msgstr "العلاقات"
 
-#: content/models.py:22 workflow/models.py:602
+#: content/models.py:22 content/models.py:229 workflow/models.py:602
 msgid "Topic"
 msgstr "الموضوع"
 
@@ -752,11 +752,11 @@ msgstr "العقدة الأم"
 msgid "Previous published version of this content node"
 msgstr "النسخة السابقة المنشورة من عقدة المحتوى"
 
-#: content/models.py:49 kpi/models.py:135 kpi/models.py:394 kpi/models.py:648
+#: content/models.py:49 kpi/models.py:139 kpi/models.py:398 kpi/models.py:652
 msgid "Version number (increments for each update of published content)"
 msgstr "رقم الإصدار (يتزايد مع كل تحديث للمحتوى المنشور)"
 
-#: content/models.py:54 kpi/models.py:140 kpi/models.py:399 kpi/models.py:653
+#: content/models.py:54 kpi/models.py:144 kpi/models.py:403 kpi/models.py:657
 msgid "Whether this version is archived (replaced by newer version)"
 msgstr "ما إذا كانت هذه النسخة مؤرشفة (تم استبدالها بنسخة أحدث)"
 
@@ -768,64 +768,77 @@ msgstr "عقدة المحتوى"
 msgid "Content Nodes"
 msgstr "عقد المحتوى"
 
-#: content/models.py:147 content/models.py:175 kpi/models.py:87
-#: kpi/models.py:516
+#: content/models.py:173 content/models.py:201 kpi/models.py:87
+#: kpi/models.py:520
 msgid "Lucide icon name (e.g., 'home', 'user', 'settings')"
 msgstr "اسم أيقونة Lucide (مثال: 'home'، 'user'، 'settings')"
 
-#: content/models.py:153 content/models.py:154
+#: content/models.py:179 content/models.py:180
 msgid "Topic Metadata"
 msgstr "بيانات الموضوع الوصفية"
 
-#: content/models.py:181 content/models.py:182
+#: content/models.py:207 content/models.py:208
 msgid "Section Metadata"
 msgstr "بيانات القسم الوصفية"
 
-#: content/models.py:195
+#: content/models.py:222 identity/models.py:131 identity/models.py:168
+#: identity/models.py:337 identity/models.py:433
+msgid "User"
+msgstr "المستخدم"
+
+#: content/models.py:235
+msgid "Topic Follow"
+msgstr "متابعة موضوع رئيسي"
+
+#: content/models.py:236
+msgid "Topic Follows"
+msgstr "متابعات الموضوع الرئيسي"
+
+#: content/models.py:254
 msgid "Region"
 msgstr "المنطقة"
 
-#: content/models.py:196
+#: content/models.py:255
 msgid "Regions"
 msgstr "المناطق"
 
-#: content/models.py:218
+#: content/models.py:277
 msgid "Code"
 msgstr "الرمز"
 
-#: content/models.py:219
+#: content/models.py:278
 msgid "Area"
 msgstr "المساحة"
 
-#: content/models.py:232
+#: content/models.py:291
 msgid "Number of Population in End of Year"
 msgstr "عدد السكان في نهاية السنة"
 
-#: content/models.py:236
+#: content/models.py:295
 msgid "Growth Rate of Population"
 msgstr "معدل نمو السكان"
 
-#: content/models.py:247
+#: content/models.py:306
 msgid "Governorate"
 msgstr "المحافظة"
 
-#: content/models.py:248
+#: content/models.py:307
 msgid "Governorates"
 msgstr "المحافظات"
 
-#: content/serializers.py:436
+#: content/serializers.py:431
 msgid "Topics cannot have a parent."
 msgstr "لا يمكن أن يكون للموضوعات الرئيسية عنصر أعلى."
 
-#: content/serializers.py:458 content/views.py:423
+#: content/serializers.py:453 content/views.py:427
 msgid "Sections must have a topic parent."
 msgstr "يجب أن يكون للموضوعات الفرعية موضوع رئيسي كعنصر أعلى."
 
-#: content/serializers.py:462
+#: content/serializers.py:457
 msgid "Sections can only belong to topics."
 msgstr "يمكن أن تنتمي الموضوعات الفرعية للموضوعات الرئيسية فقط."
 
-#: content/serializers.py:470
+#: content/serializers.py:465
 msgid ""
 "Cannot create a section under an unpublished topic. The parent topic must be "
 "published first."
@@ -833,15 +846,15 @@ msgstr ""
 "لا يمكن إنشاء موضوع فرعي تحت موضوع رئيسي غير منشور. يجب نشر الموضوع الرئيسي "
 "الأعلى أولاً."
 
-#: content/serializers.py:496 content/views.py:431
+#: content/serializers.py:491 content/views.py:435
 msgid "Folders must have a section parent."
 msgstr "يجب أن يكون للمجلدات موضوع فرعي كعنصر أعلى."
 
-#: content/serializers.py:500
+#: content/serializers.py:495
 msgid "Folders can only belong to sections."
 msgstr "يمكن أن تنتمي المجلدات للموضوعات الفرعية فقط."
 
-#: content/serializers.py:508
+#: content/serializers.py:503
 msgid ""
 "Cannot create a folder under an unpublished section. The parent section must "
 "be published first."
@@ -849,25 +862,25 @@ msgstr ""
 "لا يمكن إنشاء مجلد تحت موضوع فرعي غير منشور. يجب نشر الموضوع الفرعي الأعلى "
 "أولاً."
 
-#: content/serializers.py:616
+#: content/serializers.py:611
 #, python-format
 msgid "A %(node_type)s with this English name already exists."
 msgstr "يوجد %(node_type)s بهذا الاسم الإنجليزي بالفعل."
 
-#: content/serializers.py:627
+#: content/serializers.py:622
 #, python-format
 msgid "A %(node_type)s with this Arabic name already exists."
 msgstr "يوجد %(node_type)s بهذا الاسم العربي بالفعل."
 
-#: content/serializers.py:702
+#: content/serializers.py:697
 msgid "Cannot change the type of an existing content node."
 msgstr "لا يمكن تغيير نوع عقدة المحتوى الموجودة."
 
-#: content/serializers.py:760 content/serializers.py:839
+#: content/serializers.py:752 content/serializers.py:831
 msgid "Icon name is required."
 msgstr "اسم الأيقونة مطلوب."
 
-#: content/serializers.py:768 content/serializers.py:847
+#: content/serializers.py:760 content/serializers.py:839
 msgid ""
 "Icon name must contain only lowercase letters, numbers, hyphens, and "
 "underscores."
@@ -875,67 +888,76 @@ msgstr ""
 "يجب أن يحتوي اسم الأيقونة على الأحرف الصغيرة والأرقام والشرطات والشرطات "
 "السفلية فقط."
 
-#: content/serializers.py:775 content/serializers.py:854
+#: content/serializers.py:767 content/serializers.py:846
 msgid "Icon name must be 100 characters or less."
 msgstr "يجب أن يكون اسم الأيقونة 100 حرف أو أقل."
 
-#: content/serializers.py:795
+#: content/serializers.py:787
 msgid "Metadata can only be created for topic nodes."
 msgstr "يمكن إنشاء البيانات الوصفية لعقد الموضوعات الرئيسية فقط."
 
-#: content/serializers.py:805
+#: content/serializers.py:797
 msgid "Metadata already exists for this topic."
 msgstr "توجد بيانات وصفية لهذا الموضوع الرئيسي بالفعل."
 
-#: content/serializers.py:874
+#: content/serializers.py:866
 msgid "Metadata can only be created for section nodes."
 msgstr "يمكن إنشاء البيانات الوصفية لعقد الموضوعات الفرعية فقط."
 
-#: content/serializers.py:884
+#: content/serializers.py:876
 msgid "Metadata already exists for this section."
 msgstr "توجد بيانات وصفية لهذا الموضوع الفرعي بالفعل."
 
-#: content/views.py:100
+#: content/serializers.py:1601
+#, python-format
+msgid "Topic with id '%(topic_id)s' does not exist."
+msgstr "الموضوع الرئيسي ذو المعرف '%(topic_id)s' غير موجود"
+
+#: content/serializers.py:1620
+msgid "You are already following this topic."
+msgstr "أنت تتابع هذا الموضوع الرئيسي بالفعل."
+
+#: content/views.py:104
 msgid "Create operation is not allowed for topics."
 msgstr "عملية الإنشاء غير مسموحة للموضوعات الرئيسية."
 
-#: content/views.py:112
+#: content/views.py:116
 msgid "Update operation is not allowed for topics."
 msgstr "عملية التحديث غير مسموحة للموضوعات الرئيسية."
 
-#: content/views.py:136
+#: content/views.py:140
 msgid "Delete operation is not allowed for topics."
 msgstr "عملية الحذف غير مسموحة للموضوعات الرئيسية."
 
-#: content/views.py:198
+#: content/views.py:202
 msgid "Create operation is not allowed for sections."
 msgstr "عملية الإنشاء غير مسموحة للموضوعات الفرعية."
 
-#: content/views.py:210 content/views.py:222
+#: content/views.py:214 content/views.py:226
 msgid "Update operation is not allowed for sections."
 msgstr "عملية التحديث غير مسموحة للموضوعات الفرعية."
 
-#: content/views.py:234
+#: content/views.py:238
 msgid "Delete operation is not allowed for sections."
 msgstr "عملية الحذف غير مسموحة للموضوعات الفرعية."
 
-#: content/views.py:294
+#: content/views.py:298
 msgid "Create operation is not allowed for folders."
 msgstr "عملية الإنشاء غير مسموحة للمجلدات."
 
-#: content/views.py:306 content/views.py:318
+#: content/views.py:310 content/views.py:322
 msgid "Update operation is not allowed for folders."
 msgstr "عملية التحديث غير مسموحة للمجلدات."
 
-#: content/views.py:330
+#: content/views.py:334
 msgid "Delete operation is not allowed for folders."
 msgstr "عملية الحذف غير مسموحة للمجلدات."
 
-#: content/views.py:437
+#: content/views.py:441
 msgid "Invalid content node type."
 msgstr "نوع عقدة المحتوى غير صحيح."
 
-#: content/views.py:531
+#: content/views.py:534
 msgid ""
 "Cannot update content node while it is in workflow review. Withdraw or "
 "cancel the workflow first."
@@ -943,7 +965,7 @@ msgstr ""
 "لا يمكن تحديث عقدة المحتوى أثناء مراجعتها ضمن سير العمل. يرجى سحب الطلب أو "
 "إلغاء سير العمل أولاً."
 
-#: content/views.py:586
+#: content/views.py:589
 msgid ""
 "Cannot delete content node while it is in workflow review. Cancel or "
 "withdraw the workflow first."
@@ -951,48 +973,73 @@ msgstr ""
 "لا يمكن حذف عقدة المحتوى أثناء وجودها قيد المراجعة ضمن سير العمل. يرجى إلغاء "
 "أو سحب سير العمل أولاً."
 
-#: content/views.py:623
+#: content/views.py:618
+msgid ""
+"Cannot delete published content node while a newer draft version exists. "
+"Delete or update the newer version first."
+msgstr ""
+"لا يمكن حذف عقدة محتوى منشورة بينما توجد نسخة مسودة أحدث. "
+"يرجى حذف النسخة الأحدث أولاً أو تحديثها."
+
+#: content/views.py:639
 msgid "Cancel or withdraw the child's workflow first."
 msgstr "يرجى إلغاء أو سحب سير عمل العنصر الفرعي أولاً."
 
-#: content/views.py:669
+#: content/views.py:685
 msgid "Content node submitted to workflow successfully."
 msgstr "تم إرسال عقدة المحتوى إلى سير العمل بنجاح."
 
-#: content/views.py:785
+#: content/views.py:801
 #, python-format
 msgid "Node with id '%(node_id)s' not found."
 msgstr "العقدة بالمعرف '%(node_id)s' غير موجودة."
 
-#: content/views.py:824
+#: content/views.py:840
 msgid "From level must be between 1 and 4."
 msgstr "يجب أن يكون المستوى من بين 1 و 4."
 
-#: content/views.py:835
+#: content/views.py:851
 msgid "To level must be between 1 and 4."
 msgstr "يجب أن يكون المستوى إلى بين 1 و 4."
 
-#: content/views.py:845
+#: content/views.py:861
 msgid "From level must be less than or equal to to level."
 msgstr "يجب أن يكون المستوى من أقل من أو يساوي المستوى إلى."
 
-#: content/views.py:851
+#: content/views.py:867
 msgid "Level parameters must be valid integers between 1 and 4."
 msgstr "يجب أن تكون معاملات المستوى أعداداً صحيحة صالحة بين 1 و 4."
 
-#: content/views.py:1362 content/views.py:1464
+#: content/views.py:1378 content/views.py:1480
 msgid ""
 "Deletion of metadata is not allowed. Update fields to null/empty instead."
 msgstr ""
 "حذف البيانات الوصفية غير مسموح. قم بتحديث الحقول إلى null/فارغ بدلاً من ذلك."
 
-#: content/views.py:1529
+#: content/views.py:1545
 msgid "Create operation is not allowed for governorates."
 msgstr "عملية الإنشاء غير مسموحة للمحافظات."
 
-#: content/views.py:1541
+#: content/views.py:1557
 msgid "Delete operation is not allowed for governorates."
 msgstr "عملية الحذف غير مسموحة للمحافظات."
+
+#: content/views.py:1628
+msgid "Identity information not found in request."
+msgstr "لم يتم العثور على معلومات الهوية في الطلب."
+
+#: content/views.py:1642
+msgid "Identity account not found or inactive."
+msgstr "حساب الهوية غير موجود أو غير نشط."
+
+#: content/views.py:1651
+msgid ""
+"Only users with a provider that allows citizen context can follow topics."
+msgstr "فقط المستخدمون الذين لديهم مزوّد هوية يسمح بسياق المواطن يمكنهم متابعة المواضيع الرئيسية."
+
+#: content/views.py:1693
+msgid "You are not following this topic."
+msgstr "أنت لا تتابع هذا الموضوع الرئيسي."
 
 #: identity/admin.py:28
 msgid "Identity Account"
@@ -1085,7 +1132,7 @@ msgstr "لا يمكن حذف الأدوار المحمية. الأدوار غي�
 msgid "Permissions"
 msgstr "الصلاحيات"
 
-#: identity/admin.py:358 identity/models.py:111
+#: identity/admin.py:358 identity/models.py:132
 msgid "Users"
 msgstr "المستخدمون"
 
@@ -1118,125 +1165,218 @@ msgstr ""
 "⚠️ تحذير: يجب منح قدرات المواطنين عبر سير العمل والقواعد التجارية، وليس بشكل "
 "تعسفي من قبل المشرفين. هذه الواجهة مخصصة لعرض حالة التحقق فقط."
 
-#: identity/models.py:43
+#: identity/models.py:47
 msgid "Superuser must have is_staff=True."
 msgstr "يجب أن يكون لدى المستخدم المتميز is_staff=True."
 
-#: identity/models.py:45
+#: identity/models.py:49
 msgid "Superuser must have is_superuser=True."
 msgstr "يجب أن يكون لدى المستخدم المتميز is_superuser=True."
 
-#: identity/models.py:59
+#: identity/models.py:63
 msgid "Email address"
 msgstr "عنوان البريد الإلكتروني"
 
-#: identity/models.py:63
+#: identity/models.py:67
 msgid "May be null for AD-only users"
 msgstr "قد يكون فارغاً لمستخدمي AD فقط"
 
-#: identity/models.py:66
+#: identity/models.py:70
 msgid "Phone number"
 msgstr "رقم الهاتف"
 
-#: identity/models.py:71
+#: identity/models.py:75 identity/serializers.py:117
 msgid "Full name"
 msgstr "الاسم الكامل"
 
-#: identity/models.py:73
+#: identity/models.py:77
+msgid "Birthdate"
+msgstr "تاريخ الميلاد"
+
+#: identity/models.py:80
+msgid "User's date of birth"
+msgstr "تاريخ ميلاد المستخدم"
+
+#: identity/models.py:83
 msgid "Identity number"
 msgstr "رقم الهوية"
 
-#: identity/models.py:81 workflow/models.py:149
+#: identity/models.py:89
+msgid "Accepted registration policy"
+msgstr "قبول سياسة التسجيل"
+
+#: identity/models.py:91
+msgid "Whether the user accepted the registration policy."
+msgstr "ما إذا كان المستخدم قد قبل سياسة التسجيل."
+
+#: identity/models.py:96 workflow/models.py:149
 msgid "Active"
 msgstr "نشط"
 
-#: identity/models.py:84
+#: identity/models.py:99
 msgid ""
 "Designates whether this user should be treated as active. Unselect this "
-"instead of deleting accounts."
+"instead of deleting accounts. Note: Users must verify email "
+"(is_verified=True) before they can log in."
 msgstr ""
 "يحدد ما إذا كان يجب التعامل مع هذا المستخدم كنشط. قم بإلغاء التحديد بدلاً من "
-"حذف الحسابات."
+"حذف الحسابات. ملاحظة: يجب على المستخدمين التحقق من البريد الإلكتروني "
+"(is_verified=True) قبل أن يتمكنوا من تسجيل الدخول."
 
-#: identity/models.py:89
+#: identity/models.py:105
+msgid "Verified"
+msgstr "مُوثَّق"
+
+#: identity/models.py:107
+msgid "Whether the user's email has been verified via OTP."
+msgstr "ما إذا كان قد تم توثيق بريد المستخدم الإلكتروني عبر رمز التحقق (OTP)."
+
+#: identity/models.py:110
 msgid "Staff status"
 msgstr "حالة الموظف"
 
-#: identity/models.py:91
+#: identity/models.py:112
 msgid "Designates whether the user can log into this admin site."
 msgstr "يحدد ما إذا كان المستخدم يمكنه تسجيل الدخول إلى موقع الإدارة هذا."
 
-#: identity/models.py:96
+#: identity/models.py:117
 msgid "Password"
 msgstr "كلمة المرور"
 
-#: identity/models.py:99
+#: identity/models.py:120
 msgid "Empty for external-IDP-only users"
 msgstr "فارغ لمستخدمي IDP الخارجي فقط"
 
-#: identity/models.py:110 identity/models.py:147
-msgid "User"
-msgstr "المستخدم"
-
-#: identity/models.py:126
+#: identity/models.py:147
 msgid "Local"
 msgstr "محلي"
 
-#: identity/models.py:127
+#: identity/models.py:148
 msgid "Government IDP"
 msgstr "موفر هوية الحكومة"
 
-#: identity/models.py:128
+#: identity/models.py:149
 msgid "Active Directory"
 msgstr "Active Directory"
 
-#: identity/models.py:129
+#: identity/models.py:150
 msgid "Keycloak"
 msgstr "Keycloak"
 
-#: identity/models.py:150
+#: identity/models.py:171
 msgid "Provider"
 msgstr "المزود"
 
-#: identity/models.py:157
+#: identity/models.py:178
 msgid "External User ID"
 msgstr "معرف المستخدم الخارجي"
 
-#: identity/models.py:159
+#: identity/models.py:180
 msgid "User identifier from the provider"
 msgstr "معرف المستخدم من المزود"
 
-#: identity/models.py:170
+#: identity/models.py:191
 msgid "Additional provider-specific data"
 msgstr "بيانات إضافية خاصة بالمزود"
 
-#: identity/models.py:173
+#: identity/models.py:194
 msgid "Is Active"
 msgstr "نشط"
 
-#: identity/models.py:175
+#: identity/models.py:196
 msgid "Whether this identity account is active"
 msgstr "ما إذا كان حساب الهوية هذا نشطًا"
 
-#: identity/models.py:181
+#: identity/models.py:202
 msgid "Identity Provider Account"
 msgstr "حساب موفر الهوية"
 
-#: identity/models.py:182
+#: identity/models.py:203
 msgid "Identity Provider Accounts"
 msgstr "حسابات موفري الهوية"
 
-#: identity/models.py:196
+#: identity/models.py:217
 msgid "Researcher"
 msgstr "باحث"
 
-#: identity/models.py:245
+#: identity/models.py:266
 msgid "The Arabic name of the group that this permission belongs to"
 msgstr "الاسم العربي للمجموعة التي ينتمي إليها هذا التصريح"
 
-#: identity/models.py:251
+#: identity/models.py:272
 msgid "The English name of the group that this permission belongs to"
 msgstr "الاسم الإنجليزي للمجموعة التي ينتمي إليها هذا التصريح"
+
+#: identity/models.py:325 identity/serializers.py:339
+#: identity/serializers.py:407
+msgid "Registration Verification"
+msgstr "التحقق من التسجيل"
+
+#: identity/models.py:326 identity/serializers.py:341
+#: identity/serializers.py:409
+msgid "Password Reset"
+msgstr "إعادة تعيين كلمة المرور"
+
+#: identity/models.py:327 identity/serializers.py:340
+#: identity/serializers.py:408
+msgid "Login Verification"
+msgstr "التحقق من تسجيل الدخول"
+
+#: identity/models.py:340
+msgid "Code Hash"
+msgstr "تجزئة الرمز"
+
+#: identity/models.py:342
+msgid "Hashed OTP code"
+msgstr "رمز التحقق (OTP) بعد التجزئة"
+
+#: identity/models.py:345
+msgid "Purpose"
+msgstr "الغرض"
+
+#: identity/models.py:350 identity/models.py:440
+msgid "Expires At"
+msgstr "تاريخ الانتهاء"
+
+#: identity/models.py:351
+msgid "Verified At"
+msgstr "تاريخ التحقق"
+
+#: identity/models.py:352
+msgid "Attempts"
+msgstr "عدد المحاولات"
+
+#: identity/models.py:353
+msgid "Max Attempts"
+msgstr "الحد الأقصى للمحاولات"
+
+#: identity/models.py:358
+msgid "OTP Verification"
+msgstr "التحقق برمز OTP"
+
+#: identity/models.py:359
+msgid "OTP Verifications"
+msgstr "عمليات التحقق برمز OTP"
+
+#: identity/models.py:436
+msgid "Token Hash"
+msgstr "تجزئة الرمز المميز"
+
+#: identity/models.py:438
+msgid "Hashed password reset token"
+msgstr "الرمز المميز لإعادة تعيين كلمة المرور بعد التجزئة"
+
+#: identity/models.py:441
+msgid "Used At"
+msgstr "تاريخ الاستخدام"
+
+#: identity/models.py:446
+msgid "Password Reset Token"
+msgstr "رمز إعادة تعيين كلمة المرور"
+
+#: identity/models.py:447
+msgid "Password Reset Tokens"
+msgstr "رموز إعادة تعيين كلمة المرور"
 
 #: identity/permission_views.py:109
 msgid "Protected roles cannot be updated"
@@ -1246,15 +1386,102 @@ msgstr "لا يمكن تحديث الأدوار المحمية"
 msgid "Protected roles cannot be deleted"
 msgstr "لا يمكن حذف الأدوار المحمية"
 
-#: identity/permission_views.py:373
+#: identity/permission_views.py:301
+msgid "Roles can only be assigned to employee users with employee context."
+msgstr "يمكن إسناد الأدوار فقط لمستخدمي الموظفين الذين لديهم سياق موظف."
+
+#: identity/permission_views.py:390
 msgid "Cannot assign permissions to protected roles"
 msgstr "لا يمكن تعيين الأذونات للأدوار المحمية"
 
-#: identity/serializers.py:108
+#: identity/serializers.py:104
+msgid "Email address (must be unique)"
+msgstr "عنوان البريد الإلكتروني (يجب أن يكون فريد)"
+
+#: identity/serializers.py:111
+msgid "Password (minimum 8 characters). Can be RSA-encrypted with ENC: prefix."
+msgstr "كلمة المرور (8 أحرف على الأقل). يمكن تشفيرها بخوارزمية RSA مع البادئة ENC:."
+
+#: identity/serializers.py:122 identity/serializers.py:447
+msgid "Phone number in international format (e.g., +9627XXXXXXXX)"
+msgstr "رقم الهاتف بصيغة دولية (مثال: +9627XXXXXXXX)"
+
+#: identity/serializers.py:127
+msgid "Date of birth (must be at least 18 years old)"
+msgstr "تاريخ الميلاد (يجب ألا يقل العمر عن 18 عاماً)"
+
+#: identity/serializers.py:134
+msgid "Identity number (optional)"
+msgstr "رقم الهوية (اختياري)"
+
+#: identity/serializers.py:138 identity/serializers.py:153
+msgid "You must accept the registration policy to register."
+msgstr "يجب عليك قبول سياسة التسجيل لإكمال عملية التسجيل."
+
+#: identity/serializers.py:165 identity/serializers.py:210
+#: identity/serializers.py:220
+msgid "Captcha verification failed."
+msgstr "فشل التحقق من الكابتشا."
+
+#: identity/serializers.py:179
+msgid "Captcha verification is unavailable."
+msgstr "التحقق من الكابتشا غير متاح."
+
+#: identity/serializers.py:230
+msgid "A user with this email already exists."
+msgstr "يوجد مستخدم مسجل بهذا البريد الإلكتروني بالفعل."
+
+#: identity/serializers.py:248
+msgid "You must be at least 18 years old to register."
+msgstr "يجب أن يكون عمرك 18 عاماً على الأقل للتسجيل."
+
+#: identity/serializers.py:255
+msgid "Birthdate cannot be in the future."
+msgstr "لا يمكن أن يكون تاريخ الميلاد في المستقبل."
+
+#: identity/serializers.py:328
+msgid "Email address of the user to verify"
+msgstr "عنوان البريد الإلكتروني للمستخدم المراد التحقق منه"
+
+#: identity/serializers.py:334
+msgid "OTP code to verify. Can be RSA-encrypted with ENC: prefix."
+msgstr "رمز التحقق (OTP) المطلوب للتحقق. يمكن تشفيره بخوارزمية RSA مع البادئة ENC:."
+
+#: identity/serializers.py:345
+msgid ""
+"Purpose of the OTP verification (REGISTRATION, LOGIN, or PASSWORD_RESET)"
+msgstr "غرض التحقق برمز OTP (التسجيل REGISTRATION، تسجيل الدخول LOGIN، أو إعادة تعيين كلمة المرور PASSWORD_RESET)."
+
+#: identity/serializers.py:359
+msgid "Invalid OTP code format."
+msgstr "تنسيق رمز التحقق OTP غير صالح."
+
+#: identity/serializers.py:371
+msgid "Password reset token obtained after OTP verification."
+msgstr "رمز إعادة تعيين كلمة المرور الذي يتم الحصول عليه بعد التحقق برمز OTP."
+
+#: identity/serializers.py:378 identity/serializers.py:488
+msgid ""
+"New password (minimum 8 characters). Can be RSA-encrypted with ENC: prefix."
+msgstr "كلمة المرور الجديدة (8 أحرف على الأقل). يمكن تشفيرها بخوارزمية RSA مع البادئة ENC:."
+
+#: identity/serializers.py:403
+msgid "Email address of the user"
+msgstr "عنوان البريد الإلكتروني للمستخدم"
+
+#: identity/serializers.py:412
+msgid "Purpose of the OTP (REGISTRATION, LOGIN, or PASSWORD_RESET)"
+msgstr "غرض رمز OTP (التسجيل REGISTRATION، تسجيل الدخول LOGIN، أو إعادة تعيين كلمة المرور PASSWORD_RESET)."
+
+#: identity/serializers.py:459 identity/serializers.py:480
+msgid "Current account password. Can be RSA-encrypted with ENC: prefix."
+msgstr "كلمة مرور الحساب الحالية. يمكن تشفيرها بخوارزمية RSA مع البادئة ENC:."
+
+#: identity/serializers.py:540
 msgid "JWT refresh token to blacklist"
 msgstr "رمز تحديث JWT لإضافته إلى القائمة السوداء"
 
-#: identity/serializers.py:118
+#: identity/serializers.py:550
 msgid ""
 "JWT refresh token used to identify user and retrieve Keycloak refresh token "
 "from database"
@@ -1262,7 +1489,7 @@ msgstr ""
 "رمز تحديث JWT المستخدم لتحديد المستخدم واسترجاع رمز تحديث Keycloak من قاعدة "
 "البيانات"
 
-#: identity/serializers.py:245
+#: identity/serializers.py:677
 #, python-format
 msgid ""
 "Cannot set 'one_user_only' to True. This role is currently assigned to "
@@ -1271,11 +1498,11 @@ msgstr ""
 "لا يمكن تعيين 'one_user_only' إلى True. هذا الدور معين حالياً لـ "
 "%(user_count)s مستخدم. يرجى إزالة المستخدمين حتى يبقى واحد فقط."
 
-#: identity/serializers.py:506 identity/serializers.py:608
+#: identity/serializers.py:938 identity/serializers.py:1051
 msgid "Role context is required"
 msgstr "سياق الدور مطلوب"
 
-#: identity/serializers.py:522
+#: identity/serializers.py:965
 #, python-format
 msgid ""
 "Role '%(role_name)s' can only be assigned to one user at a time. Please "
@@ -1284,32 +1511,32 @@ msgstr ""
 "يمكن تعيين الدور '%(role_name)s' لمستخدم واحد فقط في كل مرة. يرجى تقديم معرف "
 "مستخدم واحد فقط."
 
-#: identity/serializers.py:559 identity/serializers.py:732
+#: identity/serializers.py:1002 identity/serializers.py:1175
 msgid "User context is required"
 msgstr "سياق المستخدم مطلوب"
 
-#: identity/serializers.py:652
+#: identity/serializers.py:1095
 msgid "Permission context is required"
 msgstr "سياق التصريح مطلوب"
 
-#: identity/serializers.py:667
+#: identity/serializers.py:1110
 #, python-format
 msgid "Cannot assign permissions to protected roles: %(roles)s"
 msgstr "لا يمكن تعيين الأذونات للأدوار المحمية: %(roles)s"
 
-#: identity/serializers.py:705
+#: identity/serializers.py:1148
 msgid "Role ID to assign"
 msgstr "معرف الدور للتعيين"
 
-#: identity/serializers.py:717
+#: identity/serializers.py:1160
 msgid "Role not found or is inactive"
 msgstr "الدور غير موجود أو غير نشط"
 
-#: identity/serializers.py:739
+#: identity/serializers.py:1182
 msgid "User already has this role"
 msgstr "المستخدم لديه هذا الدور بالفعل"
 
-#: identity/serializers.py:771
+#: identity/serializers.py:1214
 #, python-brace-format
 msgid ""
 "Name for the cloned role. If not provided, defaults to '{original_name} "
@@ -1317,26 +1544,115 @@ msgid ""
 msgstr ""
 "اسم الدور المستنسخ. إذا لم يتم توفيره، الافتراضي هو '{original_name} (Copy)'"
 
-#: identity/serializers.py:779
+#: identity/serializers.py:1222
 msgid ""
 "Description for the cloned role. If not provided, uses the original role's "
 "description"
 msgstr "وصف الدور المستنسخ. إذا لم يتم توفيره، يستخدم وصف الدور الأصلي"
 
-#: identity/serializers.py:802
+#: identity/serializers.py:1245
 msgid "Original role context is required"
 msgstr "سياق الدور الأصلي مطلوب"
 
-#: identity/serializers.py:824
+#: identity/serializers.py:1267
 #, python-format
 msgid "Role with name '%(name)s' already exists."
 msgstr "الدور بالاسم '%(name)s' موجود بالفعل."
 
-#: identity/views.py:320
+#: identity/views.py:109
+msgid "Too many failed login attempts. Please try again later. "
+msgstr "عدد كبير من محاولات تسجيل الدخول الفاشلة. يرجى المحاولة مرة أخرى لاحقاً. "
+
+#: identity/views.py:163 identity/views.py:238
+msgid "Invalid email or password."
+msgstr "البريد الإلكتروني أو كلمة المرور غير صحيحة."
+
+#: identity/views.py:185
+msgid ""
+"Authentication successful. Please check your email for the verification code."
+msgstr "تمت المصادقة بنجاح. يرجى التحقق من بريدك الإلكتروني للحصول على رمز التحقق."
+
+#: identity/views.py:198
+msgid ""
+"Authentication successful but failed to send verification code. Please try "
+"again."
+msgstr ""
+"تمت المصادقة بنجاح ولكن فشل إرسال رمز التحقق. يرجى المحاولة مرة أخرى."
+
+#: identity/views.py:221
+msgid "Too many failed login attempts. "
+msgstr "عدد كبير من محاولات تسجيل الدخول الفاشلة. "
+
+#: identity/views.py:463
+msgid "Only users with LOCAL provider accounts can update their profile."
+msgstr "يمكن فقط للمستخدمين الذين لديهم حسابات مزود محلي LOCAL تحديث ملفهم الشخصي."
+
+#: identity/views.py:516
+msgid "Only users with LOCAL provider accounts can delete their account."
+msgstr "يمكن فقط للمستخدمين الذين لديهم حسابات مزود محلي LOCAL حذف حسابهم."
+
+#: identity/views.py:536
+msgid "Invalid password."
+msgstr "كلمة المرور غير صحيحة."
+
+#: identity/views.py:548
+msgid "Account has been deleted successfully."
+msgstr "تم حذف الحساب بنجاح."
+
+#: identity/views.py:583
+msgid ""
+"Password change is only available for users with a LOCAL provider account."
+msgstr "تغيير كلمة المرور متاح فقط للمستخدمين الذين لديهم حساب مزود محلي LOCAL."
+
+#: identity/views.py:604
+msgid "Invalid old password."
+msgstr "كلمة المرور القديمة غير صحيحة."
+
+#: identity/views.py:619 identity/views.py:1244
+msgid "New password cannot be the same as the current password."
+msgstr "لا يمكن أن تكون كلمة المرور الجديدة مماثلة لكلمة المرور الحالية."
+
+#: identity/views.py:643
+msgid "Password has been changed successfully."
+msgstr "تم تغيير كلمة المرور بنجاح."
+
+#: identity/views.py:743 identity/views.py:1005
+msgid "User not found or already verified."
+msgstr "المستخدم غير موجود أو تم التحقق منه بالفعل."
+
+#: identity/views.py:762 identity/views.py:1029
+msgid "User not found or not verified."
+msgstr "المستخدم غير موجود أو لم يتم التحقق منه."
+
+#: identity/views.py:785 identity/views.py:1050
+msgid "Email/password login is not available for this account."
+msgstr "تسجيل الدخول باستخدام البريد الإلكتروني/كلمة المرور غير متاح لهذا الحساب."
+
+#: identity/views.py:805 identity/views.py:1115
+msgid "User not found."
+msgstr "المستخدم غير موجود."
+
+#: identity/views.py:906
+msgid "User does not have a valid local identity account."
+msgstr "المستخدم لا يملك حساب هوية محلياً صالحاً."
+
+#: identity/views.py:1143
+msgid "OTP sent successfully to your email."
+msgstr "تم إرسال رمز التحقق OTP إلى بريدك الإلكتروني بنجاح."
+
+#: identity/views.py:1211 identity/views.py:1228
+msgid "Invalid or expired password reset token."
+msgstr "رمز إعادة تعيين كلمة المرور غير صالح أو منتهي الصلاحية."
+
+#: identity/views.py:1262
+msgid "Password has been reset successfully."
+msgstr "تمت إعادة تعيين كلمة المرور بنجاح."
+
+#: identity/views.py:1365
 msgid "Logged out successfully"
 msgstr "تم تسجيل الخروج بنجاح"
 
-#: identity/views.py:386
+#: identity/views.py:1431
 msgid "Logged out successfully from Keycloak"
 msgstr "تم تسجيل الخروج من Keycloak بنجاح"
 
@@ -1392,11 +1708,11 @@ msgstr "السنة"
 msgid "Quarter of Year"
 msgstr "ربع السنة"
 
-#: kpi/models.py:27 kpi/models.py:351 kpi/models.py:488
+#: kpi/models.py:27 kpi/models.py:355 kpi/models.py:492
 msgid "Superset Chart ID"
 msgstr "معرف مخطط Superset"
 
-#: kpi/models.py:30 kpi/models.py:353
+#: kpi/models.py:30 kpi/models.py:357
 msgid "ID of the Superset chart with type 'big'"
 msgstr "معرف مخطط Superset من نوع 'big'"
 
@@ -1408,7 +1724,7 @@ msgstr "فترة التحديث"
 msgid "Period for taking snapshots: year or quarter"
 msgstr "فترة أخذ اللقطات: سنة أو ربع"
 
-#: kpi/models.py:42 kpi/models.py:569
+#: kpi/models.py:42 kpi/models.py:573
 msgid "Positive Change Color"
 msgstr "لون التغيير الإيجابي"
 
@@ -1416,7 +1732,7 @@ msgstr "لون التغيير الإيجابي"
 msgid "Hex color code for positive percentage changes (e.g., #10b981)"
 msgstr "رمز اللون السداسي للتغييرات النسبية الإيجابية (مثال: #10b981)"
 
-#: kpi/models.py:49 kpi/models.py:576
+#: kpi/models.py:49 kpi/models.py:580
 msgid "Negative Change Color"
 msgstr "لون التغيير السلبي"
 
@@ -1432,7 +1748,7 @@ msgstr "القيمة الحالية"
 msgid "Current snapshot value"
 msgstr "قيمة اللقطة الحالية"
 
-#: kpi/models.py:66 kpi/models.py:301
+#: kpi/models.py:66 kpi/models.py:305
 msgid "Previous Value"
 msgstr "القيمة السابقة"
 
@@ -1456,19 +1772,19 @@ msgstr "لون الأيقونة"
 msgid "Hex color code for the icon (e.g., #10b981)"
 msgstr "رمز اللون السداسي للأيقونة (مثال: #10b981)"
 
-#: kpi/models.py:98 kpi/models.py:367 kpi/models.py:520
+#: kpi/models.py:98 kpi/models.py:371 kpi/models.py:524
 msgid "Unit (English)"
 msgstr "الوحدة (إنجليزي)"
 
-#: kpi/models.py:102 kpi/models.py:371 kpi/models.py:524
+#: kpi/models.py:102 kpi/models.py:375 kpi/models.py:528
 msgid "Unit of measurement in English (e.g., 'people', 'USD', 'kg')"
 msgstr "وحدة القياس بالإنجليزية (مثال: 'people'، 'USD'، 'kg')"
 
-#: kpi/models.py:106 kpi/models.py:375 kpi/models.py:528
+#: kpi/models.py:106 kpi/models.py:379 kpi/models.py:532
 msgid "Unit (Arabic)"
 msgstr "الوحدة (عربي)"
 
-#: kpi/models.py:110 kpi/models.py:379 kpi/models.py:532
+#: kpi/models.py:110 kpi/models.py:383 kpi/models.py:536
 msgid "Unit of measurement in Arabic (e.g., 'أشخاص', 'دولار', 'كجم')"
 msgstr "وحدة القياس بالعربية (مثال: 'أشخاص'، 'دولار'، 'كجم')"
 
@@ -1480,213 +1796,213 @@ msgstr "السنة الحالية"
 msgid "Current year for the KPI (e.g., 2024)"
 msgstr "السنة الحالية للمؤشر (مثال: 2024)"
 
-#: kpi/models.py:118
+#: kpi/models.py:120
 msgid "Current Quarter"
 msgstr "الربع الحالي"
 
-#: kpi/models.py:120
+#: kpi/models.py:122
 msgid "Current quarter (1, 2, 3, or 4)"
 msgstr "الربع الحالي (1، 2، 3 أو 4)"
 
-#: kpi/models.py:130
+#: kpi/models.py:134
 msgid "Previous published version of this KPI"
 msgstr "النسخة السابقة من المؤشر"
 
-#: kpi/models.py:155 workflow/models.py:598
+#: kpi/models.py:159 workflow/models.py:598
 msgid "KPI"
 msgstr "مؤشر الأداء الرئيسي"
 
-#: kpi/models.py:156
+#: kpi/models.py:160
 msgid "KPIs"
 msgstr "مؤشرات الأداء الرئيسية"
 
-#: kpi/models.py:230
+#: kpi/models.py:234
 msgid "KPI Placement"
 msgstr "موقع عرض مؤشر الاداء الرئيسي"
 
-#: kpi/models.py:231
+#: kpi/models.py:235
 msgid "KPI Placements"
 msgstr "مواقع عرض مؤشرات الاداء الرئيسية "
 
-#: kpi/models.py:237
+#: kpi/models.py:241
 msgid "Running"
 msgstr "قيد التشغيل"
 
-#: kpi/models.py:238 workflow/models.py:151 workflow/models.py:218
+#: kpi/models.py:242 workflow/models.py:151 workflow/models.py:218
 #: workflow/models.py:307
 msgid "Completed"
 msgstr "مكتمل"
 
-#: kpi/models.py:239 kpi/models.py:282 workflow/models.py:154
+#: kpi/models.py:243 kpi/models.py:286 workflow/models.py:154
 #: workflow/models.py:308
 msgid "Failed"
 msgstr "فشل"
 
-#: kpi/models.py:251
+#: kpi/models.py:255
 msgid "Started At"
 msgstr "بدأ في"
 
-#: kpi/models.py:252
+#: kpi/models.py:256
 msgid "Completed At"
 msgstr "اكتمل في"
 
-#: kpi/models.py:253
+#: kpi/models.py:257
 msgid "Total KPIs"
 msgstr "إجمالي مؤشرات الأداء الرئيسية"
 
-#: kpi/models.py:254
+#: kpi/models.py:258
 msgid "Processed KPIs"
 msgstr "مؤشرات الأداء الرئيسية المعالجة"
 
-#: kpi/models.py:255
+#: kpi/models.py:259
 msgid "Successful KPIs"
 msgstr "مؤشرات الأداء الرئيسية الناجحة"
 
-#: kpi/models.py:256
+#: kpi/models.py:260
 msgid "Failed KPIs"
 msgstr "مؤشرات الأداء الرئيسية الفاشلة"
 
-#: kpi/models.py:257
+#: kpi/models.py:261
 msgid "Skipped KPIs"
 msgstr "مؤشرات الأداء الرئيسية المتخطاة"
 
-#: kpi/models.py:258 kpi/models.py:314
+#: kpi/models.py:262 kpi/models.py:318
 msgid "Error Message"
 msgstr "رسالة الخطأ"
 
-#: kpi/models.py:260
+#: kpi/models.py:264
 msgid "Execution Time (seconds)"
 msgstr "وقت التنفيذ (بالثواني)"
 
-#: kpi/models.py:268
+#: kpi/models.py:272
 msgid "KPI Refresh Job"
 msgstr "مهمة تحديث مؤشر الأداء الرئيسي"
 
-#: kpi/models.py:269
+#: kpi/models.py:273
 msgid "KPI Refresh Jobs"
 msgstr "مهام تحديث مؤشرات الأداء الرئيسية"
 
-#: kpi/models.py:281
+#: kpi/models.py:285
 msgid "Success"
 msgstr "نجح"
 
-#: kpi/models.py:283 workflow/models.py:309
+#: kpi/models.py:287 workflow/models.py:309
 msgid "Skipped"
 msgstr "تم التخطي"
 
-#: kpi/models.py:308
+#: kpi/models.py:312
 msgid "New Value"
 msgstr "القيمة الجديدة"
 
-#: kpi/models.py:316
+#: kpi/models.py:320
 msgid "Processing Time (seconds)"
 msgstr "وقت المعالجة (بالثواني)"
 
-#: kpi/models.py:324
+#: kpi/models.py:328
 msgid "KPI Refresh Job Log"
 msgstr "سجل مهمة تحديث مؤشر الأداء الرئيسي"
 
-#: kpi/models.py:325
+#: kpi/models.py:329
 msgid "KPI Refresh Job Logs"
 msgstr "سجلات مهام تحديث مؤشرات الأداء الرئيسية"
 
-#: kpi/models.py:347
+#: kpi/models.py:351
 msgid "Governorate this KPI belongs to"
 msgstr "المحافظة التي ينتمي إليها هذا المؤشر"
 
-#: kpi/models.py:358 kpi/models.py:584
+#: kpi/models.py:362 kpi/models.py:588
 msgid "Cached Value"
 msgstr "القيمة المخزنة مؤقتًا"
 
-#: kpi/models.py:363 kpi/models.py:589
+#: kpi/models.py:367 kpi/models.py:593
 msgid "Cached big number value for fast page loading"
 msgstr "قيمة الرقم الكبير المخزنة مؤقتًا لتحميل الصفحة بسرعة"
 
-#: kpi/models.py:389
+#: kpi/models.py:393
 msgid "Previous published version of this Governorate KPI"
 msgstr "النسخة المنشورة السابقة لمؤشر المحافظة هذا"
 
-#: kpi/models.py:414
+#: kpi/models.py:418
 msgid "Governorate KPI"
 msgstr "مؤشر المحافظة"
 
-#: kpi/models.py:415
+#: kpi/models.py:419
 msgid "Governorate KPIs"
 msgstr "مؤشرات المحافظة"
 
-#: kpi/models.py:490
+#: kpi/models.py:494
 msgid "ID of the Superset chart with type 'big_number'"
 msgstr "معرف مخطط Superset من نوع 'big_number'"
 
-#: kpi/models.py:495
+#: kpi/models.py:499
 msgid "Source (English)"
 msgstr "المصدر (إنجليزي)"
 
-#: kpi/models.py:499
+#: kpi/models.py:503
 msgid "Information source in English (e.g., 'Ministry of Economy')"
 msgstr "مصدر المعلومات بالإنجليزية (مثال: 'Ministry of Economy')"
 
-#: kpi/models.py:503
+#: kpi/models.py:507
 msgid "Source (Arabic)"
 msgstr "المصدر (عربي)"
 
-#: kpi/models.py:507
+#: kpi/models.py:511
 msgid "Information source in Arabic (e.g., 'وزارة الاقتصاد')"
 msgstr "مصدر المعلومات بالعربية (مثال: 'وزارة الاقتصاد')"
 
-#: kpi/models.py:537
+#: kpi/models.py:541
 msgid "X-Axis Label (English)"
 msgstr "تسمية المحور السيني (إنجليزي)"
 
-#: kpi/models.py:541
+#: kpi/models.py:545
 msgid "Label for X-axis in English (e.g., 'Year', 'Month')"
 msgstr "تسمية المحور السيني بالإنجليزية (مثال: 'Year'، 'Month')"
 
-#: kpi/models.py:545
+#: kpi/models.py:549
 msgid "X-Axis Label (Arabic)"
 msgstr "تسمية المحور السيني (عربي)"
 
-#: kpi/models.py:549
+#: kpi/models.py:553
 msgid "Label for X-axis in Arabic (e.g., 'السنة', 'الشهر')"
 msgstr "تسمية المحور السيني بالعربية (مثال: 'السنة'، 'الشهر')"
 
-#: kpi/models.py:553
+#: kpi/models.py:557
 msgid "Y-Axis Label (English)"
 msgstr "تسمية المحور الصادي (إنجليزي)"
 
-#: kpi/models.py:557
+#: kpi/models.py:561
 msgid "Label for Y-axis in English (e.g., 'Million JOD', 'Percentage')"
 msgstr "تسمية المحور الصادي بالإنجليزية (مثال: 'Million JOD'، 'Percentage')"
 
-#: kpi/models.py:561
+#: kpi/models.py:565
 msgid "Y-Axis Label (Arabic)"
 msgstr "تسمية المحور الصادي (عربي)"
 
-#: kpi/models.py:565
+#: kpi/models.py:569
 msgid "Label for Y-axis in Arabic (e.g., 'مليون دينار', 'نسبة مئوية')"
 msgstr "تسمية المحور الصادي بالعربية (مثال: 'مليون دينار'، 'نسبة مئوية')"
 
-#: kpi/models.py:572
+#: kpi/models.py:576
 msgid "Hex color code for positive percentage changes"
 msgstr "رمز اللون السداسي للتغييرات النسبية الإيجابية"
 
-#: kpi/models.py:579
+#: kpi/models.py:583
 msgid "Hex color code for negative percentage changes"
 msgstr "رمز اللون السداسي للتغييرات النسبية السلبية"
 
-#: kpi/models.py:593
+#: kpi/models.py:597
 msgid "Cached Year"
 msgstr "السنة المخزنة مؤقتًا"
 
-#: kpi/models.py:597
+#: kpi/models.py:601
 msgid "Year extracted from cached data (e.g., '2025')"
 msgstr "السنة المستخرجة من البيانات المخزنة مؤقتًا (مثال: '2025')"
 
-#: kpi/models.py:601
+#: kpi/models.py:605
 msgid "Cached Trend Points"
 msgstr "نقاط الاتجاه المخزنة مؤقتًا"
 
-#: kpi/models.py:605
+#: kpi/models.py:609
 msgid ""
 "Last 5-10 data points for drawing mock trend line. Format: [{'date': "
 "'2024-01-01', 'value': 1000}, ...]"
@@ -1694,62 +2010,62 @@ msgstr ""
 "آخر 5-10 نقاط بيانات لرسم خط اتجاه تجريبي. التنسيق: [{'date': '2024-01-01', "
 "'value': 1000}, ...]"
 
-#: kpi/models.py:611
+#: kpi/models.py:615
 msgid "Last Cached At"
 msgstr "آخر تخزين مؤقت في"
 
-#: kpi/models.py:614
+#: kpi/models.py:618
 msgid "Timestamp when cached value was last updated"
 msgstr "الطابع الزمني عندما تم تحديث القيمة المخزنة مؤقتًا آخر مرة"
 
-#: kpi/models.py:618
+#: kpi/models.py:622
 msgid "Cache Refresh Interval (Hours)"
 msgstr "فترة تحديث ذاكرة التخزين المؤقت (بالساعات)"
 
-#: kpi/models.py:620
+#: kpi/models.py:624
 msgid "How often to refresh cached value (in hours). Default: 24 hours"
 msgstr "عدد مرات تحديث القيمة المخزنة مؤقتًا (بالساعات). الافتراضي: 24 ساعة"
 
-#: kpi/models.py:623
+#: kpi/models.py:627
 msgid "Cached Trend Color"
 msgstr "لون الاتجاه المخزن مؤقتًا"
 
-#: kpi/models.py:626
+#: kpi/models.py:630
 msgid "Hex color code for cached trend color"
 msgstr "رمز اللون السداسي للاتجاه المخزن مؤقتًا"
 
-#: kpi/models.py:629
+#: kpi/models.py:633
 msgid "Max Cached Trend Points"
 msgstr "الحد الأقصى لنقاط الاتجاه المخزنة مؤقتًا"
 
-#: kpi/models.py:632
+#: kpi/models.py:636
 msgid ""
 "Maximum number of trend points to cache (for mock trend line). Default: 10"
 msgstr ""
 "الحد الأقصى لعدد نقاط الاتجاه للتخزين المؤقت (لخط الاتجاه التجريبي). "
 "الافتراضي: 10"
 
-#: kpi/models.py:643
+#: kpi/models.py:647
 msgid "Previous published version of this KPI With Trends"
 msgstr "النسخة المنشورة السابقة من هذا المؤشر مع الاتجاهات"
 
-#: kpi/models.py:668 workflow/models.py:599
+#: kpi/models.py:672 workflow/models.py:599
 msgid "KPI With Trends"
 msgstr "مؤشر الأداء الرئيسي مع الاتجاهات"
 
-#: kpi/models.py:669
+#: kpi/models.py:673
 msgid "KPIs With Trends"
 msgstr "مؤشرات الأداء الرئيسية مع الاتجاهات"
 
-#: kpi/models.py:761
+#: kpi/models.py:765
 msgid "The topic or section this KPI is associated with"
 msgstr "الموضوع أو القسم المرتبط بهذا مؤشر الأداء الرئيسي"
 
-#: kpi/models.py:768
+#: kpi/models.py:772
 msgid "KPI With Trends Placement"
 msgstr "تنسيق مؤشر الأداء الرئيسي مع الاتجاهات"
 
-#: kpi/models.py:769
+#: kpi/models.py:773
 msgid "KPI With Trends Placements"
 msgstr "تنسيقات مؤشرات الأداء الرئيسية مع الاتجاهات"
 
@@ -1766,51 +2082,51 @@ msgstr "مطلوب إذا كان place='gov' أو 'topic' أو 'section'. معر
 msgid "Entity ID is required when place='%(place)s'"
 msgstr "معرف الكيان مطلوب عندما يكون place='%(place)s'"
 
-#: kpi/serializers.py:458 kpi/serializers.py:1445 kpi/serializers.py:1964
+#: kpi/serializers.py:550 kpi/serializers.py:1537 kpi/serializers.py:2056
 msgid "Chart ID must be a valid integer."
 msgstr "يجب أن يكون معرف المخطط عددًا صحيحًا صالحًا."
 
-#: kpi/serializers.py:475 kpi/serializers.py:1462 kpi/serializers.py:1980
+#: kpi/serializers.py:567 kpi/serializers.py:1554 kpi/serializers.py:2072
 msgid "Chart not found in Superset"
 msgstr "المخطط غير موجود في Superset"
 
-#: kpi/serializers.py:504 kpi/serializers.py:1491
+#: kpi/serializers.py:596 kpi/serializers.py:1583
 msgid "Color must be a valid hex color code (e.g., #ef4444)"
 msgstr "يجب أن يكون اللون رمز لون سداسي صحيح (مثال: #ef4444)"
 
-#: kpi/serializers.py:530 kpi/serializers.py:1520
+#: kpi/serializers.py:622 kpi/serializers.py:1612
 msgid "At least one placement is required."
 msgstr "مطلوب تنسيق واحد على الأقل."
 
-#: kpi/serializers.py:538 kpi/serializers.py:1528
+#: kpi/serializers.py:630 kpi/serializers.py:1620
 msgid ""
 "Placements array cannot be empty. Omit the field to keep existing placements."
 msgstr ""
 "لا يمكن أن تكون مصفوفة التنسيقات فارغة. احذف الحقل للحفاظ على التنسيقات "
 "الحالية."
 
-#: kpi/serializers.py:609 kpi/serializers.py:620 kpi/serializers.py:2023
-#: kpi/serializers.py:2033 kpi/serializers.py:2057 kpi/serializers.py:2067
+#: kpi/serializers.py:701 kpi/serializers.py:712 kpi/serializers.py:2115
+#: kpi/serializers.py:2125 kpi/serializers.py:2149 kpi/serializers.py:2159
 msgid "Failed to fetch initial value for KPI chart"
 msgstr "فشل في جلب القيمة الأولية لمخطط مؤشر الأداء الرئيسي"
 
-#: kpi/serializers.py:692 kpi/serializers.py:1673
+#: kpi/serializers.py:784 kpi/serializers.py:1765
 msgid "MainPage does not exist"
 msgstr "الصفحة الرئيسية غير موجودة"
 
-#: kpi/serializers.py:702
+#: kpi/serializers.py:794
 msgid "Entity ID is required when place='gov'"
 msgstr "معرف الكيان مطلوب عندما يكون place='gov'"
 
-#: kpi/serializers.py:728
+#: kpi/serializers.py:820
 msgid "Entity ID is required when place='topic' or 'section'"
 msgstr "معرف الكيان مطلوب عندما يكون place='topic' أو 'section'"
 
-#: kpi/serializers.py:818
+#: kpi/serializers.py:910
 msgid "Maximum of 12 KPIs allowed per placement. "
 msgstr "يُسمح بحد أقصى 12 مؤشر أداء رئيسي لكل تنسيق."
 
-#: kpi/serializers.py:872
+#: kpi/serializers.py:964
 msgid ""
 "If true: Move current_value → previous_value, then fetch new from Superset → "
 "current_value. If false: Only fetch new from Superset → current_value "
@@ -1820,11 +2136,11 @@ msgstr ""
 "Superset → current_value. إذا كان false: جلب قيمة جديدة من Superset → "
 "current_value فقط (previous_value بدون تغيير)."
 
-#: kpi/serializers.py:1165
+#: kpi/serializers.py:1257
 msgid "Place type: 'main', 'gov', or 'topic'"
 msgstr "نوع المكان: 'main' أو 'gov' أو 'topic'"
 
-#: kpi/serializers.py:1172
+#: kpi/serializers.py:1264
 msgid ""
 "ID of MainPage, Governorate, or Topic ContentNode (optional for 'main', "
 "required for 'gov' and 'topic')"
@@ -1832,52 +2148,52 @@ msgstr ""
 "معرف MainPage أو Governorate أو Topic ContentNode (اختياري لـ 'main'، مطلوب "
 "لـ 'gov' و 'topic')"
 
-#: kpi/serializers.py:1179
+#: kpi/serializers.py:1271
 msgid "ID of the topic or section ContentNode"
 msgstr "معرف موضوع رئيسي أو موضوع فرعي ContentNode"
 
-#: kpi/serializers.py:1230 kpi/serializers.py:1685
+#: kpi/serializers.py:1322 kpi/serializers.py:1777
 msgid "place_id is required when place='gov'"
 msgstr "place_id مطلوب عندما يكون place='gov'"
 
-#: kpi/serializers.py:1248 kpi/serializers.py:1705 kpi/utils.py:492
+#: kpi/serializers.py:1340 kpi/serializers.py:1797 kpi/utils.py:492
 #: kpi/utils.py:755
 msgid "place_id is required when place='topic'"
 msgstr "place_id مطلوب عندما يكون place='topic'"
 
-#: kpi/serializers.py:1307
+#: kpi/serializers.py:1399
 msgid "For Topic detail page placements, topic_id must be a section "
 msgstr "لتنسيقات صفحة تفاصيل الموضوع، يجب أن يكون topic_id قسمًا"
 
-#: kpi/serializers.py:1320 kpi/views.py:2259
+#: kpi/serializers.py:1412 kpi/views.py:2259
 msgid "place_id is required when place='topic' to validate section parent"
 msgstr "place_id مطلوب عندما يكون place='topic' للتحقق من الأب للقسم"
 
-#: kpi/serializers.py:1649
+#: kpi/serializers.py:1741
 msgid "Invalid place type. Must be 'main', 'gov', or 'topic'"
 msgstr "نوع المكان غير صالح. يجب أن يكون 'main' أو 'gov' أو 'topic'"
 
-#: kpi/serializers.py:1666
+#: kpi/serializers.py:1758
 msgid "MainPage not found"
 msgstr "الصفحة الرئيسية غير موجودة"
 
-#: kpi/serializers.py:1693
+#: kpi/serializers.py:1785
 msgid "Governorate not found"
 msgstr "المحافظة غير موجودة"
 
-#: kpi/serializers.py:1713
+#: kpi/serializers.py:1805
 msgid "Topic not found"
 msgstr "الموضوع غير موجود"
 
-#: kpi/serializers.py:1732
+#: kpi/serializers.py:1824
 msgid "ContentNode (topic or section) not found or invalid type"
 msgstr " المحتوى (موضوع أو قسم) غير موجودة أو النوع غير صالح"
 
-#: kpi/serializers.py:1794
+#: kpi/serializers.py:1886
 msgid "Maximum of 8 KPI With Trends allowed per place per topic. "
 msgstr "يُسمح بحد أقصى 8 مؤشرات أداء رئيسية مع اتجاهات لكل مكان لكل موضوع."
 
-#: kpi/serializers.py:2001
+#: kpi/serializers.py:2093
 msgid ""
 "Maximum number of KPIs for this governorate has been reached (5 KPIs per "
 "governorate)."
@@ -1885,6 +2201,7 @@ msgstr ""
 "تم الوصول إلى الحد الأقصى لعدد المؤشرات لهذه المحافظة (5 مؤشرات لكل محافظة)."
 
 #: kpi/utils.py:450 kpi/views.py:1658 kpi/views.py:2145
+#: superset_integration/serializers.py:995
 msgid "This field is required."
 msgstr "هذا الحقل مطلوب."
 
@@ -2051,6 +2368,114 @@ msgstr "للصفحة الرئيسية والمحافظة، يجب أن يكون 
 msgid "For Topic detail pages, topic_id must be a section "
 msgstr "لصفحات تفاصيل الموضوع، يجب أن يكون topic_id قسمًا"
 
+#: notifications/models.py:24
+msgid "In-App"
+msgstr "داخل التطبيق"
+
+#: notifications/models.py:26
+msgid "SMS"
+msgstr "رسالة نصية قصيرة (SMS)"
+
+#: notifications/models.py:27
+msgid "Push"
+msgstr "إشعار دفع"
+
+#: notifications/models.py:33
+msgid "Workflow Submitted"
+msgstr "تم تقديم سير العمل"
+
+#: notifications/models.py:35
+msgid "Workflow Ready For Review"
+msgstr "سير العمل جاهز للمراجعة"
+
+#: notifications/models.py:37
+msgid "Workflow Assigned"
+msgstr "تم إسناد سير العمل"
+
+#: notifications/models.py:38
+msgid "Workflow Approved"
+msgstr "تمت الموافقة على سير العمل"
+
+#: notifications/models.py:39
+msgid "Workflow Rejected"
+msgstr "تم رفض سير العمل"
+
+#: notifications/models.py:40
+msgid "Workflow Cancelled"
+msgstr "تم إلغاء سير العمل"
+
+#: notifications/models.py:41
+msgid "Workflow Returned"
+msgstr "تم إرجاع سير العمل"
+
+#: notifications/models.py:42
+msgid "Workflow Status Change"
+msgstr "تغيير حالة سير العمل"
+
+#: notifications/models.py:43
+msgid "Feedback Received"
+msgstr "تم استلام ملاحظة"
+
+#: notifications/models.py:44
+msgid "Registration OTP"
+msgstr "رمز التحقق للتسجيل"
+
+#: notifications/models.py:45
+msgid "Login OTP"
+msgstr "رمز التحقق لتسجيل الدخول"
+
+#: notifications/models.py:46
+msgid "Password Reset OTP"
+msgstr "رمز التحقق لإعادة تعيين كلمة المرور"
+
+#: notifications/models.py:47
+msgid "Password Changed"
+msgstr "تم تغيير كلمة المرور"
+
+#: notifications/models.py:48
+msgid "Topic Updated"
+msgstr "تم تحديث الموضوع الرئيسي"
+
+#: notifications/models.py:49
+msgid "Topic Section Updated"
+msgstr "تم تحديث القسم في الموضوع الرئيسي"
+
+#: notifications/models.py:50
+msgid "Topic Folder Updated"
+msgstr "تم تحديث المجلد في الموضوع الرئيسي"
+
+#: notifications/models.py:51
+msgid "Topic Dataset Updated"
+msgstr "تم تحديث مجموعة البيانات في الموضوع الرئيسي"
+
+#: notifications/models.py:52
+msgid "Topic KPI Updated"
+msgstr "تم تحديث مؤشر الأداء في الموضوع الرئيسي"
+
+#: notifications/models.py:53
+msgid "Topic KPI Trends Updated"
+msgstr "تم تحديث اتجاهات مؤشرات الأداء في الموضوع الرئيسي"
+
+#: notifications/models.py:54
+msgid "Topic Dashboard Updated"
+msgstr "تم تحديث لوحة المعلومات في الموضوع الرئيسي"
+
+#: notifications/models.py:56
+msgid "Topic Calendar Event Updated"
+msgstr "تم تحديث حدث التقويم في الموضوع الرئيسي"
+
+#: notifications/models.py:157
+msgid "iOS"
+msgstr "iOS"
+
+#: notifications/models.py:158
+msgid "Android"
+msgstr "Android"
+
+#: notifications/models.py:159
+msgid "Web"
+msgstr "الويب"
+
 #: search/views.py:23
 msgid "Missing search query"
 msgstr "استعلام البحث مفقود"
@@ -2123,11 +2548,11 @@ msgstr "النسخة السابقة من مجموعة البيانات هذه (�
 msgid "Version number of this dataset. Increments when creating new versions."
 msgstr "رقم إصدار مجموعة البيانات هذه. يتزايد عند إنشاء إصدارات جديدة."
 
-#: superset_integration/models.py:80 superset_integration/models.py:299
+#: superset_integration/models.py:80 superset_integration/models.py:313
 msgid "Whether this version is archived (replaced by newer version)."
 msgstr "ما إذا كانت هذه النسخة مؤرشفة (تم استبدالها بنسخة أحدث)."
 
-#: superset_integration/models.py:93 superset_integration/models.py:312
+#: superset_integration/models.py:93 superset_integration/models.py:326
 msgid "Shared with users"
 msgstr "مشارك مع المستخدمين"
 
@@ -2159,45 +2584,61 @@ msgid "Dataset Configurations"
 msgstr "تكوينات مجموعات البيانات"
 
 #: superset_integration/models.py:271
-msgid "Superset Dashboard ID"
-msgstr "معرف لوحة تحكم Superset"
+msgid "Superset Dashboard ID (English)"
+msgstr "معرف لوحة تحكم Superset (باللغة الإنجليزية)"
 
 #: superset_integration/models.py:276
-msgid "Embed UUID"
-msgstr "معرف التضمين UUID"
+msgid "Superset Dashboard ID (Arabic)"
+msgstr "معرف لوحة تحكم Superset (باللغة العربية)"
 
-#: superset_integration/models.py:281
-msgid "Superset embed UUID for embedding"
-msgstr "معرف UUID لتضمين Superset"
+#: superset_integration/models.py:279
+msgid "Optional Arabic dashboard ID for multilingual support"
+msgstr "معرف لوحة تحكم باللغة العربية (اختياري) لدعم تعدد اللغات"
 
-#: superset_integration/models.py:289
+#: superset_integration/models.py:282
+msgid "Embed UUID (English)"
+msgstr "معرف التضمين UUID (باللغة الإنجليزية)"
+
+#: superset_integration/models.py:287
+msgid "Superset embed UUID for embedding (English)"
+msgstr "معرف UUID لتضمين Superset (باللغة الإنجليزية)"
+
+#: superset_integration/models.py:290
+msgid "Embed UUID (Arabic)"
+msgstr "معرف التضمين UUID (باللغة العربية)"
+
+#: superset_integration/models.py:295
+msgid "Superset embed UUID for embedding (Arabic)"
+msgstr "معرف UUID لتضمين Superset (باللغة العربية)"
+
+#: superset_integration/models.py:303
 msgid "Previous version of this dashboard (for versioning)."
 msgstr "النسخة السابقة من لوحة المعلومات هذه (للإصدارات)."
 
-#: superset_integration/models.py:294
+#: superset_integration/models.py:308
 msgid ""
 "Version number of this dashboard. Increments when creating new versions."
 msgstr "رقم إصدار لوحة المعلومات هذه. يتزايد عند إنشاء إصدارات جديدة."
 
-#: superset_integration/models.py:313
+#: superset_integration/models.py:327
 msgid "Users who can access this dashboard when sharing is restricted."
 msgstr ""
 "المستخدمون الذين يمكنهم الوصول إلى لوحة المعلومات هذه عندما يكون المشاركة "
 "مقيدة."
 
-#: superset_integration/models.py:319
+#: superset_integration/models.py:333
 msgid "Type of entity this dashboard belongs to"
 msgstr "نوع الكيان الذي تنتمي إليه لوحة المعلومات هذه"
 
-#: superset_integration/models.py:323
+#: superset_integration/models.py:337
 msgid "ID of the entity this dashboard belongs to"
 msgstr "معرف الكيان الذي تنتمي إليه لوحة المعلومات هذه"
 
-#: superset_integration/models.py:330 workflow/models.py:601
+#: superset_integration/models.py:344 workflow/models.py:601
 msgid "Dashboard"
 msgstr "لوحة التحكم"
 
-#: superset_integration/models.py:331
+#: superset_integration/models.py:345
 msgid "Dashboards"
 msgstr "لوحات التحكم"
 
@@ -2312,7 +2753,7 @@ msgstr "الأعمدة التالية غير موجودة في selected_columns 
 msgid "Available columns: "
 msgstr "الأعمدة المتاحة: "
 
-#: superset_integration/serializers.py:863
+#: superset_integration/serializers.py:867
 msgid ""
 "Required for create (POST) and full update (PUT). Optional for partial "
 "update (PATCH). Section ContentNode ID (ULID format)"
@@ -2320,15 +2761,15 @@ msgstr ""
 "مطلوب للإنشاء (POST) والتحديث الكامل (PUT). اختياري للتحديث الجزئي (PATCH). "
 "معرف موضوع فرعي ContentNode (تنسيق ULID)"
 
-#: superset_integration/serializers.py:908
+#: superset_integration/serializers.py:913
 msgid "Entity ID is required for creating a dashboard"
 msgstr "معرف الكيان مطلوب لإنشاء لوحة معلومات"
 
-#: superset_integration/serializers.py:915
+#: superset_integration/serializers.py:920
 msgid "Entity ID is required for full update (PUT)"
 msgstr "معرف الكيان مطلوب للتحديث الكامل (PUT)"
 
-#: superset_integration/serializers.py:936
+#: superset_integration/serializers.py:941
 msgid ""
 "Cannot create a dashboard under an unpublished section. The section must be "
 "published first."
@@ -2336,41 +2777,29 @@ msgstr ""
 "لا يمكن إنشاء لوحة معلومات تحت موضوع فرعي غير منشور. يجب نشر الموضوع الفرعي "
 "أولاً."
 
-#: superset_integration/serializers.py:944
+#: superset_integration/serializers.py:949
 #, python-brace-format
 msgid "ContentNode with id '{entity_id}' not found"
 msgstr "ContentNode بالمعرف '{entity_id}' غير موجود"
 
-#: superset_integration/serializers.py:979
-msgid ""
-"This section already has a dashboard. Each section can only have one "
-"dashboard."
-msgstr ""
-"هذا الموضوع الفرعي لديه لوحة معلومات بالفعل. يمكن أن يكون لكل موضوع فرعي "
-"لوحة معلومات واحدة فقط."
-
-#: superset_integration/serializers.py:1000
+#: superset_integration/serializers.py:975
 msgid "Dashboard ID must be a valid integer."
 msgstr "يجب أن يكون معرف لوحة المعلومات عددًا صحيحًا صالحًا."
 
-#: superset_integration/serializers.py:1007
+#: superset_integration/serializers.py:982
 msgid "Dashboard not found in Superset"
 msgstr "لوحة المعلومات غير موجودة في Superset"
 
-#: superset_integration/serializers.py:1019 workflow/services.py:934
-msgid "Another published dashboard already uses this Superset dashboard ID."
-msgstr "لوحة معلومات منشورة أخرى تستخدم معرف لوحة معلومات Superset هذا بالفعل."
-
-#: superset_integration/serializers.py:1214
+#: superset_integration/serializers.py:1170
 msgid "List of charts"
 msgstr "قائمة المخططات"
 
-#: superset_integration/views.py:126
+#: superset_integration/views.py:125
 #, python-format
 msgid "Invalid chart_type. Must be one of: %(valid_types)s"
 msgstr "نوع المخطط غير صالح. يجب أن يكون واحدًا من: %(valid_types)s"
 
-#: superset_integration/views.py:590
+#: superset_integration/views.py:589
 msgid ""
 "Cannot update Dataset while it is in workflow review. Withdraw or cancel the "
 "workflow first."
@@ -2378,7 +2807,7 @@ msgstr ""
 "لا يمكن تحديث مجموعة البيانات أثناء مراجعتها ضمن سير العمل. يرجى سحب الطلب "
 "أو إلغاء سير العمل أولاً."
 
-#: superset_integration/views.py:631
+#: superset_integration/views.py:630
 msgid ""
 "Cannot delete Dataset while it is in workflow review. Withdraw or cancel the "
 "workflow first."
@@ -2386,7 +2815,7 @@ msgstr ""
 "لا يمكن حذف مجموعة البيانات أثناء مراجعتها ضمن سير العمل. يرجى سحب الطلب أو "
 "إلغاء سير العمل أولاً."
 
-#: superset_integration/views.py:648
+#: superset_integration/views.py:647
 msgid ""
 "Cannot delete published Dataset version while a newer version is in workflow "
 "review. Cancel or withdraw the newer version's workflow first."
@@ -2394,11 +2823,11 @@ msgstr ""
 "لا يمكن حذف النسخة المنشورة من جدول البيانات بينما توجد نسخة أحدث قيد "
 "المراجعة ضمن سير العمل. يرجى إلغاء أو سحب سير عمل النسخة الأحدث أولاً."
 
-#: superset_integration/views.py:946
+#: superset_integration/views.py:941 superset_integration/views.py:962
 msgid "Invalid Superset dashboard ID"
 msgstr "معرف لوحة معلومات Superset غير صالح"
 
-#: superset_integration/views.py:1186
+#: superset_integration/views.py:1205
 msgid ""
 "Cannot update Dashboard while it is in workflow review. Withdraw or cancel "
 "the workflow first."
@@ -2406,7 +2835,7 @@ msgstr ""
 "لا يمكن تحديث لوحة المعلومات أثناء مراجعتها ضمن سير العمل. يرجى سحب الطلب أو "
 "إلغاء سير العمل أولاً."
 
-#: superset_integration/views.py:1230
+#: superset_integration/views.py:1249
 msgid ""
 "Cannot delete Dashboard while it is in workflow review. Withdraw or cancel "
 "the workflow first."
@@ -2414,7 +2843,7 @@ msgstr ""
 "لا يمكن حذف لوحة المعلومات أثناء مراجعتها ضمن سير العمل. يرجى سحب الطلب أو "
 "إلغاء سير العمل أولاً."
 
-#: superset_integration/views.py:1247
+#: superset_integration/views.py:1266
 msgid ""
 "Cannot delete published Dashboard version while a newer version is in "
 "workflow review. Cancel or withdraw the newer version's workflow first."
@@ -2681,12 +3110,12 @@ msgstr "لا يمكن تعيين سير عمل غير نشط. يرجى تفعي�
 msgid "ActionExecution ID (frozen snapshot of the action)"
 msgstr "معرف تنفيذ الإجراء (لقطة ثابتة من الإجراء)"
 
-#: workflow/services.py:89
+#: workflow/services.py:144
 #, python-brace-format
 msgid " (held by {holder})"
 msgstr " (محجوز بواسطة {holder})"
 
-#: workflow/services.py:95
+#: workflow/services.py:150
 #, python-brace-format
 msgid ""
 "Version [{version_id}] is currently [{status}]{holder_suffix}. You cannot "
@@ -2695,82 +3124,105 @@ msgstr ""
 "الإصدار [{version_id}] حالياً في حالة [{status}]{holder_suffix}. لا يمكنك "
 "إرسال إصدار جديد حتى يتم الانتهاء من المراجعة الحالية."
 
-#: workflow/services.py:124
+#: workflow/services.py:179
 msgid "No workflow mapping found for content type."
 msgstr "لم يتم العثور على ربط بسير العمل لهذا النوع من المحتوى."
 
-#: workflow/services.py:129
+#: workflow/services.py:184
 msgid "Workflow is inactive."
 msgstr "سير العمل غير نشط."
 
-#: workflow/services.py:157
+#: workflow/services.py:212
 msgid "Workflow instance already exists for this content."
 msgstr "توجد حالة سير عمل بالفعل لهذا المحتوى."
 
-#: workflow/services.py:168
+#: workflow/services.py:223
 msgid "Workflow has no initial step."
 msgstr "سير العمل لا يحتوي على خطوة ابتدائية."
 
-#: workflow/services.py:338
+#: workflow/services.py:414
 msgid "Workflow instance is not assigned."
 msgstr "حالة سير العمل غير مُعيَّنة."
 
-#: workflow/services.py:344
+#: workflow/services.py:420
 msgid "Only the assigned reviewer can unclaim."
 msgstr "فقط المراجع المُعيَّن يمكنه إلغاء التعيين."
 
-#: workflow/services.py:353
+#: workflow/services.py:429
 msgid "Cannot unclaim a completed workflow instance."
 msgstr "لا يمكن إلغاء تعيين حالة سير عمل مكتملة."
 
-#: workflow/services.py:383
+#: workflow/services.py:459
 msgid "Workflow instance is already assigned."
 msgstr "حالة سير العمل مُعيَّنة بالفعل."
 
-#: workflow/services.py:396
+#: workflow/services.py:472
 msgid "Only the submitter can claim this item."
 msgstr "فقط المُرسِل يمكنه استلام هذا العنصر."
 
-#: workflow/services.py:408
+#: workflow/services.py:484
 msgid "User does not have the required role for this step."
 msgstr "المستخدم لا يملك الدور المطلوب لهذه الخطوة."
 
-#: workflow/services.py:497
+#: workflow/services.py:587
 msgid "Workflow is not in submitter step. Cannot resubmit."
 msgstr "سير العمل ليس في خطوة المُرسِل. لا يمكن إعادة الإرسال."
 
-#: workflow/services.py:503
-msgid "Only the submitter can resubmit this workflow."
-msgstr "فقط المُرسِل يمكنه إعادة إرسال سير العمل هذا."
-
-#: workflow/services.py:521
+#: workflow/services.py:611
 msgid "Initial step execution not found. Cannot resubmit."
 msgstr "لم يتم العثور على تنفيذ الخطوة الابتدائية. لا يمكن إعادة الإرسال."
 
-#: workflow/services.py:574
+#: workflow/services.py:691
 msgid "Only the assigned reviewer can take action."
 msgstr "فقط المراجع المُعيَّن يمكنه اتخاذ إجراء."
 
-#: workflow/services.py:591
+#: workflow/services.py:708
 msgid "Action not found for current step."
 msgstr "لم يتم العثور على إجراء للخطوة الحالية."
 
-#: workflow/services.py:598
+#: workflow/services.py:715
 msgid "Current step execution not found."
 msgstr "لم يتم العثور على تنفيذ الخطوة الحالية."
 
-#: workflow/services.py:649
+#: workflow/services.py:784
 msgid "Unsupported action type."
 msgstr "نوع إجراء غير مدعوم."
 
-#: workflow/services.py:946
-msgid "Another published dashboard already uses this embed UUID."
-msgstr "لوحة معلومات منشورة أخرى تستخدم معرف UUID للتضمين هذا بالفعل."
+#: workflow/services.py:1073
+msgid ""
+"Another published dashboard already uses this Superset dashboard ID "
+"(English)."
+msgstr ""
+"لوحة معلومات منشورة أخرى تستخدم معرف لوحة تحكم Superset باللغة الإنجليزية هذا بالفعل."
 
-#: workflow/services.py:966
+#: workflow/services.py:1086
+msgid ""
+"Another published dashboard already uses this Superset dashboard ID (Arabic)."
+msgstr ""
+"لوحة معلومات منشورة أخرى تستخدم معرف لوحة تحكم Superset باللغة العربية هذا بالفعل."
+
+#: workflow/services.py:1099
+msgid "Another published dashboard already uses this embed UUID (English)."
+msgstr ""
+"لوحة معلومات منشورة أخرى تستخدم معرف التضمين UUID باللغة الإنجليزية هذا بالفعل."
+
+#: workflow/services.py:1111
+msgid "Another published dashboard already uses this embed UUID (Arabic)."
+msgstr ""
+"لوحة معلومات منشورة أخرى تستخدم معرف التضمين UUID باللغة العربية هذا بالفعل."
+
+#: workflow/services.py:1131
 msgid "Another published dataset already uses this Superset dataset ID."
 msgstr ""
 "مجموعة بيانات منشورة أخرى تستخدم معرف مجموعة بيانات Superset هذا بالفعل."
+
+#: workflow/services.py:1526
+msgid ""
+"Cannot create a new version while a newer draft content node version already "
+"exists. Update or submit the latest version instead."
+msgstr ""
+"لا يمكن إنشاء نسخة جديدة بينما توجد نسخة مسودة أحدث لعقدة المحتوى. "
+"يرجى تحديث النسخة الأحدث أو تقديمها بدلاً من ذلك."
 
 #: workflow/views.py:132
 msgid ""
@@ -2787,6 +3239,16 @@ msgstr "لا يمكن حذف الخطوة الابتدائية. يرجى تعي�
 #: workflow/views.py:556
 msgid "No workflow instance found for this content object."
 msgstr "لم يتم العثور على حالة سير عمل لكائن المحتوى هذا."
+
+#~ msgid ""
+#~ "This section already has a dashboard. Each section can only have one "
+#~ "dashboard."
+#~ msgstr ""
+#~ "هذا الموضوع الفرعي لديه لوحة معلومات بالفعل. يمكن أن يكون لكل موضوع فرعي "
+#~ "لوحة معلومات واحدة فقط."
+
+#~ msgid "Only the submitter can resubmit this workflow."
+#~ msgstr "فقط المُرسِل يمكنه إعادة إرسال سير العمل هذا."
 
 #~ msgid "You do not have permission to view this audit log."
 #~ msgstr "ليس لديك إذن لعرض سجل التدقيق هذا."
