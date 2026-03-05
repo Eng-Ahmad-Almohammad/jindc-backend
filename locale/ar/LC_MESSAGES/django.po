@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: JINDC Backend\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-03-05 13:52+0300\n"
+"POT-Creation-Date: 2026-03-05 14:27+0300\n"
 "PO-Revision-Date: 2026-02-02 16:25+0300\n"
 "Last-Translator: JINDC Team\n"
 "Language-Team: Arabic <ar@jindc.org>\n"
@@ -978,8 +978,8 @@ msgid ""
 "Cannot delete published content node while a newer draft version exists. "
 "Delete or update the newer version first."
 msgstr ""
-"لا يمكن حذف عقدة محتوى منشورة بينما توجد نسخة مسودة أحدث. "
-"يرجى حذف النسخة الأحدث أولاً أو تحديثها."
+"لا يمكن حذف عقدة محتوى منشورة بينما توجد نسخة مسودة أحدث. يرجى حذف النسخة "
+"الأحدث أولاً أو تحديثها."
 
 #: content/views.py:639
 msgid "Cancel or withdraw the child's workflow first."
@@ -1035,7 +1035,9 @@ msgstr "حساب الهوية غير موجود أو غير نشط."
 #: content/views.py:1651
 msgid ""
 "Only users with a provider that allows citizen context can follow topics."
-msgstr "فقط المستخدمون الذين لديهم مزوّد هوية يسمح بسياق المواطن يمكنهم متابعة المواضيع الرئيسية."
+msgstr ""
+"فقط المستخدمون الذين لديهم مزوّد هوية يسمح بسياق المواطن يمكنهم متابعة "
+"المواضيع الرئيسية."
 
 #: content/views.py:1693
 msgid "You are not following this topic."
@@ -1400,7 +1402,8 @@ msgstr "عنوان البريد الإلكتروني (يجب أن يكون فر�
 
 #: identity/serializers.py:111
 msgid "Password (minimum 8 characters). Can be RSA-encrypted with ENC: prefix."
-msgstr "كلمة المرور (8 أحرف على الأقل). يمكن تشفيرها بخوارزمية RSA مع البادئة ENC:."
+msgstr ""
+"كلمة المرور (8 أحرف على الأقل). يمكن تشفيرها بخوارزمية RSA مع البادئة ENC:."
 
 #: identity/serializers.py:122 identity/serializers.py:447
 msgid "Phone number in international format (e.g., +9627XXXXXXXX)"
@@ -1445,12 +1448,15 @@ msgstr "عنوان البريد الإلكتروني للمستخدم المرا
 
 #: identity/serializers.py:334
 msgid "OTP code to verify. Can be RSA-encrypted with ENC: prefix."
-msgstr "رمز التحقق (OTP) المطلوب للتحقق. يمكن تشفيره بخوارزمية RSA مع البادئة ENC:."
+msgstr ""
+"رمز التحقق (OTP) المطلوب للتحقق. يمكن تشفيره بخوارزمية RSA مع البادئة ENC:."
 
 #: identity/serializers.py:345
 msgid ""
 "Purpose of the OTP verification (REGISTRATION, LOGIN, or PASSWORD_RESET)"
-msgstr "غرض التحقق برمز OTP (التسجيل REGISTRATION، تسجيل الدخول LOGIN، أو إعادة تعيين كلمة المرور PASSWORD_RESET)."
+msgstr ""
+"غرض التحقق برمز OTP (التسجيل REGISTRATION، تسجيل الدخول LOGIN، أو إعادة "
+"تعيين كلمة المرور PASSWORD_RESET)."
 
 #: identity/serializers.py:359
 msgid "Invalid OTP code format."
@@ -1463,7 +1469,9 @@ msgstr "رمز إعادة تعيين كلمة المرور الذي يتم ال�
 #: identity/serializers.py:378 identity/serializers.py:488
 msgid ""
 "New password (minimum 8 characters). Can be RSA-encrypted with ENC: prefix."
-msgstr "كلمة المرور الجديدة (8 أحرف على الأقل). يمكن تشفيرها بخوارزمية RSA مع البادئة ENC:."
+msgstr ""
+"كلمة المرور الجديدة (8 أحرف على الأقل). يمكن تشفيرها بخوارزمية RSA مع "
+"البادئة ENC:."
 
 #: identity/serializers.py:403
 msgid "Email address of the user"
@@ -1471,7 +1479,9 @@ msgstr "عنوان البريد الإلكتروني للمستخدم"
 
 #: identity/serializers.py:412
 msgid "Purpose of the OTP (REGISTRATION, LOGIN, or PASSWORD_RESET)"
-msgstr "غرض رمز OTP (التسجيل REGISTRATION، تسجيل الدخول LOGIN، أو إعادة تعيين كلمة المرور PASSWORD_RESET)."
+msgstr ""
+"غرض رمز OTP (التسجيل REGISTRATION، تسجيل الدخول LOGIN، أو إعادة تعيين كلمة "
+"المرور PASSWORD_RESET)."
 
 #: identity/serializers.py:459 identity/serializers.py:480
 msgid "Current account password. Can be RSA-encrypted with ENC: prefix."
@@ -1560,99 +1570,117 @@ msgid "Role with name '%(name)s' already exists."
 msgstr "الدور بالاسم '%(name)s' موجود بالفعل."
 
 #: identity/views.py:109
-msgid "Too many failed login attempts. Please try again later. "
-msgstr "عدد كبير من محاولات تسجيل الدخول الفاشلة. يرجى المحاولة مرة أخرى لاحقاً. "
+#, python-format
+msgid ""
+"Too many failed login attempts. Please try again later. Retry after "
+"%(seconds)s seconds."
+msgstr ""
+"عدد كبير من محاولات تسجيل الدخول الفاشلة. يرجى المحاولة مرة أخرى لاحقاً بعد "
+"%(seconds)s ثانية."
 
-#: identity/views.py:163 identity/views.py:238
+#: identity/views.py:164 identity/views.py:240
 msgid "Invalid email or password."
 msgstr "البريد الإلكتروني أو كلمة المرور غير صحيحة."
 
-#: identity/views.py:185
+#: identity/views.py:186
 msgid ""
 "Authentication successful. Please check your email for the verification code."
-msgstr "تمت المصادقة بنجاح. يرجى التحقق من بريدك الإلكتروني للحصول على رمز التحقق."
+msgstr ""
+"تمت المصادقة بنجاح. يرجى التحقق من بريدك الإلكتروني للحصول على رمز التحقق."
 
-#: identity/views.py:198
+#: identity/views.py:199
 msgid ""
 "Authentication successful but failed to send verification code. Please try "
 "again."
+msgstr "تمت المصادقة بنجاح ولكن فشل إرسال رمز التحقق. يرجى المحاولة مرة أخرى."
+
+#: identity/views.py:222
+#, python-format
+msgid ""
+"Too many failed login attempts. Please try again later after %(seconds)s "
+"seconds."
 msgstr ""
-"تمت المصادقة بنجاح ولكن فشل إرسال رمز التحقق. يرجى المحاولة مرة أخرى."
+"عدد كبير من محاولات تسجيل الدخول الفاشلة. يرجى المحاولة مرة أخرى لاحقاً بعد "
+"%(seconds)s ثانية."
 
-#: identity/views.py:221
-msgid "Too many failed login attempts. "
-msgstr "عدد كبير من محاولات تسجيل الدخول الفاشلة. "
-
-#: identity/views.py:463
+#: identity/views.py:465
 msgid "Only users with LOCAL provider accounts can update their profile."
-msgstr "يمكن فقط للمستخدمين الذين لديهم حسابات مزود محلي LOCAL تحديث ملفهم الشخصي."
+msgstr ""
+"يمكن فقط للمستخدمين الذين لديهم حسابات مزود محلي LOCAL تحديث ملفهم الشخصي."
 
-#: identity/views.py:516
+#: identity/views.py:518
 msgid "Only users with LOCAL provider accounts can delete their account."
 msgstr "يمكن فقط للمستخدمين الذين لديهم حسابات مزود محلي LOCAL حذف حسابهم."
 
-#: identity/views.py:536
+#: identity/views.py:538
 msgid "Invalid password."
 msgstr "كلمة المرور غير صحيحة."
 
-#: identity/views.py:548
+#: identity/views.py:550
 msgid "Account has been deleted successfully."
 msgstr "تم حذف الحساب بنجاح."
 
-#: identity/views.py:583
+#: identity/views.py:585
 msgid ""
 "Password change is only available for users with a LOCAL provider account."
-msgstr "تغيير كلمة المرور متاح فقط للمستخدمين الذين لديهم حساب مزود محلي LOCAL."
+msgstr ""
+"تغيير كلمة المرور متاح فقط للمستخدمين الذين لديهم حساب مزود محلي LOCAL."
 
-#: identity/views.py:604
+#: identity/views.py:606
 msgid "Invalid old password."
 msgstr "كلمة المرور القديمة غير صحيحة."
 
-#: identity/views.py:619 identity/views.py:1244
+#: identity/views.py:621 identity/views.py:1247
 msgid "New password cannot be the same as the current password."
 msgstr "لا يمكن أن تكون كلمة المرور الجديدة مماثلة لكلمة المرور الحالية."
 
-#: identity/views.py:643
+#: identity/views.py:645
 msgid "Password has been changed successfully."
 msgstr "تم تغيير كلمة المرور بنجاح."
 
-#: identity/views.py:743 identity/views.py:1005
+#: identity/views.py:745 identity/views.py:1008
 msgid "User not found or already verified."
 msgstr "المستخدم غير موجود أو تم التحقق منه بالفعل."
 
-#: identity/views.py:762 identity/views.py:1029
+#: identity/views.py:764 identity/views.py:1032
 msgid "User not found or not verified."
 msgstr "المستخدم غير موجود أو لم يتم التحقق منه."
 
-#: identity/views.py:785 identity/views.py:1050
+#: identity/views.py:787 identity/views.py:1053
 msgid "Email/password login is not available for this account."
-msgstr "تسجيل الدخول باستخدام البريد الإلكتروني/كلمة المرور غير متاح لهذا الحساب."
+msgstr ""
+"تسجيل الدخول باستخدام البريد الإلكتروني/كلمة المرور غير متاح لهذا الحساب."
 
-#: identity/views.py:805 identity/views.py:1115
+#: identity/views.py:807 identity/views.py:1118
 msgid "User not found."
 msgstr "المستخدم غير موجود."
 
-#: identity/views.py:906
+#: identity/views.py:908
 msgid "User does not have a valid local identity account."
 msgstr "المستخدم لا يملك حساب هوية محلياً صالحاً."
 
-#: identity/views.py:1143
+#: identity/views.py:967
+#, python-format
+msgid "OTP verification for %(purpose)s is not yet implemented."
+msgstr "التحقق برمز OTP لغرض %(purpose)s غير مُنفَّذ بعد."
+
+#: identity/views.py:1146
 msgid "OTP sent successfully to your email."
 msgstr "تم إرسال رمز التحقق OTP إلى بريدك الإلكتروني بنجاح."
 
-#: identity/views.py:1211 identity/views.py:1228
+#: identity/views.py:1214 identity/views.py:1231
 msgid "Invalid or expired password reset token."
 msgstr "رمز إعادة تعيين كلمة المرور غير صالح أو منتهي الصلاحية."
 
-#: identity/views.py:1262
+#: identity/views.py:1265
 msgid "Password has been reset successfully."
 msgstr "تمت إعادة تعيين كلمة المرور بنجاح."
 
-#: identity/views.py:1365
+#: identity/views.py:1368
 msgid "Logged out successfully"
 msgstr "تم تسجيل الخروج بنجاح"
 
-#: identity/views.py:1431
+#: identity/views.py:1434
 msgid "Logged out successfully from Keycloak"
 msgstr "تم تسجيل الخروج من Keycloak بنجاح"
 
@@ -3193,18 +3221,21 @@ msgid ""
 "Another published dashboard already uses this Superset dashboard ID "
 "(English)."
 msgstr ""
-"لوحة معلومات منشورة أخرى تستخدم معرف لوحة تحكم Superset باللغة الإنجليزية هذا بالفعل."
+"لوحة معلومات منشورة أخرى تستخدم معرف لوحة تحكم Superset باللغة الإنجليزية "
+"هذا بالفعل."
 
 #: workflow/services.py:1086
 msgid ""
 "Another published dashboard already uses this Superset dashboard ID (Arabic)."
 msgstr ""
-"لوحة معلومات منشورة أخرى تستخدم معرف لوحة تحكم Superset باللغة العربية هذا بالفعل."
+"لوحة معلومات منشورة أخرى تستخدم معرف لوحة تحكم Superset باللغة العربية هذا "
+"بالفعل."
 
 #: workflow/services.py:1099
 msgid "Another published dashboard already uses this embed UUID (English)."
 msgstr ""
-"لوحة معلومات منشورة أخرى تستخدم معرف التضمين UUID باللغة الإنجليزية هذا بالفعل."
+"لوحة معلومات منشورة أخرى تستخدم معرف التضمين UUID باللغة الإنجليزية هذا "
+"بالفعل."
 
 #: workflow/services.py:1111
 msgid "Another published dashboard already uses this embed UUID (Arabic)."
@@ -3221,8 +3252,8 @@ msgid ""
 "Cannot create a new version while a newer draft content node version already "
 "exists. Update or submit the latest version instead."
 msgstr ""
-"لا يمكن إنشاء نسخة جديدة بينما توجد نسخة مسودة أحدث لعقدة المحتوى. "
-"يرجى تحديث النسخة الأحدث أو تقديمها بدلاً من ذلك."
+"لا يمكن إنشاء نسخة جديدة بينما توجد نسخة مسودة أحدث لعقدة المحتوى. يرجى "
+"تحديث النسخة الأحدث أو تقديمها بدلاً من ذلك."
 
 #: workflow/views.py:132
 msgid ""
@@ -3239,6 +3270,9 @@ msgstr "لا يمكن حذف الخطوة الابتدائية. يرجى تعي�
 #: workflow/views.py:556
 msgid "No workflow instance found for this content object."
 msgstr "لم يتم العثور على حالة سير عمل لكائن المحتوى هذا."
+
+#~ msgid "Too many failed login attempts. "
+#~ msgstr "عدد كبير من محاولات تسجيل الدخول الفاشلة. "
 
 #~ msgid ""
 #~ "This section already has a dashboard. Each section can only have one "
