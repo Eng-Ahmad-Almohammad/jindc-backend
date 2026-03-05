@@ -30,6 +30,7 @@ from workflow.utils import (
     check_active_workflow_in_version_chain,
     get_latest_published_versions,
     get_workflow_instance_for_content,
+    has_newer_unarchived_version_in_chain,
 )
 
 from .filters import ContentNodeAdminFilter, GovernorateFilter
@@ -592,11 +593,14 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
                 code="workflow_active",
             )
 
-        # If this is a published version, check if any version in chain is under review
+        # If this is a published version, check if any newer version exists:
+        # - In workflow review (submitted, active, paused)
+        # - Or as a newer draft/non-archived version
         if (
             workflow_instance
             and workflow_instance.status == WorkflowExecutionStatusChoices.COMPLETED
         ):
+            # Block if any newer version in the chain is currently under review
             blocking_instance = check_active_workflow_in_version_chain(instance)
             if blocking_instance:
                 raise ValidationError(
@@ -606,7 +610,17 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
                     ),
                     code="active_version_in_chain",
                 )
-
+            # Block if there is any newer, non-archived version (draft or otherwise)
+            if has_newer_unarchived_version_in_chain(instance):
+                raise ValidationError(
+                    {
+                        "detail": _(
+                            "Cannot delete published content node while a newer draft "
+                            "version exists. Delete or update the newer version first.",
+                        ),
+                    },
+                    code="newer_draft_in_chain",
+                )
         # Check if any child ContentNode is in active workflow
         # Since parent uses CASCADE delete, deleting parent would delete children,
         # which would orphan their workflow instances

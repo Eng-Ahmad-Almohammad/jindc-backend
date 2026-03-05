@@ -36,6 +36,7 @@ from workflow.utils import (
     get_workflow_for_content_node,
     get_workflow_for_model,
     get_workflow_instance_for_content,
+    has_newer_unarchived_version_in_chain,
 )
 
 logger = logging.getLogger(__name__)
@@ -188,13 +189,13 @@ def submit_content_to_workflow(  # noqa: C901
         str(content_object.id),
     )
     content_type = ContentType.objects.get_for_model(content_object.__class__)
-
+    print("existing_instance", existing_instance)
     # Check if existing instance is in submitter step (can be resubmitted)
     if existing_instance:
         if (
             existing_instance.current_step
             and existing_instance.current_step.is_submitter_step
-            and existing_instance.submitted_by_id == user.id
+            # and existing_instance.submitted_by_id == user.id
         ):
             blocking_instance = check_active_workflow_in_version_chain(
                 content_object,
@@ -587,11 +588,11 @@ def resubmit_from_submitter(
             code="not_in_submitter_step",
         )
 
-    if workflow_instance.submitted_by_id != user.id:
-        raise ValidationError(
-            _("Only the submitter can resubmit this workflow."),
-            code="not_submitter",
-        )
+    # if workflow_instance.submitted_by_id != user.id:
+    #     raise ValidationError(
+    #         _("Only the submitter can resubmit this workflow."),
+    #         code="not_submitter",
+    #     )
 
     # Mark submitter step as completed
     submitter_execution = workflow_instance.current_step
@@ -1515,6 +1516,19 @@ def create_content_node_version_for_update(
     blocking_instance = check_active_workflow_in_version_chain(instance)
     if blocking_instance:
         _raise_linear_evolution_error(blocking_instance)
+    # Enforce linear evolution: do not allow creating another new version from
+    # this published instance if there is already a newer, non-archived version
+    # in the same version chain (e.g., an existing draft).
+    if has_newer_unarchived_version_in_chain(instance):
+        raise ValidationError(
+            {
+                "detail": _(
+                    "Cannot create a new version while a newer draft content node "
+                    "version already exists. Update or submit the latest version instead.",
+                ),
+            },
+            code="newer_draft_in_chain",
+        )
 
     # Start from a payload built from the existing instance
     payload = _build_content_node_payload_from_instance(instance)
