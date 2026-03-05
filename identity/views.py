@@ -103,11 +103,17 @@ class TokenObtainPairView(BaseTokenObtainPairView):
             retry_after = max(1, int(locked_until - time.time()))
             return Response(
                 {
-                    "detail": _(
-                        "Too many failed login attempts. Please try again later.",
-                    ),
-                    "code": "login_temporarily_blocked",
-                    "retry_after_seconds": retry_after,
+                    "errors": [
+                        {
+                            "detail": _(
+                                "Too many failed login attempts. Please try again later. "
+                                "Retry after %(seconds)s seconds.",
+                            )
+                            % {"seconds": retry_after},
+                            "code": "login_temporarily_blocked",
+                            "retry_after_seconds": retry_after,
+                        },
+                    ],
                 },
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
@@ -152,9 +158,16 @@ class TokenObtainPairView(BaseTokenObtainPairView):
                 # Return generic error to avoid revealing user existence
                 return Response(
                     {
-                        "detail": _("Invalid email or password."),
+                        "errors": [
+                            {
+                                "detail": _(
+                                    "Invalid email or password.",
+                                ),
+                                "code": "invalid_email_or_password",
+                            },
+                        ],
                     },
-                    status=status.HTTP_401_UNAUTHORIZED,
+                    status=status.HTTP_400_BAD_REQUEST,
                 )
 
             # Reset lockout on successful authentication
@@ -180,9 +193,15 @@ class TokenObtainPairView(BaseTokenObtainPairView):
             else:
                 return Response(
                     {
-                        "detail": _(
-                            "Authentication successful but failed to send verification code. Please try again.",
-                        ),
+                        "errors": [
+                            {
+                                "detail": _(
+                                    "Authentication successful but failed to send verification code. "
+                                    "Please try again.",
+                                ),
+                                "code": "failed_to_send_verification_code",
+                            },
+                        ],
                     },
                     status=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 )
@@ -197,11 +216,17 @@ class TokenObtainPairView(BaseTokenObtainPairView):
             cache.set(lockout_key, locked_until, timeout=lockout_seconds)
             return Response(
                 {
-                    "detail": _(
-                        "Too many failed login attempts. Please try again later.",
-                    ),
-                    "code": "login_temporarily_blocked",
-                    "retry_after_seconds": lockout_seconds,
+                    "errors": [
+                        {
+                            "detail": _(
+                                "Too many failed login attempts. "
+                                "Please try again later after %(seconds)s seconds.",
+                            )
+                            % {"seconds": lockout_seconds},
+                            "code": "login_temporarily_blocked",
+                            "retry_after_seconds": lockout_seconds,
+                        },
+                    ],
                 },
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
@@ -209,9 +234,16 @@ class TokenObtainPairView(BaseTokenObtainPairView):
         # Still under threshold -> return generic 401
         return Response(
             {
-                "detail": _("Invalid email or password."),
+                "errors": [
+                    {
+                        "detail": _(
+                            "Invalid email or password.",
+                        ),
+                        "code": "invalid_email_or_password",
+                    },
+                ],
             },
-            status=status.HTTP_401_UNAUTHORIZED,
+            status=status.HTTP_400_BAD_REQUEST,
         )
 
 
@@ -427,9 +459,14 @@ def update_user_profile(request: Request) -> Response:
     if not local_identity:
         return Response(
             {
-                "detail": _(
-                    "Only users with LOCAL provider accounts can update their profile.",
-                ),
+                "errors": [
+                    {
+                        "detail": _(
+                            "Only users with LOCAL provider accounts can update their profile.",
+                        ),
+                        "code": "local_provider_required",
+                    },
+                ],
             },
             status=status.HTTP_403_FORBIDDEN,
         )
@@ -475,9 +512,14 @@ def delete_user_account(request: Request) -> Response:
     if not local_identity:
         return Response(
             {
-                "detail": _(
-                    "Only users with LOCAL provider accounts can delete their account.",
-                ),
+                "errors": [
+                    {
+                        "detail": _(
+                            "Only users with LOCAL provider accounts can delete their account.",
+                        ),
+                        "code": "local_provider_required",
+                    },
+                ],
             },
             status=status.HTTP_403_FORBIDDEN,
         )
@@ -490,7 +532,14 @@ def delete_user_account(request: Request) -> Response:
     # Verify password
     if not request.user.check_password(password):
         return Response(
-            {"detail": _("Invalid password.")},
+            {
+                "errors": [
+                    {
+                        "detail": _("Invalid password."),
+                        "code": "invalid_password",
+                    },
+                ],
+            },
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -530,9 +579,14 @@ def change_user_password(request: Request) -> Response:
     if not local_identity:
         return Response(
             {
-                "detail": _(
-                    "Password change is only available for users with a LOCAL provider account.",
-                ),
+                "errors": [
+                    {
+                        "detail": _(
+                            "Password change is only available for users with a LOCAL provider account.",
+                        ),
+                        "code": "local_provider_required",
+                    },
+                ],
             },
             status=status.HTTP_403_FORBIDDEN,
         )
@@ -546,7 +600,14 @@ def change_user_password(request: Request) -> Response:
     # Verify old password
     if not request.user.check_password(old_password):
         return Response(
-            {"detail": _("Invalid old password.")},
+            {
+                "errors": [
+                    {
+                        "detail": _("Invalid old password."),
+                        "code": "invalid_old_password",
+                    },
+                ],
+            },
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -554,9 +615,14 @@ def change_user_password(request: Request) -> Response:
     if request.user.check_password(new_password):
         return Response(
             {
-                "detail": _(
-                    "New password cannot be the same as the current password.",
-                ),
+                "errors": [
+                    {
+                        "detail": _(
+                            "New password cannot be the same as the current password.",
+                        ),
+                        "code": "password_same_as_current",
+                    },
+                ],
             },
             status=status.HTTP_400_BAD_REQUEST,
         )
@@ -672,7 +738,16 @@ class VerifyOTPView(APIView):
                 return user, None
             except User.DoesNotExist:
                 return None, Response(
-                    {"error": _("User not found or already verified.")},
+                    {
+                        "errors": [
+                            {
+                                "detail": _(
+                                    "User not found or already verified.",
+                                ),
+                                "code": "user_not_found_or_already_verified",
+                            },
+                        ],
+                    },
                     status=status.HTTP_404_NOT_FOUND,
                 )
 
@@ -682,7 +757,16 @@ class VerifyOTPView(APIView):
                 user = User.objects.get(email=email, is_active=True, is_verified=True)
             except User.DoesNotExist:
                 return None, Response(
-                    {"detail": _("User not found or not verified.")},
+                    {
+                        "errors": [
+                            {
+                                "detail": _(
+                                    "User not found or not verified.",
+                                ),
+                                "code": "user_not_found_or_not_verified",
+                            },
+                        ],
+                    },
                     status=status.HTTP_404_NOT_FOUND,
                 )
 
@@ -697,9 +781,14 @@ class VerifyOTPView(APIView):
             if not local_identity:
                 return None, Response(
                     {
-                        "detail": _(
-                            "Email/password login is not available for this account.",
-                        ),
+                        "errors": [
+                            {
+                                "detail": _(
+                                    "Email/password login is not available for this account.",
+                                ),
+                                "code": "login_not_available_for_account",
+                            },
+                        ],
                     },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
@@ -712,7 +801,14 @@ class VerifyOTPView(APIView):
             return user, None
         except User.DoesNotExist:
             return None, Response(
-                {"error": _("User not found.")},
+                {
+                    "errors": [
+                        {
+                            "detail": _("User not found."),
+                            "code": "user_not_found",
+                        },
+                    ],
+                },
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -754,9 +850,25 @@ class VerifyOTPView(APIView):
                     status=status.HTTP_200_OK,
                 )
 
+            if not is_valid:
+                return Response(
+                    {
+                        "errors": [
+                            {
+                                "detail": message,
+                                "code": "invalid_otp_code",
+                            },
+                        ],
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Valid OTP but user not yet marked verified (edge case)
             return Response(
-                {"success": is_valid, "message": message},
-                status=status.HTTP_200_OK if is_valid else status.HTTP_400_BAD_REQUEST,
+                {
+                    "message": message,
+                },
+                status=status.HTTP_200_OK,
             )
 
         if purpose == OTPVerificationPurposeChoices.LOGIN:
@@ -766,7 +878,14 @@ class VerifyOTPView(APIView):
 
             if not is_valid:
                 return Response(
-                    {"detail": message},
+                    {
+                        "errors": [
+                            {
+                                "detail": message,
+                                "code": "invalid_otp_code",
+                            },
+                        ],
+                    },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -782,7 +901,16 @@ class VerifyOTPView(APIView):
 
             if not identity_account:
                 return Response(
-                    {"detail": _("User does not have a valid local identity account.")},
+                    {
+                        "errors": [
+                            {
+                                "detail": _(
+                                    "User does not have a valid local identity account.",
+                                ),
+                                "code": "user_missing_local_identity",
+                            },
+                        ],
+                    },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -808,7 +936,14 @@ class VerifyOTPView(APIView):
 
             if not is_valid:
                 return Response(
-                    {"detail": message},
+                    {
+                        "errors": [
+                            {
+                                "detail": message,
+                                "code": "invalid_otp_code",
+                            },
+                        ],
+                    },
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -825,7 +960,17 @@ class VerifyOTPView(APIView):
 
         # Other purposes - not implemented
         return Response(
-            {"detail": _(f"OTP verification for {purpose} is not yet implemented.")},
+            {
+                "errors": [
+                    {
+                        "detail": _(
+                            "OTP verification for %(purpose)s is not yet implemented.",
+                        )
+                        % {"purpose": purpose},
+                        "code": "otp_purpose_not_implemented",
+                    },
+                ],
+            },
             status=status.HTTP_501_NOT_IMPLEMENTED,
         )
 
@@ -856,7 +1001,16 @@ class ResendOTPView(APIView):
             return user, None
         except User.DoesNotExist:
             return None, Response(
-                {"error": _("User not found or already verified.")},
+                {
+                    "errors": [
+                        {
+                            "detail": _(
+                                "User not found or already verified.",
+                            ),
+                            "code": "user_not_found_or_already_verified",
+                        },
+                    ],
+                },
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -871,7 +1025,16 @@ class ResendOTPView(APIView):
             user = User.objects.get(email=email, is_active=True, is_verified=True)
         except User.DoesNotExist:
             return None, Response(
-                {"error": _("User not found or not verified.")},
+                {
+                    "errors": [
+                        {
+                            "detail": _(
+                                "User not found or not verified.",
+                            ),
+                            "code": "user_not_found_or_not_verified",
+                        },
+                    ],
+                },
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -884,9 +1047,14 @@ class ResendOTPView(APIView):
         if not local_identity:
             return None, Response(
                 {
-                    "error": _(
-                        "Email/password login is not available for this account.",
-                    ),
+                    "errors": [
+                        {
+                            "detail": _(
+                                "Email/password login is not available for this account.",
+                            ),
+                            "code": "login_not_available_for_account",
+                        },
+                    ],
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
@@ -944,7 +1112,14 @@ class ResendOTPView(APIView):
             return user, None
         except User.DoesNotExist:
             return None, Response(
-                {"error": _("User not found.")},
+                {
+                    "errors": [
+                        {
+                            "detail": _("User not found."),
+                            "code": "user_not_found",
+                        },
+                    ],
+                },
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -968,7 +1143,6 @@ class ResendOTPView(APIView):
         if purpose == OTPVerificationPurposeChoices.PASSWORD_RESET and user is None:
             return Response(
                 {
-                    "success": True,
                     "message": _("OTP sent successfully to your email."),
                 },
                 status=status.HTTP_200_OK,
@@ -989,7 +1163,12 @@ class ResendOTPView(APIView):
 
         return Response(
             {
-                "message": message,
+                "errors": [
+                    {
+                        "detail": message,
+                        "code": "otp_resend_failed",
+                    },
+                ],
             },
             status=status.HTTP_400_BAD_REQUEST,
         )
@@ -1028,7 +1207,16 @@ class ResetPasswordView(APIView):
         token = PasswordResetToken.verify_token(raw_token)
         if not token or not token.is_valid():
             return Response(
-                {"detail": _("Invalid or expired password reset token.")},
+                {
+                    "errors": [
+                        {
+                            "detail": _(
+                                "Invalid or expired password reset token.",
+                            ),
+                            "code": "invalid_or_expired_reset_token",
+                        },
+                    ],
+                },
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -1036,7 +1224,16 @@ class ResetPasswordView(APIView):
         user = token.user
         if not user.is_active:
             return Response(
-                {"detail": _("Invalid or expired password reset token.")},
+                {
+                    "errors": [
+                        {
+                            "detail": _(
+                                "Invalid or expired password reset token.",
+                            ),
+                            "code": "invalid_or_expired_reset_token",
+                        },
+                    ],
+                },
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -1044,9 +1241,14 @@ class ResetPasswordView(APIView):
         if user.check_password(new_password):
             return Response(
                 {
-                    "detail": _(
-                        "New password cannot be the same as the current password.",
-                    ),
+                    "errors": [
+                        {
+                            "detail": _(
+                                "New password cannot be the same as the current password.",
+                            ),
+                            "code": "password_same_as_current",
+                        },
+                    ],
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
