@@ -11,11 +11,12 @@ from rest_framework import serializers, status, viewsets
 from rest_framework.exceptions import ValidationError
 from rest_framework.generics import ListCreateAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.pagination import LimitOffsetPagination
-from rest_framework.permissions import AllowAny, BasePermission
+from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from identity.models import IdentityProviderAccount
 from identity.permissions import HasPermissionWithContext
 from superset_integration.models import Dashboard, Dataset
 from workflow.models import WorkflowExecutionStatusChoices
@@ -32,7 +33,7 @@ from workflow.utils import (
 )
 
 from .filters import ContentNodeAdminFilter, GovernorateFilter
-from .models import ContentNode, Governorate, SectionMetadata, TopicMetadata
+from .models import ContentNode, Governorate, SectionMetadata, TopicFollow, TopicMetadata
 from .serializers import (
     ContentNodeCreateSerializer,
     ContentNodeDetailSerializer,
@@ -41,6 +42,8 @@ from .serializers import (
     ContentTreeSerializer,
     GovernorateListSerializer,
     SectionMetadataSerializer,
+    TopicFollowCreateSerializer,
+    TopicFollowListSerializer,
     TopicMetadataSerializer,
 )
 
@@ -1582,3 +1585,117 @@ class StatisticsView(APIView):
                 "governorates_count": governorates_count,
             },
         )
+
+
+class TopicFollowView(APIView):
+    """View for following/unfollowing topics."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self: "TopicFollowView", request: Request, topic_id: str) -> Response:
+        """Follow a topic.
+
+        POST /api/v1/content/topics/<topic_id>/follow/
+
+        Only users with a provider that allows citizen context can follow topics.
+
+        Args:
+            request: HTTP request
+            topic_id: Topic ID to follow
+
+        Returns:
+            Response with TopicFollow data
+        """
+        # Check if the identity provider account used for authentication allows citizen context
+        identity_id = getattr(request, "identity_id", None)
+        if not identity_id:
+            return Response(
+                {
+                    "detail": _("Identity information not found in request."),
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        identity_account = IdentityProviderAccount.objects.filter(
+            id=identity_id,
+            user=request.user,
+            is_active=True,
+        ).first()
+
+        if not identity_account:
+            return Response(
+                {
+                    "detail": _("Identity account not found or inactive."),
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if not identity_account.allows_citizen_context:
+            return Response(
+                {
+                    "detail": _(
+                        "Only users with a provider that allows citizen context can follow topics.",
+                    ),
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        serializer = TopicFollowCreateSerializer(
+            data={"topic_id": topic_id},
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+        topic_follow = serializer.save()
+
+        return Response(
+            TopicFollowListSerializer(topic_follow).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    def delete(
+        self: "TopicFollowView",
+        request: Request,
+        topic_id: str,
+    ) -> Response:
+        """Unfollow a topic.
+
+        DELETE /api/v1/content/topics/<topic_id>/follow/
+
+        Args:
+            request: HTTP request
+            topic_id: Topic ID to unfollow
+
+        Returns:
+            Empty response with 204 status
+        """
+        topic = get_object_or_404(ContentNode, id=topic_id, type="topic")
+
+        try:
+            topic_follow = TopicFollow.objects.get(user=request.user, topic=topic)
+            topic_follow.delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        except TopicFollow.DoesNotExist:
+            return Response(
+                {"detail": _("You are not following this topic.")},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+
+class UserTopicFollowsView(APIView):
+    """View for listing topics the current user follows."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self: "UserTopicFollowsView", request: Request) -> Response:
+        """Get all topics the current user follows.
+
+        GET /api/v1/content/my-follows/
+
+        Returns:
+            Response with list of TopicFollow objects
+        """
+        topic_follows = TopicFollow.objects.filter(user=request.user).select_related(
+            "topic",
+        )
+        serializer = TopicFollowListSerializer(topic_follows, many=True)
+        return Response(serializer.data)

@@ -45,6 +45,16 @@ class NotificationType(models.TextChoices):
     LOGIN_OTP = "login_otp", _("Login OTP")
     PASSWORD_RESET_OTP = "password_reset_otp", _("Password Reset OTP")
     PASSWORD_CHANGED = "password_changed", _("Password Changed")
+    TOPIC_UPDATED = "topic_updated", _("Topic Updated")
+    TOPIC_SECTION_UPDATED = "topic_section_updated", _("Topic Section Updated")
+    TOPIC_FOLDER_UPDATED = "topic_folder_updated", _("Topic Folder Updated")
+    TOPIC_DATASET_UPDATED = "topic_dataset_updated", _("Topic Dataset Updated")
+    TOPIC_KPI_UPDATED = "topic_kpi_updated", _("Topic KPI Updated")
+    TOPIC_KPI_TRENDS_UPDATED = "topic_kpi_trends_updated", _("Topic KPI Trends Updated")
+    TOPIC_DASHBOARD_UPDATED = "topic_dashboard_updated", _("Topic Dashboard Updated")
+    TOPIC_CALENDAR_EVENT_UPDATED = "topic_calendar_event_updated", _(
+        "Topic Calendar Event Updated",
+    )
 
 
 class Notification(BaseModel):

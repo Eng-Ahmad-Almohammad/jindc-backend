@@ -283,6 +283,7 @@ def _build_workflow_notification(
     status_label: str | None = None,
 ) -> dict[str, str]:
     """Build workflow notification content based on type."""
+    print(notification_type)
     workflow_builders = {
         NotificationType.WORKFLOW_ASSIGNED: build_workflow_assigned_notification,
         NotificationType.WORKFLOW_SUBMITTED: build_workflow_submitted_notification,
@@ -356,15 +357,232 @@ def _build_otp_notification(
     }
 
 
+def build_topic_updated_notification(
+    topic: Any,
+    content_object: Any,
+    change_type: str,
+) -> dict[str, str]:
+    """Build notification content for topic updates.
+
+    Args:
+        topic: ContentNode topic that was updated
+        content_object: The content object that changed
+        change_type: Type of change (e.g., "topic", "section", "folder")
+
+    Returns:
+        Dictionary with title_en, title_ar, message_en, message_ar
+    """
+    topic_name_en = getattr(topic, "name_en", "Topic")
+    topic_name_ar = getattr(topic, "name_ar", "الموضوع")
+
+    content_name_en = getattr(content_object, "name_en", "Content")
+    content_name_ar = getattr(content_object, "name_ar", "المحتوى")
+
+    def topic_message() -> dict[str, str]:
+        return {
+            "title_en": f"Topic Updated: {topic_name_en}",
+            "title_ar": f"تم تحديث الموضوع: {topic_name_ar}",
+            "message_en": f"The topic '{topic_name_en}' has been updated.",
+            "message_ar": f"تم تحديث الموضوع '{topic_name_ar}'.",
+        }
+
+    def section_message() -> dict[str, str]:
+        return {
+            "title_en": f"Section Updated in {topic_name_en}",
+            "title_ar": f"تم تحديث القسم في {topic_name_ar}",
+            "message_en": (
+                f"A section '{content_name_en}' in topic '{topic_name_en}' has been updated."
+            ),
+            "message_ar": (
+                f"تم تحديث القسم '{content_name_ar}' في الموضوع '{topic_name_ar}'."
+            ),
+        }
+
+    def folder_message() -> dict[str, str]:
+        return {
+            "title_en": f"Folder Updated in {topic_name_en}",
+            "title_ar": f"تم تحديث المجلد في {topic_name_ar}",
+            "message_en": (
+                f"A folder '{content_name_en}' in topic '{topic_name_en}' has been updated."
+            ),
+            "message_ar": (
+                f"تم تحديث المجلد '{content_name_ar}' في الموضوع '{topic_name_ar}'."
+            ),
+        }
+
+    def dataset_message() -> dict[str, str]:
+        return {
+            "title_en": f"Dataset Updated in {topic_name_en}",
+            "title_ar": f"تم تحديث مجموعة البيانات في {topic_name_ar}",
+            "message_en": (
+                f"A dataset '{content_name_en}' in topic '{topic_name_en}' "
+                "has been updated."
+            ),
+            "message_ar": (
+                f"تم تحديث مجموعة البيانات '{content_name_ar}' في الموضوع "
+                f"'{topic_name_ar}'."
+            ),
+        }
+
+    def kpi_message() -> dict[str, str]:
+        return {
+            "title_en": f"KPI Updated in {topic_name_en}",
+            "title_ar": f"تم تحديث مؤشر الأداء في {topic_name_ar}",
+            "message_en": (
+                f"A KPI '{content_name_en}' in topic '{topic_name_en}' has been updated."
+            ),
+            "message_ar": (
+                f"تم تحديث مؤشر الأداء '{content_name_ar}' في الموضوع '{topic_name_ar}'."
+            ),
+        }
+
+    def kpi_trends_message() -> dict[str, str]:
+        return {
+            "title_en": f"KPI Trends Updated in {topic_name_en}",
+            "title_ar": f"تم تحديث اتجاهات مؤشر الأداء في {topic_name_ar}",
+            "message_en": (
+                f"KPI trends '{content_name_en}' in topic '{topic_name_en}' "
+                "has been updated."
+            ),
+            "message_ar": (
+                f"تم تحديث اتجاهات مؤشر الأداء '{content_name_ar}' في الموضوع "
+                f"'{topic_name_ar}'."
+            ),
+        }
+
+    def dashboard_message() -> dict[str, str]:
+        return {
+            "title_en": f"Dashboard Updated in {topic_name_en}",
+            "title_ar": f"تم تحديث لوحة المعلومات في {topic_name_ar}",
+            "message_en": (
+                f"A dashboard '{content_name_en}' in topic '{topic_name_en}' "
+                "has been updated."
+            ),
+            "message_ar": (
+                f"تم تحديث لوحة المعلومات '{content_name_ar}' في الموضوع "
+                f"'{topic_name_ar}'."
+            ),
+        }
+
+    def calendar_event_message() -> dict[str, str]:
+        return {
+            "title_en": f"Calendar Event Updated in {topic_name_en}",
+            "title_ar": f"تم تحديث حدث التقويم في {topic_name_ar}",
+            "message_en": (
+                f"A calendar event '{content_name_en}' in topic '{topic_name_en}' "
+                "has been updated."
+            ),
+            "message_ar": (
+                f"تم تحديث حدث التقويم '{content_name_ar}' في الموضوع "
+                f"'{topic_name_ar}'."
+            ),
+        }
+
+    builders: dict[str, callable] = {
+        "topic": topic_message,
+        "section": section_message,
+        "folder": folder_message,
+        "dataset": dataset_message,
+        "kpi": kpi_message,
+        "kpi_trends": kpi_trends_message,
+        "dashboard": dashboard_message,
+        "calendar_event": calendar_event_message,
+    }
+
+    builder = builders.get(change_type)
+    if builder:
+        return builder()
+
+    # Fallback
+    return {
+        "title_en": f"Content Updated in {topic_name_en}",
+        "title_ar": f"تم تحديث المحتوى في {topic_name_ar}",
+        "message_en": f"Content in topic '{topic_name_en}' has been updated.",
+        "message_ar": f"تم تحديث المحتوى في الموضوع '{topic_name_ar}'.",
+    }
+
+
+def build_topic_content_notification(
+    topic: Any,
+    content_object: Any,
+    notification_type: str,
+) -> dict[str, str]:
+    """Build notification content for topic-related content changes.
+
+    Args:
+        topic: ContentNode topic
+        content_object: The content object that changed
+        notification_type: Notification type string
+
+    Returns:
+        Dictionary with title_en, title_ar, message_en, message_ar
+    """
+    from notifications.models import NotificationType
+
+    change_type_map = {
+        NotificationType.TOPIC_UPDATED: "topic",
+        NotificationType.TOPIC_SECTION_UPDATED: "section",
+        NotificationType.TOPIC_FOLDER_UPDATED: "folder",
+        NotificationType.TOPIC_DATASET_UPDATED: "dataset",
+        NotificationType.TOPIC_KPI_UPDATED: "kpi",
+        NotificationType.TOPIC_KPI_TRENDS_UPDATED: "kpi_trends",
+        NotificationType.TOPIC_DASHBOARD_UPDATED: "dashboard",
+        NotificationType.TOPIC_CALENDAR_EVENT_UPDATED: "calendar_event",
+    }
+
+    change_type = change_type_map.get(notification_type, "content")
+    return build_topic_updated_notification(topic, content_object, change_type)
+
+
 def build_notification_content(
     notification_type: str,
     *,
-    workflow_instance: Any | None = None,
-    status_label: str | None = None,
-    feedback: Any | None = None,
-    otp_code: str | None = None,
+    template_context: dict[str, Any] | None = None,
 ) -> dict[str, str]:
     """Dispatch template builder by notification type."""
+    from content.models import ContentNode
+
+    context = template_context or {}
+    workflow_instance = context.get("workflow_instance")
+    status_label = context.get("status_label")
+    feedback = context.get("feedback")
+    otp_code = context.get("otp_code")
+
+    # Handle topic follow notifications
+    if notification_type in {
+        NotificationType.TOPIC_UPDATED,
+        NotificationType.TOPIC_SECTION_UPDATED,
+        NotificationType.TOPIC_FOLDER_UPDATED,
+        NotificationType.TOPIC_DATASET_UPDATED,
+        NotificationType.TOPIC_KPI_UPDATED,
+        NotificationType.TOPIC_KPI_TRENDS_UPDATED,
+        NotificationType.TOPIC_DASHBOARD_UPDATED,
+        NotificationType.TOPIC_CALENDAR_EVENT_UPDATED,
+    }:
+        if context:
+            content_object = context.get("content_object")
+            topic_ids = context.get("topic_ids", [])
+
+            # Get the first topic for the notification (usually there's one primary topic)
+            if topic_ids and content_object:
+                try:
+                    topic = ContentNode.objects.get(id=topic_ids[0], type="topic")
+                    return build_topic_content_notification(
+                        topic,
+                        content_object,
+                        notification_type,
+                    )
+                except ContentNode.DoesNotExist:
+                    pass
+
+        # Fallback if topic not found
+        return {
+            "title_en": "Topic Content Updated",
+            "title_ar": "تم تحديث محتوى الموضوع",
+            "message_en": "Content in a topic you follow has been updated.",
+            "message_ar": "تم تحديث المحتوى في موضوع تتابعه.",
+        }
+
     # Handle OTP notifications (registration, login, password reset)
     if notification_type in {
         NotificationType.REGISTRATION_OTP,
@@ -379,15 +597,7 @@ def build_notification_content(
 
     # Handle feedback notifications
     if notification_type == NotificationType.FEEDBACK_RECEIVED:
-        if feedback:
-            return build_feedback_received_notification(feedback)
-        return {
-            "title_en": "New feedback received",
-            "title_ar": "تم استلام ملاحظة جديدة",
-            "message_en": "New feedback has been received.",
-            "message_ar": "تم استلام ملاحظة جديدة.",
-        }
-
+        return build_feedback_received_notification(feedback)
     # Handle workflow notifications
     if not workflow_instance:
         return {

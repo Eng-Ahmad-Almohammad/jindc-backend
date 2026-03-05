@@ -995,20 +995,6 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
                 {"superset_dashboard_id_en": [_("This field is required.")]},
             )
 
-        if not self.context.get("skip_published_id_conflict_validation", False):
-            published_dashboards = get_latest_published_versions(
-                Dashboard,
-                Dashboard.objects.filter(is_archived=False),
-            ).exclude(id=self.instance.id if self.instance else None)
-            if published_dashboards.filter(superset_dashboard_id_en=value).exists():
-                raise serializers.ValidationError(
-                    [
-                        _(
-                            "Another published dashboard already uses this Superset dashboard ID.",
-                        ),
-                    ],
-                )
-
         return validated_value
 
     def validate_superset_dashboard_id_ar(
@@ -1020,25 +1006,6 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
             return value
 
         validated_value = self._validate_dashboard_id(value, "superset_dashboard_id_ar")
-
-        if validated_value and not self.context.get(
-            "skip_published_id_conflict_validation",
-            False,
-        ):
-            published_dashboards = get_latest_published_versions(
-                Dashboard,
-                Dashboard.objects.filter(is_archived=False),
-            ).exclude(id=self.instance.id if self.instance else None)
-            if published_dashboards.filter(
-                superset_dashboard_id_ar=validated_value,
-            ).exists():
-                raise serializers.ValidationError(
-                    [
-                        _(
-                            "Another published dashboard already uses this Superset dashboard ID.",
-                        ),
-                    ],
-                )
 
         return validated_value
 

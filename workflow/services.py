@@ -1043,8 +1043,8 @@ def _validate_publish_uniqueness_for_content(content_object: Any) -> None:
     """Validate publish-time uniqueness constraints for versioned content."""
     if isinstance(content_object, Dataset):
         validate_dataset_publish_uniqueness(content_object)
-    elif isinstance(content_object, Dashboard):
-        validate_dashboard_publish_uniqueness(content_object)
+    # elif isinstance(content_object, Dashboard):
+    #     validate_dashboard_publish_uniqueness(content_object)
 
 
 def validate_dashboard_publish_uniqueness(dashboard: Dashboard) -> None:
@@ -1368,6 +1368,18 @@ def _update_calendar_events_to_new_content_node(
         )
 
 
+def _update_topic_follows_to_new_content_node(
+    old_content_node: ContentNode,
+    new_content_node: ContentNode,
+) -> None:
+    """Update topic follow records to point to the new topic version."""
+    from content.models import TopicFollow
+
+    # TopicFollow only references ContentNode with type="topic".
+    # For non-topic nodes this update is effectively a no-op.
+    TopicFollow.objects.filter(topic=old_content_node).update(topic=new_content_node)
+
+
 def _cleanup_content_node_references_on_delete(content_node: ContentNode) -> None:
     """Clean up all references to a ContentNode before deletion.
 
@@ -1476,6 +1488,7 @@ def _update_all_content_node_references(
     - Calendar Events:
       * CalendarEvent.topic (ForeignKey to Topic)
       * CalendarEvent.section (ForeignKey to Section)
+    - Topic follows (TopicFollow.topic ForeignKey to Topic)
     """
     _reparent_children_to_new_version(old_content_node, new_content_node)
     _update_kpi_placements_to_new_content_node(old_content_node, new_content_node)
@@ -1486,6 +1499,7 @@ def _update_all_content_node_references(
     _update_datasets_to_new_content_node(old_content_node, new_content_node)
     _update_dashboards_to_new_content_node(old_content_node, new_content_node)
     _update_calendar_events_to_new_content_node(old_content_node, new_content_node)
+    _update_topic_follows_to_new_content_node(old_content_node, new_content_node)
 
 
 @transaction.atomic
@@ -1558,20 +1572,54 @@ def create_content_node_version_for_update(
     return new_node
 
 
+def _notify_topic_followers_on_publish(content_object: Any) -> None:
+    """Notify topic followers when content is published.
+
+    Args:
+        content_object: The published content object
+    """
+    from content.services import get_impacted_topics_for_publish, resolve_notification_type_for_content
+    from notifications.tasks import send_topic_follow_notifications_async
+
+    # Get impacted topics
+    topics = get_impacted_topics_for_publish(content_object)
+    if not topics:
+        return
+
+    # Resolve notification type
+    notification_type = resolve_notification_type_for_content(content_object)
+
+    # Get content type and object ID for the async task
+    content_type = ContentType.objects.get_for_model(type(content_object))
+    topic_ids = [str(topic.id) for topic in topics]
+
+    # Enqueue only after DB commit so worker sees updated references/follows.
+    transaction.on_commit(
+        lambda: send_topic_follow_notifications_async.delay(
+            content_type_id=content_type.id,
+            object_id=str(content_object.id),
+            notification_type=notification_type,
+            topic_ids=topic_ids,
+        ),
+    )
+
+
 def publish_content_version(content_object: Any) -> None:
-    """Archive previous version when a new version is approved."""
+    """Archive previous version when a new version is approved and notify topic followers."""
     if isinstance(
         content_object,
         (KPI, KPIWithTrends, ContentNode, Dataset, Dashboard),
     ):
         previous_version = content_object.previous_version
-        if not previous_version:
-            return
-        previous_version.is_archived = True
-        previous_version.save(update_fields=["is_archived"])
+        if previous_version:
+            previous_version.is_archived = True
+            previous_version.save(update_fields=["is_archived"])
 
-        # For ContentNode, update all references to the new published version
-        # This ensures all references (children, KPIs, datasets, dashboards) are
-        # only linked to published ContentNode versions
-        if isinstance(content_object, ContentNode):
-            _update_all_content_node_references(previous_version, content_object)
+            # For ContentNode, update all references to the new published version
+            # This ensures all references (children, KPIs, datasets, dashboards) are
+            # only linked to published ContentNode versions
+            if isinstance(content_object, ContentNode):
+                _update_all_content_node_references(previous_version, content_object)
+
+    # Notify topic followers about the published content (even for first-time publishes)
+    _notify_topic_followers_on_publish(content_object)

@@ -21,7 +21,7 @@ flake8-plugin-utils==1.3.3
 flake8-pytest-style==2.0.0
 flake8-quotes==3.4.0
 flake8-rst-docstrings==0.3.0
-flake8_simplify>=0.22.0
+flake8_simplify>=0.25.0
 isort==5.13.2
 markdown-it-py==3.0.0
 mccabe==0.7.0

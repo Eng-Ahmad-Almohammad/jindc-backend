@@ -20,10 +20,12 @@ from .views import (
     StatisticsView,
     TopicAdminListCreateView,
     TopicAdminRetrieveUpdateDestroyView,
+    TopicFollowView,
     TopicMetadataAdminViewSet,
     TopicMetadataViewSet,
     TopicSubmitToWorkflowView,
     TopicViewSet,
+    UserTopicFollowsView,
 )
 
 # Create main router
@@ -132,4 +134,11 @@ urlpatterns = [
     path("tree-range/", ContentTreeRangeView.as_view(), name="content-tree-range"),
     # Statistics view
     path("statistics/", StatisticsView.as_view(), name="content-statistics"),
+    # Topic follow endpoints (authenticated)
+    path(
+        "topics/<str:topic_id>/follow/",
+        TopicFollowView.as_view(),
+        name="topic-follow",
+    ),
+    path("my-follows/", UserTopicFollowsView.as_view(), name="user-topic-follows"),
 ]

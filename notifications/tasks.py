@@ -77,3 +77,72 @@ def send_notification_batch_async(self: object, notification_ids: list[str]) -> 
     """Send a batch of notifications."""
     for notification_id in notification_ids:
         send_notification_async.delay(notification_id)
+
+
+@shared_task(bind=True, max_retries=3, ignore_result=True)
+def send_topic_follow_notifications_async(
+    self: object,
+    content_type_id: int,
+    object_id: str,
+    notification_type: str,
+    topic_ids: list[str],
+) -> None:
+    """Send notifications to topic followers when content is published.
+
+    Args:
+        self: The task instance
+        content_type_id: ContentType ID of the published content object
+        object_id: ID of the published content object
+        notification_type: Notification type string
+        topic_ids: List of topic IDs that should be notified
+    """
+    from django.contrib.contenttypes.models import ContentType
+
+    from content.models import ContentNode
+    from content.services import get_topic_followers
+    from notifications.services import create_bulk_notifications
+
+    try:
+        content_type = ContentType.objects.get(id=content_type_id)
+        content_object = content_type.get_object_for_this_type(id=object_id)
+    except (ContentType.DoesNotExist, content_type.model_class().DoesNotExist):
+        logger.warning(
+            "Content object not found: content_type_id=%s, object_id=%s",
+            content_type_id,
+            object_id,
+        )
+        return
+
+    # Get all unique followers across all topics
+    all_followers: set[object] = set()
+    for topic_id in topic_ids:
+        try:
+            topic = ContentNode.objects.get(id=topic_id, type="topic")
+            followers = get_topic_followers(topic)
+            all_followers.update(followers)
+        except ContentNode.DoesNotExist:
+            logger.warning("Topic not found: topic_id=%s", topic_id)
+            continue
+    if not all_followers:
+        logger.debug("No followers found for topics: %s", topic_ids)
+        return
+
+    # Build template context with content info
+    template_context = {
+        "content_object": content_object,
+        "topic_ids": topic_ids,
+    }
+    # Create bulk notifications
+    create_bulk_notifications(
+        users=list(all_followers),
+        notification_type=notification_type,
+        related_object=content_object,
+        template_context=template_context,
+    )
+
+    logger.info(
+        "Sent topic follow notifications: notification_type=%s, followers=%d, topics=%s",
+        notification_type,
+        len(all_followers),
+        topic_ids,
+    )

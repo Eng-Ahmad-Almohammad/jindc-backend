@@ -138,7 +138,6 @@ class RSAEncryption:
             return data
 
         if cls.is_encrypted(data):
-            print("data is encrypted")
             try:
                 return cls.decrypt(data)
             except Exception as e:
