@@ -195,6 +195,7 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
     children_hierarchy = serializers.SerializerMethodField()
     status = serializers.SerializerMethodField()
     created_by = serializers.SerializerMethodField()
+    is_following = serializers.SerializerMethodField()
 
     class Meta:
         """Meta options."""
@@ -218,6 +219,7 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
             "updated_at",
             "status",
             "created_by",
+            "is_following",
         ]
         read_only_fields = ["id", "created_at", "updated_at", "status"]
 
@@ -237,6 +239,22 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
         from workflow.models import WorkflowExecutionStatusChoices
 
         return obj.workflow_status or WorkflowExecutionStatusChoices.DRAFT
+
+    def get_is_following(
+        self: "ContentNodeDetailSerializer",
+        obj: ContentNode,
+    ) -> bool:
+        """Return True if the current user is following this topic."""
+        request = self.context.get("request")
+        print(request)
+        print(request.user)
+        print(request.user.is_authenticated)
+        print(obj.followers.filter(user=request.user).exists())
+        if not request or not request.user.is_authenticated:
+            return False
+        if obj.type != "topic":
+            return False
+        return obj.followers.filter(user=request.user).exists()
 
     def get_children_count(
         self: "ContentNodeDetailSerializer",

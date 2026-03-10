@@ -62,44 +62,20 @@ _LOGIN_LOCKOUT_SECONDS = 15 * 60
 class TokenObtainPairView(BaseTokenObtainPairView):
     """JWT login endpoint with temporary lockout on repeated failures."""
 
-    def post(
+    def _check_lockout(
         self: "TokenObtainPairView",
-        request: Request,
-        *args: object,
-        **kwargs: object,
-    ) -> Response:
-        """Handle login with temporary lockout after repeated failures.
+        lockout_key: str,
+    ) -> Response | None:
+        """Check if user is currently locked out.
 
-        Lockout behavior:
-        - After 5 failed attempts, user is blocked for 15 minutes
-        - Each new failed attempt during the block period renews the 15-minute block
-        - Only successful login resets the failure counter and lockout
+        Args:
+            lockout_key: Cache key for lockout status
+
+        Returns:
+            Response with 429 status if locked out, None otherwise
         """
-        username = (
-            (request.data.get("email") or request.data.get("username") or "")
-            .strip()
-            .lower()
-        )
-
-        if not username:
-            # No username provided, delegate to parent for proper validation error
-            return super().post(request, *args, **kwargs)
-
-        max_attempts = int(
-            getattr(settings, "LOGIN_MAX_FAILED_ATTEMPTS", _LOGIN_MAX_FAILED_ATTEMPTS),
-        )
-        lockout_seconds = int(
-            getattr(settings, "LOGIN_LOCKOUT_SECONDS", _LOGIN_LOCKOUT_SECONDS),
-        )
-
-        failures_key = f"login:failures:{username}"
-        lockout_key = f"login:lockout:{username}"
-
-        # Check if user is currently locked out
         locked_until = cache.get(lockout_key)
         is_locked_out = locked_until and locked_until > time.time()
-        # If already locked out, short‑circuit BEFORE attempting authentication.
-        # This ensures the client always sees a 429 while locked, instead of a 401 from SimpleJWT.
         if is_locked_out:
             retry_after = max(1, int(locked_until - time.time()))
             return Response(
@@ -118,97 +94,148 @@ class TokenObtainPairView(BaseTokenObtainPairView):
                 },
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
+        return None
 
-        # Authenticate user manually to check credentials
+    def _authenticate_user(
+        self: "TokenObtainPairView",
+        request: Request,
+        username: str,
+        password: str,
+    ) -> User | None:
+        """Authenticate user with fallback for unverified users.
+
+        Args:
+            request: HTTP request
+            username: Username/email
+            password: Password (may be encrypted)
+
+        Returns:
+            Authenticated User or None
+        """
         from django.contrib.auth import authenticate
 
         from identity.utils.encryption import RSAEncryption
 
-        password = request.data.get("password")
-        authenticated_user = None
-        if password:
-            # Decrypt password if encrypted
-            decrypted_password = RSAEncryption.decrypt_if_encrypted(password)
-            # Try to authenticate
-            authenticated_user = authenticate(
-                request=request._request if hasattr(request, "_request") else request,
-                username=username,
-                password=decrypted_password,
+        decrypted_password = RSAEncryption.decrypt_if_encrypted(password)
+        authenticated_user = authenticate(
+            request=request._request if hasattr(request, "_request") else request,
+            username=username,
+            password=decrypted_password,
+        )
+
+        # If authentication failed, check if it's because user is unverified
+        # Allow unverified users to proceed with OTP verification
+        if not authenticated_user:
+            try:
+                user = User.objects.get(email=username, is_active=True)
+                if user.check_password(decrypted_password):
+                    local_identity = IdentityProviderAccount.objects.filter(
+                        user=user,
+                        provider=ProvidersChoices.LOCAL,
+                        is_active=True,
+                    ).first()
+                    if local_identity:
+                        authenticated_user = user
+            except User.DoesNotExist:
+                pass
+
+        return authenticated_user
+
+    def _handle_successful_authentication(
+        self: "TokenObtainPairView",
+        authenticated_user: User,
+        failures_key: str,
+        lockout_key: str,
+    ) -> Response:
+        """Handle successful authentication by sending OTP.
+
+        Args:
+            authenticated_user: Authenticated user
+            failures_key: Cache key for failure count
+            lockout_key: Cache key for lockout status
+
+        Returns:
+            Response with OTP status
+        """
+        local_identity = IdentityProviderAccount.objects.filter(
+            user=authenticated_user,
+            provider=ProvidersChoices.LOCAL,
+            is_active=True,
+        ).first()
+
+        if not local_identity:
+            logger.warning(
+                "User %s authenticated but does not have LOCAL identity account. "
+                "Email/password login requires LOCAL provider.",
+                authenticated_user.email,
             )
-        # Handle successful authentication - send OTP instead of returning tokens
-        if authenticated_user:
-            # Verify that user has a LOCAL identity provider account
-            # Email/password login is only allowed for users with LOCAL provider
-            from identity.models import IdentityProviderAccount
+            return Response(
+                {
+                    "errors": [
+                        {
+                            "detail": _("Invalid email or password."),
+                            "code": "invalid_email_or_password",
+                        },
+                    ],
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
-            local_identity = IdentityProviderAccount.objects.filter(
-                user=authenticated_user,
-                provider=ProvidersChoices.LOCAL,
-                is_active=True,
-            ).first()
+        # Reset lockout on successful authentication
+        cache.delete(failures_key)
+        cache.delete(lockout_key)
 
-            if not local_identity:
-                # User authenticated but doesn't have LOCAL provider
-                # This shouldn't happen if LocalAuthenticationBackend is working correctly,
-                # but we check anyway for security
-                logger.warning(
-                    "User %s authenticated but does not have LOCAL identity account. "
-                    "Email/password login requires LOCAL provider.",
-                    username,
-                )
-                # Return generic error to avoid revealing user existence
-                return Response(
+        from identity.services import send_login_otp
+
+        otp_sent = send_login_otp(authenticated_user)
+
+        if otp_sent:
+            return Response(
+                {
+                    "message": _(
+                        "Authentication successful. Please check your email for the verification code.",
+                    ),
+                    "requires_otp": True,
+                    "email": authenticated_user.email,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        return Response(
+            {
+                "errors": [
                     {
-                        "errors": [
-                            {
-                                "detail": _(
-                                    "Invalid email or password.",
-                                ),
-                                "code": "invalid_email_or_password",
-                            },
-                        ],
-                    },
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-
-            # Reset lockout on successful authentication
-            cache.delete(failures_key)
-            cache.delete(lockout_key)
-
-            # Send login OTP
-            from identity.services import send_login_otp
-
-            otp_sent = send_login_otp(authenticated_user)
-
-            if otp_sent:
-                return Response(
-                    {
-                        "message": _(
-                            "Authentication successful. Please check your email for the verification code.",
+                        "detail": _(
+                            "Authentication successful but failed to send verification code. "
+                            "Please try again.",
                         ),
-                        "requires_otp": True,
-                        "email": authenticated_user.email,
+                        "code": "failed_to_send_verification_code",
                     },
-                    status=status.HTTP_200_OK,
-                )
-            else:
-                return Response(
-                    {
-                        "errors": [
-                            {
-                                "detail": _(
-                                    "Authentication successful but failed to send verification code. "
-                                    "Please try again.",
-                                ),
-                                "code": "failed_to_send_verification_code",
-                            },
-                        ],
-                    },
-                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                )
+                ],
+            },
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
 
-        # If we reach here, authentication failed (invalid email or password).
-        # Increment failure counter and apply lockout if threshold reached.
+    def _handle_failed_authentication(
+        self: "TokenObtainPairView",
+        username: str,
+        failures_key: str,
+        lockout_key: str,
+        max_attempts: int,
+        lockout_seconds: int,
+    ) -> Response:
+        """Handle failed authentication by incrementing failures and applying lockout.
+
+        Args:
+            username: Username/email
+            failures_key: Cache key for failure count
+            lockout_key: Cache key for lockout status
+            max_attempts: Maximum allowed failed attempts
+            lockout_seconds: Lockout duration in seconds
+
+        Returns:
+            Response with error status
+        """
         failures = int(cache.get(failures_key, 0)) + 1
         cache.set(failures_key, failures, timeout=lockout_seconds * 2)
 
@@ -232,19 +259,75 @@ class TokenObtainPairView(BaseTokenObtainPairView):
                 status=status.HTTP_429_TOO_MANY_REQUESTS,
             )
 
-        # Still under threshold -> return generic 401
         return Response(
             {
                 "errors": [
                     {
-                        "detail": _(
-                            "Invalid email or password.",
-                        ),
+                        "detail": _("Invalid email or password."),
                         "code": "invalid_email_or_password",
                     },
                 ],
             },
             status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    def post(
+        self: "TokenObtainPairView",
+        request: Request,
+        *args: object,
+        **kwargs: object,
+    ) -> Response:
+        """Handle login with temporary lockout after repeated failures.
+
+        Lockout behavior:
+        - After 5 failed attempts, user is blocked for 15 minutes
+        - Each new failed attempt during the block period renews the 15-minute block
+        - Only successful login resets the failure counter and lockout
+        """
+        username = (
+            (request.data.get("email") or request.data.get("username") or "")
+            .strip()
+            .lower()
+        )
+
+        if not username:
+            return super().post(request, *args, **kwargs)
+
+        max_attempts = int(
+            getattr(settings, "LOGIN_MAX_FAILED_ATTEMPTS", _LOGIN_MAX_FAILED_ATTEMPTS),
+        )
+        lockout_seconds = int(
+            getattr(settings, "LOGIN_LOCKOUT_SECONDS", _LOGIN_LOCKOUT_SECONDS),
+        )
+
+        failures_key = f"login:failures:{username}"
+        lockout_key = f"login:lockout:{username}"
+
+        # Check if user is currently locked out
+        lockout_response = self._check_lockout(lockout_key)
+        if lockout_response:
+            return lockout_response
+
+        # Authenticate user
+        password = request.data.get("password")
+        authenticated_user = None
+        if password:
+            authenticated_user = self._authenticate_user(request, username, password)
+
+        # Handle authentication result
+        if authenticated_user:
+            return self._handle_successful_authentication(
+                authenticated_user,
+                failures_key,
+                lockout_key,
+            )
+
+        return self._handle_failed_authentication(
+            username,
+            failures_key,
+            lockout_key,
+            max_attempts,
+            lockout_seconds,
         )
 
 
@@ -794,18 +877,18 @@ class VerifyOTPView(APIView):
                 )
 
         if purpose == OTPVerificationPurposeChoices.LOGIN:
-            # Login: user must be verified and have LOCAL provider
+            # Login: allow both verified and unverified users (unverified can verify via login OTP)
             try:
-                user = User.objects.get(email=email, is_active=True, is_verified=True)
+                user = User.objects.get(email=email, is_active=True)
             except User.DoesNotExist:
                 return None, Response(
                     {
                         "errors": [
                             {
                                 "detail": _(
-                                    "User not found or not verified.",
+                                    "User not found.",
                                 ),
-                                "code": "user_not_found_or_not_verified",
+                                "code": "user_not_found",
                             },
                         ],
                     },
@@ -813,7 +896,6 @@ class VerifyOTPView(APIView):
                 )
 
             # Verify user has LOCAL provider
-
             local_identity = IdentityProviderAccount.objects.filter(
                 user=user,
                 provider=ProvidersChoices.LOCAL,
@@ -1060,20 +1142,20 @@ class ResendOTPView(APIView):
         self: "ResendOTPView",
         email: str,
     ) -> tuple[User | None, Response | None]:
-        """Get user for LOGIN purpose (verified + LOCAL provider)."""
+        """Get user for LOGIN purpose (allow both verified and unverified + LOCAL provider)."""
         from identity.models import IdentityProviderAccount
 
         try:
-            user = User.objects.get(email=email, is_active=True, is_verified=True)
+            user = User.objects.get(email=email, is_active=True)
         except User.DoesNotExist:
             return None, Response(
                 {
                     "errors": [
                         {
                             "detail": _(
-                                "User not found or not verified.",
+                                "User not found.",
                             ),
-                            "code": "user_not_found_or_not_verified",
+                            "code": "user_not_found",
                         },
                     ],
                 },
@@ -1107,7 +1189,7 @@ class ResendOTPView(APIView):
         self: "ResendOTPView",
         email: str,
     ) -> tuple[User | None, Response | None]:
-        """Get user for PASSWORD_RESET purpose (LOCAL provider only).
+        """Get user for PASSWORD_RESET purpose (allow both verified and unverified + LOCAL provider).
 
         Returns:
             (user, None) if eligible, (None, None) otherwise to avoid leaking
@@ -1116,7 +1198,7 @@ class ResendOTPView(APIView):
         from identity.models import IdentityProviderAccount
 
         try:
-            user = User.objects.get(email=email, is_active=True, is_verified=True)
+            user = User.objects.get(email=email, is_active=True)
         except User.DoesNotExist:
             return None, None
 

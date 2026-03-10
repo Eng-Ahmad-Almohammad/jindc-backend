@@ -205,7 +205,8 @@ Retrieve a specific published topic by its ID. Returns the topic with its full h
     ],
     "status": "completed",
     "created_at": "2024-01-01T00:00:00Z",
-    "updated_at": "2024-01-01T00:00:00Z"
+    "updated_at": "2024-01-01T00:00:00Z",
+    "is_following": false
   }
 }
 ```
@@ -230,6 +231,7 @@ Retrieve a specific published topic by its ID. Returns the topic with its full h
 - `status`: String - Topic workflow status (always `"completed"` for published topics)
 - `created_at`: String - ISO 8601 datetime
 - `updated_at`: String - ISO 8601 datetime
+- `is_following`: Boolean - Whether the **current authenticated user** is following this topic. For unauthenticated requests or when the user does not follow the topic, this value is `false`.
 
 **Error Responses:**
 

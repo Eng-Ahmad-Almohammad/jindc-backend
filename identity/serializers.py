@@ -423,6 +423,9 @@ class ResendOTPSerializer(serializers.Serializer):
 class UserSerializer(serializers.ModelSerializer):
     """Serializer for User model."""
 
+    phone_country_code = serializers.SerializerMethodField()
+    phone_national_number = serializers.SerializerMethodField()
+
     class Meta:
         """Meta options."""
 
@@ -432,6 +435,8 @@ class UserSerializer(serializers.ModelSerializer):
             "email",
             "full_name",
             "phone_number",
+            "phone_country_code",
+            "phone_national_number",
             "identity_number",
             "birthdate",
             "is_active",
@@ -443,6 +448,26 @@ class UserSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
+
+    def get_phone_country_code(self: "UserSerializer", obj: User) -> int | None:
+        """Return the country calling code for the user's phone number (e.g. 962)."""
+        if not obj.phone_number:
+            return None
+        try:
+            parsed = phonenumbers.parse(obj.phone_number, None)
+            return str(parsed.country_code)
+        except phonenumbers.NumberParseException:
+            return None
+
+    def get_phone_national_number(self: "UserSerializer", obj: User) -> str | None:
+        """Return the national number without country code (e.g. 791234567)."""
+        if not obj.phone_number:
+            return None
+        try:
+            parsed = phonenumbers.parse(obj.phone_number, None)
+            return str(parsed.national_number)
+        except phonenumbers.NumberParseException:
+            return None
 
 
 class UpdatePhoneNumberSerializer(serializers.Serializer):
