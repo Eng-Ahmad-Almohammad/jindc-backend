@@ -39,6 +39,7 @@ When the active identity in the JWT is a **LOCAL** provider account, the endpoin
     "identity_number": "1234567890",
     "birthdate": "1990-01-01",
     "is_active": true,
+    "is_researcher": false,
     "created_at": "2024-01-01T00:00:00Z",
     "updated_at": "2024-01-01T00:00:00Z"
   }
@@ -56,6 +57,7 @@ When the active identity in the JWT is a **LOCAL** provider account, the endpoin
 - `identity_number`: String (nullable, read-only) – User's identity/national ID number  
 - `birthdate`: Date (read-only, `YYYY-MM-DD`) – User's date of birth  
 - `is_active`: Boolean (read-only) – Whether the user account is active  
+- `is_researcher`: Boolean (read-only) – Whether the user has a verified researcher capability (e.g. granted via researcher application)  
 - `created_at`: ISO 8601 datetime (read-only) – Account creation timestamp  
 - `updated_at`: ISO 8601 datetime (read-only) – Last update timestamp  
 
@@ -144,6 +146,7 @@ Content-Type: application/json
     "identity_number": "1234567890",
     "birthdate": "1990-01-01",
     "is_active": true,
+    "is_researcher": false,
     "created_at": "2024-01-01T00:00:00Z",
     "updated_at": "2024-01-02T12:34:56Z"
   }

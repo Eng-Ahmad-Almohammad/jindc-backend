@@ -12,7 +12,17 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from identity.models import IdentityProviderAccount, Permission, ProvidersChoices, Role, RolePermission, User, UserRole
+from identity.models import (
+    IdentityProviderAccount,
+    Permission,
+    ProvidersChoices,
+    PublicCapabilitiesChoices,
+    PublicCapability,
+    Role,
+    RolePermission,
+    User,
+    UserRole,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -425,6 +435,7 @@ class UserSerializer(serializers.ModelSerializer):
 
     phone_country_code = serializers.SerializerMethodField()
     phone_national_number = serializers.SerializerMethodField()
+    is_researcher = serializers.SerializerMethodField()
 
     class Meta:
         """Meta options."""
@@ -440,6 +451,7 @@ class UserSerializer(serializers.ModelSerializer):
             "identity_number",
             "birthdate",
             "is_active",
+            "is_researcher",
             "created_at",
             "updated_at",
         )
@@ -468,6 +480,14 @@ class UserSerializer(serializers.ModelSerializer):
             return str(parsed.national_number)
         except phonenumbers.NumberParseException:
             return None
+
+    def get_is_researcher(self: "UserSerializer", obj: User) -> bool:
+        """Return True if the user has a verified RESEARCHER public capability."""
+        return PublicCapability.objects.filter(
+            user=obj,
+            capability_code=PublicCapabilitiesChoices.RESEARCHER,
+            verified=True,
+        ).exists()
 
 
 class UpdatePhoneNumberSerializer(serializers.Serializer):

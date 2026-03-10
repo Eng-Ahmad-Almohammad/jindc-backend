@@ -56,8 +56,13 @@ class CalendarEventSerializer(serializers.ModelSerializer):
 
 class CalendarEventAdminSerializer(serializers.ModelSerializer):
     """Admin serializer for CalendarEvent (CRUD)."""
-    topic_detail = ContentNodeSimpleSerializer(read_only=True)
-    section_detail = ContentNodeSimpleSerializer(read_only=True, allow_null=True)
+
+    topic_detail = ContentNodeSimpleSerializer(read_only=True, source="topic")
+    section_detail = ContentNodeSimpleSerializer(
+        read_only=True,
+        allow_null=True,
+        source="section",
+    )
 
     class Meta:
         """Meta options."""

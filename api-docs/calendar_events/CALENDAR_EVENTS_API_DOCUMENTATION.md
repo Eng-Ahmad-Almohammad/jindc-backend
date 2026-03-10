@@ -518,6 +518,12 @@ Create a new calendar event.
     "name_en": "Agriculture Calendar",
     "topic": "01JDQK0001TOPIC0000000001",
     "section": null,
+    "topic_detail": {
+      "id": "01JDQK0001TOPIC0000000001",
+      "name_ar": "التركيبة السكانية",
+      "name_en": "Demographics"
+    },
+    "section_detail": null,
     "description_ar": "اصدار الجدول المتعلق بالزراعة",
     "description_en": "Release of agriculture calendar",
     "place_ar": "عمان",
@@ -530,6 +536,8 @@ Create a new calendar event.
   }
 }
 ```
+
+Create and update responses include **`topic_detail`** and **`section_detail`**: read-only objects with `id`, `name_ar`, and `name_en` for the linked topic and section (or `null` for `section_detail` when no section is set).
 
 **Error Responses:**
 
@@ -692,6 +700,12 @@ Same as Create endpoint - all field validation rules apply.
     "name_en": "Agriculture Calendar",
     "topic": "01JDQK0001TOPIC0000000001",
     "section": null,
+    "topic_detail": {
+      "id": "01JDQK0001TOPIC0000000001",
+      "name_ar": "التركيبة السكانية",
+      "name_en": "Demographics"
+    },
+    "section_detail": null,
     "description_ar": "اصدار الجدول المتعلق بالزراعة المحدث",
     "description_en": "Updated release of agriculture calendar",
     "place_ar": "عمان",
@@ -1320,7 +1334,7 @@ fetch(`/api/v1/calendar/events/?from_date=${fromDate}&to_date=${toDate}&recurren
 
 19. **Nested Objects**: 
    - **GET endpoints** (both public and admin): Return `topic` and `section` as nested objects with `id`, `name_ar`, and `name_en` fields
-   - **POST/PUT/PATCH endpoints** (admin only): Accept `topic` and `section` as their respective ULIDs (strings)
+   - **POST/PUT/PATCH endpoints** (admin only): Accept `topic` and `section` as their respective ULIDs (strings); responses include `topic_detail` and `section_detail` with the same shape (`id`, `name_ar`, `name_en`) for the linked topic and section
 
 20. **Asynchronous File Deletion**: 
    - Image deletion happens asynchronously using Celery tasks
