@@ -40,6 +40,7 @@ urlpatterns = [
     ),
     path("api/v1/workflow/", include("workflow.urls")),
     path("api/v1/notifications/", include("notifications.urls")),
+    path("api/v1/applications/", include("applications.urls")),
     # Storage proxy for MinIO files
     path("", include("storage_utils.urls")),
     path("health/", views.health_check, name="health_check"),

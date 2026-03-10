@@ -189,7 +189,6 @@ def submit_content_to_workflow(  # noqa: C901
         str(content_object.id),
     )
     content_type = ContentType.objects.get_for_model(content_object.__class__)
-    print("existing_instance", existing_instance)
     # Check if existing instance is in submitter step (can be resubmitted)
     if existing_instance:
         if (
@@ -467,7 +466,10 @@ def claim_workflow_item(
         workflow_instance.current_step
         and workflow_instance.current_step.is_submitter_step
     ):
-        if workflow_instance.submitted_by_id != user.id:
+        if (
+            workflow_instance.submitted_by_id
+            and workflow_instance.submitted_by_id != user.id
+        ):
             raise ValidationError(
                 _("Only the submitter can claim this item."),
                 code="not_submitter",
@@ -758,15 +760,31 @@ def take_workflow_action(
                 metadata={"workflow_status": workflow_instance.status},
             )
         elif action_execution.action_status == ActionStatusChoices.REJECTED:
+            # Rejection: close the application with REJECTED status
             workflow_instance.status = WorkflowExecutionStatusChoices.REJECTED
             workflow_instance.completed_at = timezone.now()
             workflow_instance.reset_assignment()
             workflow_instance.save()
+
+            # Create audit log
+            WorkflowAudit.objects.create(
+                workflow_instance=workflow_instance,
+                action_type=ActionAuditTypeChoices.STATUS_CHANGED,
+                actor=user,
+                target_step=current_execution,
+                data_before={"status": WorkflowExecutionStatusChoices.ACTIVE},
+                data_after={"status": WorkflowExecutionStatusChoices.REJECTED},
+                notes=notes or "",
+            )
+
             _create_workflow_notification(
                 user=workflow_instance.submitted_by,
                 notification_type=NotificationType.WORKFLOW_REJECTED,
                 workflow_instance=workflow_instance,
-                metadata={"workflow_status": workflow_instance.status},
+                metadata={
+                    "workflow_status": workflow_instance.status,
+                    "notes": notes or "",
+                },
             )
         else:
             workflow_instance.status = WorkflowExecutionStatusChoices.CANCELLED
@@ -1620,6 +1638,8 @@ def _notify_topic_followers_on_publish(content_object: Any) -> None:
 
 def publish_content_version(content_object: Any) -> None:
     """Archive previous version when a new version is approved and notify topic followers."""
+    from applications.models import ResearcherApplication
+
     if isinstance(
         content_object,
         (KPI, KPIWithTrends, ContentNode, Dataset, Dashboard),
@@ -1635,5 +1655,22 @@ def publish_content_version(content_object: Any) -> None:
             if isinstance(content_object, ContentNode):
                 _update_all_content_node_references(previous_version, content_object)
 
+    # Handle researcher application completion: grant RESEARCHER capability
+    if isinstance(content_object, ResearcherApplication):
+        _grant_researcher_capability(content_object)
+        return
+
     # Notify topic followers about the published content (even for first-time publishes)
     _notify_topic_followers_on_publish(content_object)
+
+
+def _grant_researcher_capability(application: Any) -> None:
+    """Grant RESEARCHER capability to the user when application is approved."""
+    from identity.models import PublicCapabilitiesChoices, PublicCapability
+
+    PublicCapability.objects.update_or_create(
+        user=application.user,
+        capability_code=PublicCapabilitiesChoices.RESEARCHER,
+        defaults={"verified": True},
+    )
+    # Note: Application status is derived from workflow instance, not stored on model

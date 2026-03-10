@@ -490,6 +490,11 @@ class WorkflowReviewDetailSerializer(serializers.ModelSerializer):
 
             return ContentNodeDetailSerializer(content).data
 
+        elif content_type == "researcherapplication":
+            from applications.serializers import ResearcherApplicationDetailSerializer
+
+            return ResearcherApplicationDetailSerializer(content).data
+
         # Fallback for unknown types
         return {"id": str(content.id), "type": content_type}
 

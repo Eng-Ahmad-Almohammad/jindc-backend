@@ -163,6 +163,23 @@ def help_center_media_upload_path(instance: models.Model, filename: str) -> str:
     return generate_unique_filename(instance, filename, "help_center/media")
 
 
+def researcher_proof_upload_path(instance: models.Model, filename: str) -> str:
+    """Generate upload path for researcher application proof documents.
+
+    Args:
+        instance: Model instance.
+        filename: Original filename.
+
+    Returns:
+        Unique file path.
+    """
+    return generate_unique_filename(
+        instance,
+        filename,
+        "applications/researcher_proofs",
+    )
+
+
 def calendar_event_image_upload_path(instance: models.Model, filename: str) -> str:
     """Generate upload path for calendar event images.
 

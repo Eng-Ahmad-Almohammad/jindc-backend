@@ -134,16 +134,19 @@ Relevant definitions:
 
 | Model             | Field         | Type | `on_delete` | Effect when `User` is deleted |
 |-------------------|---------------|------|------------|--------------------------------|
-| `WorkflowInstance`| `submitted_by`| FK   | PROTECT    | **Prevents** deleting the user while instances exist |
+| `WorkflowInstance`| `submitted_by`| FK   | SET_NULL   | Workflow instance remains; `submitted_by` becomes `NULL` |
 | `WorkflowInstance`| `assigned_to` | FK   | PROTECT    | **Prevents** deleting the user while assigned instances exist |
 | `StepExecution`   | `assigned_to` | FK   | PROTECT    | **Prevents** deleting the user while step executions reference them |
 | `WorkflowAudit`   | `actor`       | FK   | SET_NULL   | Audit log remains; `actor` becomes `NULL` |
 
 ### 6.2 Notes
 
-- `PROTECT` on `submitted_by` and `assigned_to` enforces strong governance:
-  deleting a user who still owns/handles workflow items is not allowed until
-  those items are reassigned or otherwise cleaned up.
+- `SET_NULL` on `submitted_by` allows users (especially citizens) to delete their accounts
+  while preserving workflow instances for audit purposes. The workflow instance and all
+  application data remain intact, but the user reference is set to NULL.
+- `PROTECT` on `assigned_to` enforces strong governance for employees currently assigned
+  to review items: deleting a user who is actively assigned to workflow items is not
+  allowed until those items are reassigned or otherwise cleaned up.
 - `WorkflowAudit` keeps the log entry but can drop the direct user reference,
   which is acceptable from a data integrity standpoint.
 
@@ -190,6 +193,7 @@ Kept but detached from the user:
 - `ContentNode.created_by`
 - `KPI.created_by`, `GovernorateKPI.created_by`, `KPIWithTrends.created_by`
 - `Dataset.created_by`, `Dashboard.created_by`
+- `WorkflowInstance.submitted_by`
 - `WorkflowAudit.actor`
 - `Feedback.employee`
 
@@ -197,7 +201,6 @@ Kept but detached from the user:
 
 These relations **prevent deleting a `User`** while rows still reference them:
 
-- `WorkflowInstance.submitted_by`
 - `WorkflowInstance.assigned_to`
 - `StepExecution.assigned_to`
 
@@ -222,4 +225,3 @@ Given the current design (hard delete in `delete_user_account`):
   - Re-assignment or archival of workflow instances before deleting key employees.
   - Clear UX to inform users that deletion is permanent and what data remains
     only in aggregated or audit form.
-

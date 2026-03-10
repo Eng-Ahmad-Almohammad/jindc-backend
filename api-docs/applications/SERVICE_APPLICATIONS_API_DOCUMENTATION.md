@@ -1,0 +1,536 @@
+# Service Applications API Documentation
+
+This document describes the Service Applications API endpoints and their validation rules. Use this as a reference for frontend validation implementation.
+
+## Base URL
+
+All endpoints are under `/api/v1/applications/` (exact base path may vary based on your Django URL configuration).
+
+## Response Format
+
+All API responses are wrapped by middleware in the following format:
+
+**Success Response (2xx status codes):**
+
+```json
+{
+  "success": true,
+  "data": { ... }
+}
+```
+
+**Error Response (4xx/5xx status codes):**
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error" | "client_error" | "server_error",
+    "errors": [
+      {
+        "attr": "field_name",
+        "code": "error_code",
+        "detail": "Error message"
+      }
+    ]
+  }
+}
+```
+
+The error format follows DRF Standardized Errors handler structure.
+
+---
+
+## Authentication Overview
+
+**Access:**
+- **GET** `/applications/` - Requires authentication with JWT token and `CITIZEN` access context
+- **POST** `/applications/` - Requires authentication with JWT token and `CITIZEN` access context
+- **GET** `/applications/<pk>/` - Requires authentication with JWT token and `CITIZEN` access context
+
+**Security:**
+- Users can only list and retrieve their own applications (filtered by `user=request.user`)
+- Creating an application automatically associates it with the authenticated user
+
+---
+
+## Service Applications Endpoints
+
+### 1. List Service Applications
+
+**GET** `/applications/`
+
+**Authentication:** Required (JWT token)
+
+**Access Context:** `CITIZEN` required
+
+Retrieve all researcher (service) applications for the current user. Returns a paginated list ordered by creation date (newest first).
+
+**Query Parameters:**
+
+#### Pagination Parameters:
+
+- `limit` (Integer, optional)
+  - Maximum number of results to return
+  - Default: Determined by pagination class settings
+  - Must be positive integer (> 0)
+
+- `offset` (Integer, optional)
+  - Number of results to skip before starting to return results
+  - Default: `0`
+  - Must be non-negative integer (>= 0)
+
+#### Filter Parameters:
+
+- `status` (String, optional)
+  - Filter by workflow status
+  - Valid values: `draft`, `submitted`, `active`, `paused`, `completed`, `cancelled`, `rejected`, `failed`, `archived`
+  - Example: `?status=submitted`
+
+- `application_number` (String, optional)
+  - Filter by application number (partial match, case-insensitive)
+  - Example: `?application_number=202603`
+
+- `created_after` (DateTime, optional)
+  - Filter applications created on or after this date
+  - Format: ISO 8601 datetime string
+  - Example: `?created_after=2026-01-01T00:00:00Z`
+
+- `created_before` (DateTime, optional)
+  - Filter applications created on or before this date
+  - Format: ISO 8601 datetime string
+  - Example: `?created_before=2026-12-31T23:59:59Z`
+
+- `search` (String, optional)
+  - Search in reason text and application number (case-insensitive partial match)
+  - Example: `?search=researcher`
+
+**Example Requests:**
+
+- `GET /applications/` - Get first page (default limit)
+- `GET /applications/?limit=10&offset=0` - Get first 10 applications
+- `GET /applications/?status=submitted` - Get only submitted applications
+- `GET /applications/?search=capability` - Search in reason and application number
+- `GET /applications/?application_number=2026030001` - Filter by application number
+- `GET /applications/?created_after=2026-01-01T00:00:00Z&limit=20` - Combine filters with pagination
+
+**Response (200 OK) - With records:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "count": 5,
+    "next": "http://example.com/api/v1/applications/?limit=10&offset=10",
+    "previous": null,
+    "results": [
+      {
+        "id": "01JDQKAPP0000000001",
+        "application_number": "2026030001",
+        "status": "submitted",
+        "reason": "I am a researcher and need access to researcher capabilities.",
+        "terms_accepted": true,
+        "proof_document": "http://example.com/media/applications/researcher_proofs/certificate--uuid.pdf",
+        "created_at": "2026-03-01T10:00:00Z",
+        "updated_at": "2026-03-01T10:00:00Z"
+      }
+    ]
+  }
+}
+```
+
+**Response (200 OK) - No records:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "count": 0,
+    "next": null,
+    "previous": null,
+    "results": []
+  }
+}
+```
+
+**Field Descriptions:**
+
+- `id`: String (ULID) - Unique identifier for the application
+- `application_number`: String - Auto-generated application number (format: yyyymm0001)
+- `status`: String or null - Workflow status from linked WorkflowInstance (`draft`, `submitted`, `active`, `paused`, `completed`, `cancelled`, `rejected`, `failed`, `archived`), or null if no workflow yet
+- `reason`: String - Reason for requesting researcher capabilities
+- `terms_accepted`: Boolean - Whether the user accepted the service terms
+- `proof_document`: String - URL to the uploaded proof document (e.g. certificate, ID)
+- `created_at`: String - ISO 8601 datetime (read-only)
+- `updated_at`: String - ISO 8601 datetime (read-only)
+
+**Error Responses:**
+
+#### 401 Unauthorized - Missing or invalid authentication:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "authentication_failed",
+        "detail": "Authentication credentials were not provided."
+      }
+    ]
+  }
+}
+```
+
+#### 403 Forbidden - Wrong access context (e.g. EMPLOYEE instead of CITIZEN):
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "permission_denied",
+        "detail": "You do not have permission to perform this action."
+      }
+    ]
+  }
+}
+```
+
+---
+
+### 2. Create Researcher Application
+
+**POST** `/applications/`
+
+**Authentication:** Required (JWT token)
+
+**Access Context:** `CITIZEN` required
+
+Create a new researcher capability application. On success, the application is automatically submitted to the workflow. The response returns the full application detail (same shape as the detail endpoint).
+
+**Request Body (multipart/form-data for file upload):**
+
+```json
+{
+  "reason": "I am a researcher and need access to researcher capabilities.",
+  "terms_accepted": true,
+  "proof_document": "<file>",
+  "service_instruction": "01JDQKSI0000000001"
+}
+```
+
+**Validation Rules:**
+
+#### Required Fields:
+
+- `reason` (String)
+  - Required
+  - Text reason for requesting researcher capabilities
+  - Error codes:
+    - `required`: "This field is required."
+
+- `terms_accepted` (Boolean)
+  - Required, must be `true`
+  - User must accept the service terms to submit
+  - Error codes:
+    - `required`: "This field is required."
+    - Validation error: "You must accept the service terms to submit an application."
+
+- `proof_document` (File)
+  - Required
+  - Document or image proving the user is a researcher (e.g. certificate, ID card)
+  - Maximum size: 5MB
+  - Allowed types: PDF
+  - Error codes:
+    - `required`: "This field is required."
+    - `max_file_size`: Message when file exceeds 5MB.
+    - `invalid_mime_type`: Message when file type is not allowed (PDF only).
+
+- `service_instruction` (String, ULID)
+  - Required
+  - Must be a ServiceInstruction for the "Transfer to Researcher" service
+  - Error codes:
+    - `required`: "Service instruction is required."
+    - `invalid`: "Service instruction must be for the Transfer to Researcher service."
+    - `does_not_exist`: "Invalid pk \"{value}\" - object does not exist."
+
+#### Business Validation (whole request):
+
+- User must not already have the verified RESEARCHER capability; otherwise error with `detail` and code in `errors`.
+- User must not have an active researcher application (draft, submitted, active, or paused); otherwise error: "You already have an active researcher application. Please wait for it to be processed before submitting a new one."
+
+#### Read-Only Fields (Cannot be set in request):
+
+- `id` - Application identifier (automatically generated)
+- `application_number` - Auto-generated on save
+- `status` - Set by workflow
+- `created_at`, `updated_at` - Automatically set
+
+**Response (201 Created):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "01JDQKAPP0000000001",
+    "application_number": "2026030001",
+    "status": "submitted",
+    "reason": "I am a researcher and need access to researcher capabilities.",
+    "terms_accepted": true,
+    "proof_document": "http://example.com/media/applications/researcher_proofs/certificate--uuid.pdf",
+    "service_instruction": "01JDQKSI0000000001",
+    "service_instruction_text_en": "Transfer to Researcher terms...",
+    "service_instruction_text_ar": "شروط التحويل إلى باحث...",
+    "created_at": "2026-03-01T10:00:00Z",
+    "updated_at": "2026-03-01T10:00:00Z"
+  }
+}
+```
+
+**Error Responses:**
+
+#### 400 Bad Request - Validation Error (e.g. terms not accepted, invalid service instruction):
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": "terms_accepted",
+        "code": "invalid",
+        "detail": "You must accept the service terms to submit an application."
+      }
+    ]
+  }
+}
+```
+
+#### 400 Bad Request - Already has researcher capability:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "invalid",
+        "detail": "You already have the researcher capability. You cannot submit a new application."
+      }
+    ]
+  }
+}
+```
+
+#### 400 Bad Request - Active application exists:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "invalid",
+        "detail": "You already have an active researcher application. Please wait for it to be processed before submitting a new one."
+      }
+    ]
+  }
+}
+```
+
+---
+
+### 3. Retrieve Service Application Detail
+
+**GET** `/applications/<pk>/`
+
+**Authentication:** Required (JWT token)
+
+**Access Context:** `CITIZEN` required
+
+**Path Parameters:**
+
+- `pk` (String, ULID) - The unique identifier of the application
+
+Retrieve a specific service application by ID. Only applications belonging to the current user are accessible.
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "01JDQKAPP0000000001",
+    "application_number": "2026030001",
+    "status": "submitted",
+    "reason": "I am a researcher and need access to researcher capabilities.",
+    "terms_accepted": true,
+    "proof_document": "http://example.com/media/applications/researcher_proofs/certificate--uuid.pdf",
+    "service_instruction": "01JDQKSI0000000001",
+    "service_instruction_text_en": "Transfer to Researcher terms...",
+    "service_instruction_text_ar": "شروط التحويل إلى باحث...",
+    "created_at": "2026-03-01T10:00:00Z",
+    "updated_at": "2026-03-01T10:00:00Z"
+  }
+}
+```
+
+**Field Descriptions:**
+
+- Same as list/detail fields above; detail additionally includes:
+- `service_instruction`: String (ULID) - ID of the accepted service instruction
+- `service_instruction_text_en`: String - Service instruction text in English (read-only)
+- `service_instruction_text_ar`: String - Service instruction text in Arabic (read-only)
+
+**Error Responses:**
+
+#### 404 Not Found - Application does not exist or does not belong to current user:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "not_found",
+        "detail": "Not found."
+      }
+    ]
+  }
+}
+```
+
+#### 401 Unauthorized / 403 Forbidden:
+
+Same as list endpoint.
+
+---
+
+## Example Use Cases
+
+### 1. List My Applications with Pagination
+
+```javascript
+fetch("/api/v1/applications/?limit=10&offset=0", {
+  headers: {
+    Authorization: `Bearer ${token}`,
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log(`Total applications: ${data.data.count}`);
+      data.data.results.forEach((app) => {
+        console.log(`${app.application_number} - ${app.status}`);
+      });
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+### 2. Filter by Status and Search
+
+```javascript
+fetch("/api/v1/applications/?status=submitted&search=researcher", {
+  headers: {
+    Authorization: `Bearer ${token}`,
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Filtered applications:", data.data.results);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+### 3. Create Researcher Application
+
+```javascript
+const formData = new FormData();
+formData.append("reason", "I am a researcher and need access to researcher capabilities.");
+formData.append("terms_accepted", "true");
+formData.append("proof_document", proofFile); // File object (PDF)
+formData.append("service_instruction", "01JDQKSI0000000001");
+
+fetch("/api/v1/applications/", {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${token}`,
+  },
+  body: formData,
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Application created:", data.data);
+      console.log("Application number:", data.data.application_number);
+      console.log("Status:", data.data.status);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+### 4. Retrieve Application Detail
+
+```javascript
+const applicationId = "01JDQKAPP0000000001";
+fetch(`/api/v1/applications/${applicationId}/`, {
+  headers: {
+    Authorization: `Bearer ${token}`,
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Application:", data.data);
+      console.log("Service instruction (EN):", data.data.service_instruction_text_en);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+---
+
+## Notes
+
+1. **Access Context**: All endpoints require `CITIZEN` access context. Users with only `EMPLOYEE` context cannot access these endpoints.
+
+2. **Ownership**: Users can only list and retrieve their own applications. The backend filters by `user=request.user`.
+
+3. **Workflow**: Creating an application automatically submits it to the configured workflow for researcher applications. The `status` field reflects the linked WorkflowInstance status.
+
+4. **Proof Document**: 
+   - Required on create
+   - Allowed type: PDF only; max size 5MB
+   - Use `multipart/form-data` when creating an application with a file
+
+5. **Service Instruction**: Must reference a ServiceInstruction that belongs to the "Transfer to Researcher" service. Typically obtained from a CMS/service-instructions endpoint.
+
+6. **One Active Application**: A user cannot submit a new researcher application while they have one in draft, submitted, active, or paused. They must wait for it to be completed, cancelled, or rejected.
+
+7. **Researcher Capability**: If the user already has the verified RESEARCHER capability, they cannot submit a new application.
+
+8. **Response Format**: All responses are wrapped by middleware: success `{success: true, data: ...}`, error `{success: false, error: ...}`.
+
+9. **Pagination**: List uses limit/offset pagination with `count`, `next`, `previous`, and `results`.
+
+10. **ID Format**: Application IDs are ULIDs. `application_number` is a human-readable string (e.g. `2026030001`).
