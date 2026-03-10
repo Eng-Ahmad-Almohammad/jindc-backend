@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: JINDC Backend\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-03-05 14:27+0300\n"
+"POT-Creation-Date: 2026-03-10 11:50+0300\n"
 "PO-Revision-Date: 2026-02-02 16:25+0300\n"
 "Last-Translator: JINDC Team\n"
 "Language-Team: Arabic <ar@jindc.org>\n"
@@ -16,6 +16,124 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 "
 "&& n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
+
+#: applications/filters.py:22 cms/feedback/models.py:56 identity/admin.py:249
+#: identity/admin.py:325 kpi/models.py:250 kpi/models.py:300
+msgid "Status"
+msgstr "الحالة"
+
+#: applications/filters.py:23
+msgid "Filter by application workflow status"
+msgstr "تصفية حسب حالة سير العمل للطلب"
+
+#: applications/filters.py:28 applications/models.py:21
+msgid "Application Number"
+msgstr "رقم الطلب"
+
+#: applications/filters.py:29
+msgid "Filter by application number (partial match)"
+msgstr "تصفية حسب رقم الطلب (مطابقة جزئية)"
+
+#: applications/filters.py:34
+msgid "Created After"
+msgstr "أنشئ بعد"
+
+#: applications/filters.py:35
+msgid "Filter applications created on or after this date"
+msgstr "تصفية الطلبات المنشأة في أو بعد هذا التاريخ"
+
+#: applications/filters.py:40
+msgid "Created Before"
+msgstr "أنشئ قبل"
+
+#: applications/filters.py:41
+msgid "Filter applications created on or before this date"
+msgstr "تصفية الطلبات المنشأة في أو قبل هذا التاريخ"
+
+#: applications/filters.py:45
+msgid "Search"
+msgstr "بحث"
+
+#: applications/filters.py:46
+msgid "Search in reason text and application number"
+msgstr "البحث في نص السبب ورقم الطلب"
+
+#: applications/models.py:25
+msgid "Auto-generated application number in format yyyymm0001"
+msgstr "رقم الطلب المُنشأ تلقائياً بصيغة yyyymm0001"
+
+#: applications/models.py:81 content/models.py:222 identity/models.py:131
+#: identity/models.py:168 identity/models.py:337 identity/models.py:433
+msgid "User"
+msgstr "المستخدم"
+
+#: applications/models.py:84
+msgid "Reason for Request"
+msgstr "سبب الطلب"
+
+#: applications/models.py:85
+msgid "Reason for requesting researcher capabilities"
+msgstr "سبب طلب صلاحيات الباحث"
+
+#: applications/models.py:88
+msgid "Terms Accepted"
+msgstr "تم قبول الشروط"
+
+#: applications/models.py:92
+msgid "Proof Document"
+msgstr "مستند الإثبات"
+
+#: applications/models.py:95
+msgid ""
+"Document or image proving the user is a researcher (e.g. certificate, ID "
+"card)"
+msgstr "مستند أو صورة تثبت أن المستخدم باحث (مثل شهادة، بطاقة هوية)"
+
+#: applications/models.py:102
+msgid "Service instruction terms that were accepted"
+msgstr "تعليمات الخدمة التي تم قبولها"
+
+#: applications/models.py:103 cms/service_instructions/models.py:45
+msgid "Service Instruction"
+msgstr "تعليمات الخدمة"
+
+#: applications/models.py:122 workflow/models.py:610
+msgid "Researcher Application"
+msgstr "طلب باحث"
+
+#: applications/models.py:123
+msgid "Researcher Applications"
+msgstr "طلبات الباحث"
+
+#: applications/serializers.py:19
+msgid "Whether the user has accepted the service terms."
+msgstr "ما إذا كان المستخدم قد قبل شروط الخدمة."
+
+#: applications/serializers.py:40
+msgid "You must accept the service terms to submit an application."
+msgstr "يجب عليك قبول شروط الخدمة لتقديم الطلب."
+
+#: applications/serializers.py:69
+msgid "Service instruction is required."
+msgstr "تعليمات الخدمة مطلوبة."
+
+#: applications/serializers.py:74
+msgid "Service instruction must be for the Transfer to Researcher service."
+msgstr "يجب أن تكون تعليمات الخدمة لخدمة التحويل إلى باحث."
+
+#: applications/serializers.py:96
+msgid ""
+"You already have the researcher capability. You cannot submit a new "
+"application."
+msgstr "لديك بالفعل صلاحية الباحث. لا يمكنك تقديم طلب جديد."
+
+#: applications/serializers.py:125
+msgid ""
+"You already have an active researcher application. Please wait for it to be "
+"processed before submitting a new one."
+msgstr ""
+"لديك بالفعل طلب باحث قيد المعالجة. يرجى الانتظار حتى يتم البت فيه قبل تقديم "
+"طلب جديد."
 
 #: calendar_events/models.py:17
 msgid "No Repeat"
@@ -442,11 +560,6 @@ msgstr "رقم المرجع"
 msgid "Customer-friendly ticket number (e.g., 2025-001)"
 msgstr "رقم التذكرة الصديق للعميل (مثال: 2025-001)"
 
-#: cms/feedback/models.py:56 identity/admin.py:249 identity/admin.py:325
-#: kpi/models.py:250 kpi/models.py:300
-msgid "Status"
-msgstr "الحالة"
-
 #: cms/feedback/models.py:67
 msgid "Employee"
 msgstr "الموظف"
@@ -615,10 +728,6 @@ msgstr "النص (إنجليزي)"
 msgid "Instruction text in English"
 msgstr "نص التعليمات بالإنجليزية"
 
-#: cms/service_instructions/models.py:45
-msgid "Service Instruction"
-msgstr "تعليمات الخدمة"
-
 #: cms/service_instructions/models.py:46
 msgid "Service Instructions"
 msgstr "تعليمات الخدمات"
@@ -728,15 +837,15 @@ msgstr "معلومات السكان"
 msgid "Relationships"
 msgstr "العلاقات"
 
-#: content/models.py:22 content/models.py:229 workflow/models.py:602
+#: content/models.py:22 content/models.py:229 workflow/models.py:607
 msgid "Topic"
 msgstr "الموضوع"
 
-#: content/models.py:23 workflow/models.py:603
+#: content/models.py:23 workflow/models.py:608
 msgid "Section"
 msgstr "القسم"
 
-#: content/models.py:24 workflow/models.py:604
+#: content/models.py:24 workflow/models.py:609
 msgid "Folder"
 msgstr "المجلد"
 
@@ -780,11 +889,6 @@ msgstr "بيانات الموضوع الوصفية"
 #: content/models.py:207 content/models.py:208
 msgid "Section Metadata"
 msgstr "بيانات القسم الوصفية"
-
-#: content/models.py:222 identity/models.py:131 identity/models.py:168
-#: identity/models.py:337 identity/models.py:433
-msgid "User"
-msgstr "المستخدم"
 
 #: content/models.py:235
 msgid "Topic Follow"
@@ -1569,7 +1673,36 @@ msgstr "سياق الدور الأصلي مطلوب"
 msgid "Role with name '%(name)s' already exists."
 msgstr "الدور بالاسم '%(name)s' موجود بالفعل."
 
-#: identity/views.py:109
+#: identity/services.py:118 identity/services.py:179 identity/services.py:275
+msgid "Invalid or expired verification code."
+msgstr "رمز التحقق غير صالح أو منتهي الصلاحية."
+
+#: identity/services.py:177
+msgid "Login OTP verified successfully."
+msgstr "تم التحقق من رمز الدخول بنجاح."
+
+#: identity/services.py:202
+msgid ""
+"A valid OTP code has already been sent. Please check your email or wait for "
+"it to expire before requesting a new one."
+msgstr ""
+"تم إرسال رمز تحقق صالح بالفعل. يرجى التحقق من بريدك الإلكتروني أو الانتظار "
+"حتى انتهاء صلاحيته قبل طلب رمز جديد."
+
+#: identity/services.py:215
+#, python-brace-format
+msgid "OTP resend for {purpose} is not implemented."
+msgstr "إعادة إرسال رمز OTP لغرض {purpose} غير مُنفَّذة بعد."
+
+#: identity/services.py:218 identity/views.py:1188
+msgid "OTP sent successfully to your email."
+msgstr "تم إرسال رمز التحقق OTP إلى بريدك الإلكتروني بنجاح."
+
+#: identity/services.py:220
+msgid "Failed to send OTP. Please try again later."
+msgstr "فشل في إرسال رمز OTP. يرجى المحاولة مرة أخرى لاحقاً."
+
+#: identity/views.py:110
 #, python-format
 msgid ""
 "Too many failed login attempts. Please try again later. Retry after "
@@ -1578,23 +1711,23 @@ msgstr ""
 "عدد كبير من محاولات تسجيل الدخول الفاشلة. يرجى المحاولة مرة أخرى لاحقاً بعد "
 "%(seconds)s ثانية."
 
-#: identity/views.py:164 identity/views.py:240
+#: identity/views.py:165 identity/views.py:241
 msgid "Invalid email or password."
 msgstr "البريد الإلكتروني أو كلمة المرور غير صحيحة."
 
-#: identity/views.py:186
+#: identity/views.py:187
 msgid ""
 "Authentication successful. Please check your email for the verification code."
 msgstr ""
 "تمت المصادقة بنجاح. يرجى التحقق من بريدك الإلكتروني للحصول على رمز التحقق."
 
-#: identity/views.py:199
+#: identity/views.py:200
 msgid ""
 "Authentication successful but failed to send verification code. Please try "
 "again."
 msgstr "تمت المصادقة بنجاح ولكن فشل إرسال رمز التحقق. يرجى المحاولة مرة أخرى."
 
-#: identity/views.py:222
+#: identity/views.py:223
 #, python-format
 msgid ""
 "Too many failed login attempts. Please try again later after %(seconds)s "
@@ -1603,84 +1736,88 @@ msgstr ""
 "عدد كبير من محاولات تسجيل الدخول الفاشلة. يرجى المحاولة مرة أخرى لاحقاً بعد "
 "%(seconds)s ثانية."
 
-#: identity/views.py:465
+#: identity/views.py:466
 msgid "Only users with LOCAL provider accounts can update their profile."
 msgstr ""
 "يمكن فقط للمستخدمين الذين لديهم حسابات مزود محلي LOCAL تحديث ملفهم الشخصي."
 
-#: identity/views.py:518
+#: identity/views.py:519
 msgid "Only users with LOCAL provider accounts can delete their account."
 msgstr "يمكن فقط للمستخدمين الذين لديهم حسابات مزود محلي LOCAL حذف حسابهم."
 
-#: identity/views.py:538
+#: identity/views.py:539
 msgid "Invalid password."
 msgstr "كلمة المرور غير صحيحة."
 
-#: identity/views.py:550
+#: identity/views.py:566
+msgid ""
+"You cannot delete your account while you have active applications. Please "
+"wait for them to be processed or cancel them first."
+msgstr ""
+"لا يمكنك حذف حسابك بينما لديك طلبات قيد المعالجة. يرجى الانتظار حتى يتم البت "
+"فيها أو إلغاؤها أولاً."
+
+#: identity/views.py:592
 msgid "Account has been deleted successfully."
 msgstr "تم حذف الحساب بنجاح."
 
-#: identity/views.py:585
+#: identity/views.py:627
 msgid ""
 "Password change is only available for users with a LOCAL provider account."
 msgstr ""
 "تغيير كلمة المرور متاح فقط للمستخدمين الذين لديهم حساب مزود محلي LOCAL."
 
-#: identity/views.py:606
+#: identity/views.py:648
 msgid "Invalid old password."
 msgstr "كلمة المرور القديمة غير صحيحة."
 
-#: identity/views.py:621 identity/views.py:1247
+#: identity/views.py:663 identity/views.py:1289
 msgid "New password cannot be the same as the current password."
 msgstr "لا يمكن أن تكون كلمة المرور الجديدة مماثلة لكلمة المرور الحالية."
 
-#: identity/views.py:645
+#: identity/views.py:687
 msgid "Password has been changed successfully."
 msgstr "تم تغيير كلمة المرور بنجاح."
 
-#: identity/views.py:745 identity/views.py:1008
+#: identity/views.py:787 identity/views.py:1050
 msgid "User not found or already verified."
 msgstr "المستخدم غير موجود أو تم التحقق منه بالفعل."
 
-#: identity/views.py:764 identity/views.py:1032
+#: identity/views.py:806 identity/views.py:1074
 msgid "User not found or not verified."
 msgstr "المستخدم غير موجود أو لم يتم التحقق منه."
 
-#: identity/views.py:787 identity/views.py:1053
+#: identity/views.py:829 identity/views.py:1095
 msgid "Email/password login is not available for this account."
 msgstr ""
 "تسجيل الدخول باستخدام البريد الإلكتروني/كلمة المرور غير متاح لهذا الحساب."
 
-#: identity/views.py:807 identity/views.py:1118
+#: identity/views.py:849 identity/views.py:1160
 msgid "User not found."
 msgstr "المستخدم غير موجود."
 
-#: identity/views.py:908
+#: identity/views.py:950
 msgid "User does not have a valid local identity account."
 msgstr "المستخدم لا يملك حساب هوية محلياً صالحاً."
 
-#: identity/views.py:967
+#: identity/views.py:1009
 #, python-format
 msgid "OTP verification for %(purpose)s is not yet implemented."
 msgstr "التحقق برمز OTP لغرض %(purpose)s غير مُنفَّذ بعد."
 
-#: identity/views.py:1146
-msgid "OTP sent successfully to your email."
-msgstr "تم إرسال رمز التحقق OTP إلى بريدك الإلكتروني بنجاح."
-
-#: identity/views.py:1214 identity/views.py:1231
+#: identity/views.py:1256 identity/views.py:1273
 msgid "Invalid or expired password reset token."
 msgstr "رمز إعادة تعيين كلمة المرور غير صالح أو منتهي الصلاحية."
 
-#: identity/views.py:1265
+#: identity/views.py:1307
 msgid "Password has been reset successfully."
 msgstr "تمت إعادة تعيين كلمة المرور بنجاح."
 
-#: identity/views.py:1368
+#: identity/views.py:1410
 msgid "Logged out successfully"
 msgstr "تم تسجيل الخروج بنجاح"
 
-#: identity/views.py:1434
+#: identity/views.py:1476
 msgid "Logged out successfully from Keycloak"
 msgstr "تم تسجيل الخروج من Keycloak بنجاح"
 
@@ -1836,7 +1973,7 @@ msgstr "الربع الحالي (1، 2، 3 أو 4)"
 msgid "Previous published version of this KPI"
 msgstr "النسخة السابقة من المؤشر"
 
-#: kpi/models.py:159 workflow/models.py:598
+#: kpi/models.py:159 workflow/models.py:603
 msgid "KPI"
 msgstr "مؤشر الأداء الرئيسي"
 
@@ -1856,13 +1993,13 @@ msgstr "مواقع عرض مؤشرات الاداء الرئيسية "
 msgid "Running"
 msgstr "قيد التشغيل"
 
-#: kpi/models.py:242 workflow/models.py:151 workflow/models.py:218
-#: workflow/models.py:307
+#: kpi/models.py:242 workflow/models.py:151 workflow/models.py:223
+#: workflow/models.py:312
 msgid "Completed"
 msgstr "مكتمل"
 
 #: kpi/models.py:243 kpi/models.py:286 workflow/models.py:154
-#: workflow/models.py:308
+#: workflow/models.py:313
 msgid "Failed"
 msgstr "فشل"
 
@@ -1914,7 +2051,7 @@ msgstr "مهام تحديث مؤشرات الأداء الرئيسية"
 msgid "Success"
 msgstr "نجح"
 
-#: kpi/models.py:287 workflow/models.py:309
+#: kpi/models.py:287 workflow/models.py:314
 msgid "Skipped"
 msgstr "تم التخطي"
 
@@ -2077,7 +2214,7 @@ msgstr ""
 msgid "Previous published version of this KPI With Trends"
 msgstr "النسخة المنشورة السابقة من هذا المؤشر مع الاتجاهات"
 
-#: kpi/models.py:672 workflow/models.py:599
+#: kpi/models.py:672 workflow/models.py:604
 msgid "KPI With Trends"
 msgstr "مؤشر الأداء الرئيسي مع الاتجاهات"
 
@@ -2591,7 +2728,7 @@ msgstr ""
 "بعقدة."
 
 #: superset_integration/models.py:111 superset_integration/models.py:239
-#: workflow/models.py:600
+#: workflow/models.py:605
 msgid "Dataset"
 msgstr "مجموعة البيانات"
 
@@ -2662,7 +2799,7 @@ msgstr "نوع الكيان الذي تنتمي إليه لوحة المعلوم
 msgid "ID of the entity this dashboard belongs to"
 msgstr "معرف الكيان الذي تنتمي إليه لوحة المعلومات هذه"
 
-#: superset_integration/models.py:344 workflow/models.py:601
+#: superset_integration/models.py:344 workflow/models.py:606
 msgid "Dashboard"
 msgstr "لوحة التحكم"
 
@@ -2906,19 +3043,19 @@ msgstr "إحداثيات الموضع للتصور في الواجهة الأم�
 msgid "Mapping Configuration"
 msgstr "تكوين التعيين"
 
-#: workflow/filters.py:53
+#: workflow/filters.py:55
 msgid ""
 "Filter by content type (e.g., 'kpi', 'dataset', 'dashboard', 'topic', "
-"'section', 'folder')"
+"'section', 'folder', 'researcher_application')"
 msgstr ""
 "تصفية حسب نوع المحتوى (مثل: 'kpi'، 'dataset'، 'dashboard'، 'topic'، "
-"'section'، 'folder')"
+"'section'، 'folder'، 'researcher_application')"
 
-#: workflow/filters.py:58
+#: workflow/filters.py:61
 msgid "Search in content names (name_en, name_ar)"
 msgstr "البحث في أسماء المحتوى (name_en، name_ar)"
 
-#: workflow/filters.py:62
+#: workflow/filters.py:65
 msgid "Filter by submitter user ID (ULID)"
 msgstr "تصفية حسب معرف المستخدم المرسل (ULID)"
 
@@ -2946,7 +3083,7 @@ msgstr "استكمال الطلب"
 msgid "Step"
 msgstr "خطوة"
 
-#: workflow/models.py:77 workflow/models.py:511
+#: workflow/models.py:77 workflow/models.py:516
 msgid "Return to Submitter"
 msgstr "إرجاع إلى المُرسِل"
 
@@ -2994,123 +3131,129 @@ msgstr "إصدار سير العمل وقت الإرسال (مقفل)."
 msgid "Current step execution (frozen snapshot for versioning)"
 msgstr "تنفيذ الخطوة الحالية (لقطة ثابتة لأغراض الإصدارات)"
 
-#: workflow/models.py:216
+#: workflow/models.py:204
+msgid ""
+"User who submitted this workflow. Set to NULL if user account is deleted."
+msgstr ""
+"المستخدم الذي قدّم سير العمل هذا. يُعيَّن إلى NULL إذا تم حذف حساب المستخدم."
+
+#: workflow/models.py:221
 msgid "Unassigned"
 msgstr "غير مُعيَّن"
 
-#: workflow/models.py:217 workflow/models.py:508
+#: workflow/models.py:222 workflow/models.py:513
 msgid "Assigned"
 msgstr "مُعيَّن"
 
-#: workflow/models.py:305
+#: workflow/models.py:310
 msgid "Pending"
 msgstr "قيد الانتظار"
 
-#: workflow/models.py:306
+#: workflow/models.py:311
 msgid "In Progress"
 msgstr "قيد التنفيذ"
 
-#: workflow/models.py:330
+#: workflow/models.py:335
 msgid "Step reference (null for submitter steps)"
 msgstr "مرجع الخطوة (يكون فارغًا لخطوات المُرسِل)"
 
-#: workflow/models.py:347
+#: workflow/models.py:352
 msgid "Whether this is a special step for the submitter (returned items)"
 msgstr "ما إذا كانت هذه خطوة خاصة بالمُرسِل (العناصر المُعادة)"
 
-#: workflow/models.py:352
+#: workflow/models.py:357
 msgid "Order of step in workflow at submission time"
 msgstr "ترتيب الخطوة في سير العمل وقت الإرسال"
 
-#: workflow/models.py:441
+#: workflow/models.py:446
 msgid "Step execution this action belongs to"
 msgstr "تنفيذ الخطوة التي ينتمي إليها هذا الإجراء"
 
-#: workflow/models.py:449
+#: workflow/models.py:454
 msgid "Original action reference (for audit)"
 msgstr "مرجع الإجراء الأصلي (لأغراض التدقيق)"
 
-#: workflow/models.py:455
+#: workflow/models.py:460
 msgid "Action name in English (frozen)"
 msgstr "اسم الإجراء بالإنجليزية (ثابت)"
 
-#: workflow/models.py:459
+#: workflow/models.py:464
 msgid "Action name in Arabic (frozen)"
 msgstr "اسم الإجراء بالعربية (ثابت)"
 
-#: workflow/models.py:464
+#: workflow/models.py:469
 msgid "Action type (frozen)"
 msgstr "نوع الإجراء (ثابت)"
 
-#: workflow/models.py:469
+#: workflow/models.py:474
 msgid "Action status (frozen)"
 msgstr "حالة الإجراء (ثابت)"
 
-#: workflow/models.py:479
+#: workflow/models.py:484
 msgid "Next step execution (frozen reference)"
 msgstr "تنفيذ الخطوة التالية (مرجع ثابت)"
 
-#: workflow/models.py:501
+#: workflow/models.py:506
 msgid "Workflow Started"
 msgstr "تم بدء سير العمل"
 
-#: workflow/models.py:502
+#: workflow/models.py:507
 msgid "Step Started"
 msgstr "تم بدء الخطوة"
 
-#: workflow/models.py:503
+#: workflow/models.py:508
 msgid "Step Completed"
 msgstr "تم إكمال الخطوة"
 
-#: workflow/models.py:504
+#: workflow/models.py:509
 msgid "Step Failed"
 msgstr "فشل تنفيذ الخطوة"
 
-#: workflow/models.py:505
+#: workflow/models.py:510
 msgid "Transition Executed"
 msgstr "تم تنفيذ الانتقال"
 
-#: workflow/models.py:506
+#: workflow/models.py:511
 msgid "Form Submitted"
 msgstr "تم إرسال النموذج"
 
-#: workflow/models.py:507
+#: workflow/models.py:512
 msgid "Status Changed"
 msgstr "تم تغيير الحالة"
 
-#: workflow/models.py:509
+#: workflow/models.py:514
 msgid "Released"
 msgstr "تم التحرير"
 
-#: workflow/models.py:510
+#: workflow/models.py:515
 msgid "Note Added"
 msgstr "تمت إضافة ملاحظة"
 
-#: workflow/models.py:535
+#: workflow/models.py:540
 msgid "User who performed this action"
 msgstr "المستخدم الذي نفّذ هذا الإجراء"
 
-#: workflow/models.py:549
+#: workflow/models.py:554
 msgid "The action execution (frozen snapshot) that was taken"
 msgstr "تنفيذ الإجراء (لقطة ثابتة) الذي تم اتخاذه"
 
-#: workflow/models.py:558
+#: workflow/models.py:563
 msgid "Notes added by reviewer when taking this action"
 msgstr "ملاحظات أضافها المراجع عند اتخاذ هذا الإجراء"
 
-#: workflow/models.py:623
+#: workflow/models.py:629
 msgid "Content type identifier (kpi, dataset, topic, etc.)"
 msgstr "معرّف نوع المحتوى (مؤشر، مجموعة بيانات، موضوع، إلخ)"
 
-#: workflow/models.py:629
+#: workflow/models.py:635
 msgid "Default workflow for this content type"
 msgstr "سير العمل الافتراضي لهذا النوع من المحتوى"
 
-#: workflow/models.py:638
+#: workflow/models.py:644
 msgid "Content Workflow Mapping"
 msgstr "ربط المحتوى بسير العمل"
 
-#: workflow/models.py:639
+#: workflow/models.py:645
 msgid "Content Workflow Mappings"
 msgstr "روابط المحتوى بسير العمل"
 
@@ -3134,7 +3277,7 @@ msgstr "اسم نوع المحتوى بصيغة مقروءة"
 msgid "Cannot assign an inactive workflow. Please activate the workflow first."
 msgstr "لا يمكن تعيين سير عمل غير نشط. يرجى تفعيل سير العمل أولاً."
 
-#: workflow/serializers.py:529
+#: workflow/serializers.py:534
 msgid "ActionExecution ID (frozen snapshot of the action)"
 msgstr "معرف تنفيذ الإجراء (لقطة ثابتة من الإجراء)"
 
@@ -3160,63 +3303,63 @@ msgstr "لم يتم العثور على ربط بسير العمل لهذا ال
 msgid "Workflow is inactive."
 msgstr "سير العمل غير نشط."
 
-#: workflow/services.py:212
+#: workflow/services.py:211
 msgid "Workflow instance already exists for this content."
 msgstr "توجد حالة سير عمل بالفعل لهذا المحتوى."
 
-#: workflow/services.py:223
+#: workflow/services.py:222
 msgid "Workflow has no initial step."
 msgstr "سير العمل لا يحتوي على خطوة ابتدائية."
 
-#: workflow/services.py:414
+#: workflow/services.py:413
 msgid "Workflow instance is not assigned."
 msgstr "حالة سير العمل غير مُعيَّنة."
 
-#: workflow/services.py:420
+#: workflow/services.py:419
 msgid "Only the assigned reviewer can unclaim."
 msgstr "فقط المراجع المُعيَّن يمكنه إلغاء التعيين."
 
-#: workflow/services.py:429
+#: workflow/services.py:428
 msgid "Cannot unclaim a completed workflow instance."
 msgstr "لا يمكن إلغاء تعيين حالة سير عمل مكتملة."
 
-#: workflow/services.py:459
+#: workflow/services.py:458
 msgid "Workflow instance is already assigned."
 msgstr "حالة سير العمل مُعيَّنة بالفعل."
 
-#: workflow/services.py:472
+#: workflow/services.py:474
 msgid "Only the submitter can claim this item."
 msgstr "فقط المُرسِل يمكنه استلام هذا العنصر."
 
-#: workflow/services.py:484
+#: workflow/services.py:486
 msgid "User does not have the required role for this step."
 msgstr "المستخدم لا يملك الدور المطلوب لهذه الخطوة."
 
-#: workflow/services.py:587
+#: workflow/services.py:589
 msgid "Workflow is not in submitter step. Cannot resubmit."
 msgstr "سير العمل ليس في خطوة المُرسِل. لا يمكن إعادة الإرسال."
 
-#: workflow/services.py:611
+#: workflow/services.py:613
 msgid "Initial step execution not found. Cannot resubmit."
 msgstr "لم يتم العثور على تنفيذ الخطوة الابتدائية. لا يمكن إعادة الإرسال."
 
-#: workflow/services.py:691
+#: workflow/services.py:693
 msgid "Only the assigned reviewer can take action."
 msgstr "فقط المراجع المُعيَّن يمكنه اتخاذ إجراء."
 
-#: workflow/services.py:708
+#: workflow/services.py:710
 msgid "Action not found for current step."
 msgstr "لم يتم العثور على إجراء للخطوة الحالية."
 
-#: workflow/services.py:715
+#: workflow/services.py:717
 msgid "Current step execution not found."
 msgstr "لم يتم العثور على تنفيذ الخطوة الحالية."
 
-#: workflow/services.py:784
+#: workflow/services.py:802
 msgid "Unsupported action type."
 msgstr "نوع إجراء غير مدعوم."
 
-#: workflow/services.py:1073
+#: workflow/services.py:1091
 msgid ""
 "Another published dashboard already uses this Superset dashboard ID "
 "(English)."
@@ -3224,30 +3367,30 @@ msgstr ""
 "لوحة معلومات منشورة أخرى تستخدم معرف لوحة تحكم Superset باللغة الإنجليزية "
 "هذا بالفعل."
 
-#: workflow/services.py:1086
+#: workflow/services.py:1104
 msgid ""
 "Another published dashboard already uses this Superset dashboard ID (Arabic)."
 msgstr ""
 "لوحة معلومات منشورة أخرى تستخدم معرف لوحة تحكم Superset باللغة العربية هذا "
 "بالفعل."
 
-#: workflow/services.py:1099
+#: workflow/services.py:1117
 msgid "Another published dashboard already uses this embed UUID (English)."
 msgstr ""
 "لوحة معلومات منشورة أخرى تستخدم معرف التضمين UUID باللغة الإنجليزية هذا "
 "بالفعل."
 
-#: workflow/services.py:1111
+#: workflow/services.py:1129
 msgid "Another published dashboard already uses this embed UUID (Arabic)."
 msgstr ""
 "لوحة معلومات منشورة أخرى تستخدم معرف التضمين UUID باللغة العربية هذا بالفعل."
 
-#: workflow/services.py:1131
+#: workflow/services.py:1149
 msgid "Another published dataset already uses this Superset dataset ID."
 msgstr ""
 "مجموعة بيانات منشورة أخرى تستخدم معرف مجموعة بيانات Superset هذا بالفعل."
 
-#: workflow/services.py:1526
+#: workflow/services.py:1544
 msgid ""
 "Cannot create a new version while a newer draft content node version already "
 "exists. Update or submit the latest version instead."
