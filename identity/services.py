@@ -4,6 +4,7 @@ import logging
 
 from django.conf import settings
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from identity.models import OTPVerification, OTPVerificationPurposeChoices, PasswordResetToken, User
 from notifications.models import NotificationChannel, NotificationType
@@ -114,7 +115,7 @@ def verify_registration_otp(user: User, code: str) -> tuple[bool, str]:
             user.save(update_fields=["is_verified", "updated_at"])
             return True, "Account verified and activated successfully."
 
-    return False, "Invalid or expired verification code."
+    return False, _("Invalid or expired verification code.")
 
 
 def send_login_otp(user: User) -> bool:
@@ -173,9 +174,9 @@ def verify_login_otp(user: User, code: str) -> tuple[bool, str]:
     # Try to verify against any valid OTP
     for otp in otps:
         if otp.verify(code):
-            return True, "Login OTP verified successfully."
+            return True, _("Login OTP verified successfully.")
 
-    return False, "Invalid or expired verification code."
+    return False, _("Invalid or expired verification code.")
 
 
 def resend_otp(user: User, purpose: str) -> tuple[bool, str]:
@@ -197,9 +198,9 @@ def resend_otp(user: User, purpose: str) -> tuple[bool, str]:
 
     # Check if there's already a valid OTP
     if has_valid_otp(user, purpose):
-        return False, (
+        return False, _(
             "A valid OTP code has already been sent. "
-            "Please check your email or wait for it to expire before requesting a new one."
+            "Please check your email or wait for it to expire before requesting a new one.",
         )
 
     # Send OTP based on purpose
@@ -211,12 +212,12 @@ def resend_otp(user: User, purpose: str) -> tuple[bool, str]:
         sent = send_password_reset_otp(user)
     else:
         # Other purposes - not supported
-        return False, f"OTP resend for {purpose} is not implemented."
+        return False, f"{_('OTP resend for {purpose} is not implemented.')}"
 
     message = (
-        "OTP sent successfully to your email."
+        _("OTP sent successfully to your email.")
         if sent
-        else "Failed to send OTP. Please try again later."
+        else _("Failed to send OTP. Please try again later.")
     )
     return sent, message
 
@@ -271,7 +272,7 @@ def verify_password_reset_otp(user: User, code: str) -> tuple[bool, str]:
         if otp.verify(code):
             return True, "Password reset OTP verified successfully."
 
-    return False, "Invalid or expired verification code."
+    return False, _("Invalid or expired verification code.")
 
 
 def generate_password_reset_token(user: User) -> str:

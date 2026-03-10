@@ -260,8 +260,15 @@ class CitizenRegistrationSerializer(serializers.Serializer):
 
     def validate_password(self: "CitizenRegistrationSerializer", value: str) -> str:
         """Validate password."""
-        validate_password(value)
-        return value
+        from identity.utils.encryption import RSAEncryption
+
+        # Decrypt if encrypted
+        decrypted_password = RSAEncryption.decrypt_if_encrypted(value)
+
+        # Run Django's password validators
+        validate_password(decrypted_password)
+
+        return decrypted_password
 
     @transaction.atomic
     def create(
