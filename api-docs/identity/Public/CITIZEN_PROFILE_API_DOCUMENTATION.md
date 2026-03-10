@@ -34,6 +34,8 @@ When the active identity in the JWT is a **LOCAL** provider account, the endpoin
     "email": "citizen@example.com",
     "full_name": "Ahmed Ali",
     "phone_number": "+962791234567",
+    "phone_country_code": 962,
+    "phone_national_number": "791234567",
     "identity_number": "1234567890",
     "birthdate": "1990-01-01",
     "is_active": true,
@@ -49,6 +51,8 @@ When the active identity in the JWT is a **LOCAL** provider account, the endpoin
 - `email`: String (nullable, read-only) – User's email address  
 - `full_name`: String (read-only) – User's full name  
 - `phone_number`: String (nullable, read-only) – User's phone number (E.164 format, e.g. `+962791234567`)  
+- `phone_country_code`: Integer (nullable, read-only) – Country calling code extracted from `phone_number` (e.g. `962` for Jordan)  
+- `phone_national_number`: String (nullable, read-only) – National number part of `phone_number` without the country code (e.g. `"791234567"`)  
 - `identity_number`: String (nullable, read-only) – User's identity/national ID number  
 - `birthdate`: Date (read-only, `YYYY-MM-DD`) – User's date of birth  
 - `is_active`: Boolean (read-only) – Whether the user account is active  
@@ -135,6 +139,8 @@ Content-Type: application/json
     "email": "citizen@example.com",
     "full_name": "Ahmed Ali",
     "phone_number": "+962791234567",
+    "phone_country_code": 962,
+    "phone_national_number": "791234567",
     "identity_number": "1234567890",
     "birthdate": "1990-01-01",
     "is_active": true,

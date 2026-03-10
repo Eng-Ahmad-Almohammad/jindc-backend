@@ -156,6 +156,9 @@ def send_login_otp(user: User) -> bool:
 def verify_login_otp(user: User, code: str) -> tuple[bool, str]:
     """Verify login OTP code.
 
+    If user is not verified, this will also set is_verified=True to allow
+    users who didn't verify during registration to verify via login OTP.
+
     Args:
         user: User to verify
         code: OTP code to verify
@@ -174,6 +177,11 @@ def verify_login_otp(user: User, code: str) -> tuple[bool, str]:
     # Try to verify against any valid OTP
     for otp in otps:
         if otp.verify(code):
+            # If user is not verified, set is_verified=True
+            # This allows users who didn't verify during registration to verify via login
+            if not user.is_verified:
+                user.is_verified = True
+                user.save(update_fields=["is_verified", "updated_at"])
             return True, _("Login OTP verified successfully.")
 
     return False, _("Invalid or expired verification code.")
@@ -270,6 +278,11 @@ def verify_password_reset_otp(user: User, code: str) -> tuple[bool, str]:
     # Try to verify against any valid OTP
     for otp in otps:
         if otp.verify(code):
+            # If user is not verified, set is_verified=True
+            # This allows users who didn't verify during registration to verify via login
+            if not user.is_verified:
+                user.is_verified = True
+                user.save(update_fields=["is_verified", "updated_at"])
             return True, "Password reset OTP verified successfully."
 
     return False, _("Invalid or expired verification code.")
