@@ -98,22 +98,25 @@ Retrieve all workflow instances assigned to the current user. Returns a paginate
 - `content_type` (String)
   - Filter by content type
   - Optional
-  - Must be one of: `kpi`, `kpiwithtrends`, `dataset`, `dashboard`, `topic`, `section`, `folder`
+  - Must be one of: `kpi`, `kpiwithtrends`, `dataset`, `dashboard`, `topic`, `section`, `folder`, `researcher_application`
   - **For ContentNode types** (topic, section, folder): The filter checks both the ContentType model and the ContentNode's `type` field, allowing you to differentiate between topics, sections, and folders
   - **For other types** (kpi, dataset, dashboard): The filter checks the ContentType model name
+  - **For researcher_application**: Filters workflow instances for Researcher Application (citizen requests for researcher capability)
   - Returns only workflow instances for the specified content type
   - Example: `?content_type=kpi` - Get only KPI workflow instances
   - Example: `?content_type=dataset` - Get only Dataset workflow instances
   - Example: `?content_type=topic` - Get only Topic workflow instances (ContentNode with type='topic')
   - Example: `?content_type=section` - Get only Section workflow instances (ContentNode with type='section')
   - Example: `?content_type=folder` - Get only Folder workflow instances (ContentNode with type='folder')
+  - Example: `?content_type=researcher_application` - Get only Researcher Application workflow instances
 
 - `search` (String)
-  - Search in content names (name_en, name_ar)
+  - Search in content names (name_en, name_ar) or, for researcher applications, in application_number and reason
   - Optional
   - Searches across all content types dynamically
   - Case-insensitive partial match
   - Example: `?search=population` - Find content with "population" in name
+  - Example: `?search=2026030001` - Find researcher applications by application number or reason text
 
 - `submitted_by` (String, ULID)
   - Filter by submitter user ID
@@ -132,6 +135,7 @@ Retrieve all workflow instances assigned to the current user. Returns a paginate
 - `GET /assigned/?content_type=topic` - Get only Topic workflow instances
 - `GET /assigned/?content_type=section` - Get only Section workflow instances
 - `GET /assigned/?content_type=folder` - Get only Folder workflow instances
+- `GET /assigned/?content_type=researcher_application` - Get only Researcher Application workflow instances
 - `GET /assigned/?search=population` - Search for content with "population" in name
 - `GET /assigned/?submitted_by=01JDQKUSR0000000001` - Get instances submitted by specific user
 - `GET /assigned/?content_type=kpi&search=population&limit=10` - Combine filters with pagination
@@ -1130,10 +1134,11 @@ fetch(`/api/v1/workflow/assigned/${workflowInstanceId}/unclaim/`, {
     - Workflow instances are ordered by priority and last activity (highest priority first, then most recent activity)
 
 12. **Filtering**: The list endpoint supports filtering by:
-    - `content_type` (String): Filter by content type (kpi, dataset, topic, section, folder, etc.)
+    - `content_type` (String): Filter by content type (kpi, dataset, topic, section, folder, researcher_application, etc.)
       - **For ContentNode types** (topic, section, folder): The filter checks both the ContentType model and the ContentNode's `type` field, allowing proper differentiation between these three types
       - **For other types** (kpi, dataset, dashboard): The filter checks the ContentType model name directly
-    - `search` (String): Search in content names (name_en, name_ar)
+      - **For researcher_application**: Filters by Researcher Application workflow instances (use value `researcher_application`)
+    - `search` (String): Search in content names (name_en, name_ar); for researcher applications, search is in application_number and reason
     - `submitted_by` (String, ULID): Filter by submitter user ID
     - Filters can be combined with each other and with pagination parameters
     - Example: `?content_type=kpi&search=population&submitted_by=01JDQKUSR0000000001&limit=10`
@@ -1151,6 +1156,7 @@ fetch(`/api/v1/workflow/assigned/${workflowInstanceId}/unclaim/`, {
     - Topic (`topic`) - ContentNode with type='topic' (filtered by both ContentType model and ContentNode type field)
     - Section (`section`) - ContentNode with type='section' (filtered by both ContentType model and ContentNode type field)
     - Folder (`folder`) - ContentNode with type='folder' (filtered by both ContentType model and ContentNode type field)
+    - Researcher Application (`researcher_application`) - Citizen researcher capability applications (search uses application_number and reason)
 
 16. **Workflow Versioning**: The `workflow_version` field stores the version of the workflow at submission time. Actions reference frozen ActionExecution snapshots to ensure versioning is maintained.
 

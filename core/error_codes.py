@@ -122,4 +122,6 @@ ERROR_CODES = {
     "active_version_in_workflow": "Active version is in workflow.",
     "policy_not_accepted": "You must accept the registration policy to register.",
     "login_temporarily_blocked": "Too many failed login attempts. Please try again later.",
+    "active_application_exists": "You cannot delete your account while you have active applications. "
+    "Please wait for them to be processed or cancel them first.",
 }

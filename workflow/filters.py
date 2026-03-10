@@ -41,8 +41,10 @@ class WorkflowReviewPoolFilter(django_filters.FilterSet):
     """Filters for review pool endpoint.
 
     Supported query params:
-    - content_type: string (optional) - Filter by content type (e.g., 'kpi', 'dataset', 'topic', 'section', 'folder')
-    - search: string (optional) - Search in content names (name_en, name_ar)
+    - content_type: string (optional) - Filter by content type (e.g., 'kpi', 'dataset', 'topic', 'section', "
+    "'folder', 'researcher_application')
+    - search: string (optional) - Search in content names (name_en, name_ar) or application_number/reason "
+    "for applications
     - submitted_by: string (optional) - Filter by submitter user ID (ULID)
     """
 
@@ -50,7 +52,8 @@ class WorkflowReviewPoolFilter(django_filters.FilterSet):
         method="filter_content_type",
         choices=ContentTypeChoices.choices,
         help_text=_(
-            "Filter by content type (e.g., 'kpi', 'dataset', 'dashboard', 'topic', 'section', 'folder')",
+            "Filter by content type (e.g., 'kpi', 'dataset', 'dashboard', 'topic', 'section', 'folder', "
+            "'researcher_application')",
         ),
     )
     search = django_filters.CharFilter(
@@ -82,6 +85,7 @@ class WorkflowReviewPoolFilter(django_filters.FilterSet):
             ContentTypeChoices.TOPIC: None,
             ContentTypeChoices.SECTION: None,
             ContentTypeChoices.FOLDER: None,
+            ContentTypeChoices.RESEARCHER_APPLICATION: None,
         }
 
         try:
@@ -106,6 +110,15 @@ class WorkflowReviewPoolFilter(django_filters.FilterSet):
             content_type_models[ContentTypeChoices.TOPIC] = (ContentNode, "topic")
             content_type_models[ContentTypeChoices.SECTION] = (ContentNode, "section")
             content_type_models[ContentTypeChoices.FOLDER] = (ContentNode, "folder")
+        except ImportError:
+            pass
+
+        try:
+            from applications.models import ResearcherApplication
+
+            content_type_models[ContentTypeChoices.RESEARCHER_APPLICATION] = (
+                ResearcherApplication
+            )
         except ImportError:
             pass
 
@@ -134,6 +147,18 @@ class WorkflowReviewPoolFilter(django_filters.FilterSet):
             return queryset
 
         from django.contrib.contenttypes.models import ContentType
+
+        # Researcher application: choice value "researcher_application" != ContentType.model "researcherapplication"
+        if value == ContentTypeChoices.RESEARCHER_APPLICATION:
+            try:
+                from django.contrib.contenttypes.models import ContentType as CT
+
+                from applications.models import ResearcherApplication
+
+                ct = CT.objects.get_for_model(ResearcherApplication)
+                return queryset.filter(content_type=ct)
+            except ImportError:
+                return queryset.none()
 
         # ContentNode types need special handling
         if value in [
@@ -169,11 +194,11 @@ class WorkflowReviewPoolFilter(django_filters.FilterSet):
         model_info: type | tuple,
         search_term: str,
     ) -> set[str]:
-        """Search a model for matching names.
+        """Search a model for matching names (or application_number/reason for applications).
 
         Args:
             model_info: Model class or tuple of (model_class, node_type) for ContentNode
-            search_term: Search term to match against name_en and name_ar
+            search_term: Search term to match against name_en/name_ar or application_number/reason
 
         Returns:
             Set of matching object IDs as strings
@@ -191,9 +216,19 @@ class WorkflowReviewPoolFilter(django_filters.FilterSet):
                 .values_list("id", flat=True)
             )
         else:
-            matching_ids = model_info.objects.filter(
-                Q(name_en__icontains=search_term) | Q(name_ar__icontains=search_term),
-            ).values_list("id", flat=True)
+            model_class = model_info
+            field_names = {f.name for f in model_class._meta.get_fields()}
+            if "application_number" in field_names and "reason" in field_names:
+                # e.g. ResearcherApplication: search by application_number and reason
+                matching_ids = model_class.objects.filter(
+                    Q(application_number__icontains=search_term)
+                    | Q(reason__icontains=search_term),
+                ).values_list("id", flat=True)
+            else:
+                matching_ids = model_class.objects.filter(
+                    Q(name_en__icontains=search_term)
+                    | Q(name_ar__icontains=search_term),
+                ).values_list("id", flat=True)
 
         return {str(obj_id) for obj_id in matching_ids}
 

@@ -101,22 +101,25 @@ Retrieve all workflow instances available for review. Returns a paginated list o
 - `content_type` (String)
   - Filter by content type
   - Optional
-  - Must be one of: `kpi`, `kpiwithtrends`, `dataset`, `dashboard`, `topic`, `section`, `folder`
+  - Must be one of: `kpi`, `kpiwithtrends`, `dataset`, `dashboard`, `topic`, `section`, `folder`, `researcher_application`
   - Returns only workflow instances for the specified content type
   - **For ContentNode types** (topic, section, folder): The filter checks both the ContentType model and the ContentNode's `type` field, allowing you to differentiate between topics, sections, and folders
   - **For other types** (kpi, dataset, dashboard): The filter checks the ContentType model name
+  - **For researcher_application**: Filters workflow instances for Researcher Application (citizen requests for researcher capability)
   - Example: `?content_type=kpi` - Get only KPI workflow instances
   - Example: `?content_type=dataset` - Get only Dataset workflow instances
   - Example: `?content_type=topic` - Get only Topic workflow instances (ContentNode with type='topic')
   - Example: `?content_type=section` - Get only Section workflow instances (ContentNode with type='section')
   - Example: `?content_type=folder` - Get only Folder workflow instances (ContentNode with type='folder')
+  - Example: `?content_type=researcher_application` - Get only Researcher Application workflow instances
 
 - `search` (String)
-  - Search in content names (name_en, name_ar)
+  - Search in content names (name_en, name_ar) or, for researcher applications, in application_number and reason
   - Optional
   - Searches across all content types dynamically
   - Case-insensitive partial match
   - Example: `?search=population` - Find content with "population" in name
+  - Example: `?search=2026030001` - Find researcher applications by application number or reason text
 
 - `submitted_by` (String, ULID)
   - Filter by submitter user ID
@@ -135,6 +138,7 @@ Retrieve all workflow instances available for review. Returns a paginated list o
 - `GET /review-pool/?content_type=topic` - Get only Topic workflow instances
 - `GET /review-pool/?content_type=section` - Get only Section workflow instances
 - `GET /review-pool/?content_type=folder` - Get only Folder workflow instances
+- `GET /review-pool/?content_type=researcher_application` - Get only Researcher Application workflow instances
 - `GET /review-pool/?search=population` - Search for content with "population" in name
 - `GET /review-pool/?submitted_by=01JDQKUSR0000000001` - Get instances submitted by specific user
 - `GET /review-pool/?content_type=kpi&search=population&limit=10` - Combine filters with pagination
@@ -369,6 +373,7 @@ Retrieve full details of a workflow instance for review. Shows complete content 
   - For Dataset: Full Dataset detail with all fields
   - For Dashboard: Full Dashboard detail with all fields
   - For ContentNode (topic/section/folder): Full ContentNode detail with all fields
+  - For Researcher Application: Full ResearcherApplication detail (id, application_number, reason, terms_accepted, proof_document, service_instruction, etc.)
 - `notes`: Array - List of all notes/feedback for this workflow instance
   - `id`: String (ULID) - Note identifier
   - `action_type`: String - Type of action that generated the note
@@ -821,18 +826,20 @@ fetch(`/api/v1/workflow/review-pool/${workflowInstanceId}/claim/`, {
 
 - **content_type** (Filter):
   - **Type**: String
-  - **Choices**: `"kpi"`, `"kpiwithtrends"`, `"dataset"`, `"dashboard"`, `"topic"`, `"section"`, `"folder"`
+  - **Choices**: `"kpi"`, `"kpiwithtrends"`, `"dataset"`, `"dashboard"`, `"topic"`, `"section"`, `"folder"`, `"researcher_application"`
   - **Case-sensitive**: Yes
   - **Special handling for ContentNode types**: For `topic`, `section`, and `folder`, the filter checks both the ContentType model (`contentnode`) and the ContentNode's `type` field, allowing proper differentiation between these three types
   - **For other types**: Filters by ContentType model name directly (e.g., `kpi`, `dataset`, `dashboard`)
+  - **For researcher_application**: Filters by Researcher Application workflow instances (use value `researcher_application`)
   - **Error codes**:
-    - `invalid_choice`: "Invalid choice: {value}. Expected one of: kpi, kpiwithtrends, dataset, dashboard, topic, section, folder."
+    - `invalid_choice`: "Invalid choice: {value}. Expected one of: kpi, kpiwithtrends, dataset, dashboard, topic, section, folder, researcher_application."
 
 - **search** (Search filter):
   - **Type**: String
   - **Case-insensitive**: Yes
   - **Partial match**: Yes
-  - Searches in `name_en` and `name_ar` fields of content objects
+  - For most content types: searches in `name_en` and `name_ar` fields of content objects
+  - For researcher applications: searches in `application_number` and `reason` fields
 
 - **submitted_by** (Submitter filter):
   - **Type**: String (ULID)
@@ -892,10 +899,11 @@ fetch(`/api/v1/workflow/review-pool/${workflowInstanceId}/claim/`, {
     - Workflow instances are ordered by creation date (newest first)
 
 11. **Filtering**: The list endpoint supports filtering by:
-    - `content_type` (String): Filter by content type (kpi, dataset, topic, section, folder, etc.)
+    - `content_type` (String): Filter by content type (kpi, dataset, topic, section, folder, researcher_application, etc.)
       - **For ContentNode types** (topic, section, folder): The filter checks both the ContentType model and the ContentNode's `type` field, allowing proper differentiation between these three types
       - **For other types** (kpi, dataset, dashboard): The filter checks the ContentType model name directly
-    - `search` (String): Search in content names (name_en, name_ar)
+      - **For researcher_application**: Filters by Researcher Application workflow instances (use value `researcher_application`)
+    - `search` (String): Search in content names (name_en, name_ar); for researcher applications, search is in application_number and reason
     - `submitted_by` (String, ULID): Filter by submitter user ID
     - Filters can be combined with each other and with pagination parameters
     - Example: `?content_type=kpi&search=population&submitted_by=01JDQKUSR0000000001&limit=10`
@@ -913,8 +921,9 @@ fetch(`/api/v1/workflow/review-pool/${workflowInstanceId}/claim/`, {
     - Topic (`topic`) - ContentNode with type='topic' (filtered by both ContentType model and ContentNode type field)
     - Section (`section`) - ContentNode with type='section' (filtered by both ContentType model and ContentNode type field)
     - Folder (`folder`) - ContentNode with type='folder' (filtered by both ContentType model and ContentNode type field)
+    - Researcher Application (`researcher_application`) - Citizen researcher capability applications (search uses application_number and reason)
 
-15. **Search Functionality**: The search filter dynamically searches across all content types. It searches in both `name_en` and `name_ar` fields of content objects.
+15. **Search Functionality**: The search filter dynamically searches across all content types. For most content types it searches in `name_en` and `name_ar`. For researcher applications it searches in `application_number` and `reason`.
 
 16. **Assignment Status**: The `assignment_status` field indicates whether the workflow instance is assigned:
     - `"unassigned"`: No user is currently assigned to review this instance

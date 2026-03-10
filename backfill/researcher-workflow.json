@@ -1,0 +1,110 @@
+[
+    {
+        "model": "workflow.workflow",
+        "pk": "01JDQKWF000000000002",
+        "fields": {
+            "name_en": "Researcher Capability Application Workflow",
+            "name_ar": "سير عمل طلب صلاحية الباحث",
+            "active": true,
+            "version": 1,
+            "created_at": "2025-12-17T12:00:00Z",
+            "updated_at": "2025-12-17T12:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.step",
+        "pk": "01JDQKSTEP0000000004",
+        "fields": {
+            "workflow": "01JDQKWF000000000002",
+            "name_en": "Receptionist Employee Review",
+            "name_ar": "مراجعة موظف القبول",
+            "is_initial": true,
+            "role": "01JDQKROLE000000000006",
+            "x_position": 100.0,
+            "y_position": 100.0,
+            "created_at": "2025-12-17T12:00:00Z",
+            "updated_at": "2025-12-17T12:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.step",
+        "pk": "01JDQKSTEP0000000005",
+        "fields": {
+            "workflow": "01JDQKWF000000000002",
+            "name_en": "Receptionist Manager Review",
+            "name_ar": "مراجعة مدير القبول",
+            "is_initial": false,
+            "role": "01JDQKROLE000000000007",
+            "x_position": 300.0,
+            "y_position": 100.0,
+            "created_at": "2025-12-17T12:00:00Z",
+            "updated_at": "2025-12-17T12:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000007",
+        "fields": {
+            "name_en": "Accept",
+            "name_ar": "قبول",
+            "action_type": "step",
+            "status": "approved",
+            "step": "01JDQKSTEP0000000004",
+            "next_step": "01JDQKSTEP0000000005",
+            "created_at": "2025-12-17T12:00:00Z",
+            "updated_at": "2025-12-17T12:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000008",
+        "fields": {
+            "name_en": "Reject",
+            "name_ar": "رفض",
+            "action_type": "complete_application",
+            "status": "rejected",
+            "step": "01JDQKSTEP0000000004",
+            "next_step": null,
+            "created_at": "2025-12-17T12:00:00Z",
+            "updated_at": "2025-12-17T12:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000009",
+        "fields": {
+            "name_en": "Accept",
+            "name_ar": "قبول",
+            "action_type": "complete_application",
+            "status": "approved",
+            "step": "01JDQKSTEP0000000005",
+            "next_step": null,
+            "created_at": "2025-12-17T12:00:00Z",
+            "updated_at": "2025-12-17T12:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000010",
+        "fields": {
+            "name_en": "Reject",
+            "name_ar": "رفض",
+            "action_type": "complete_application",
+            "status": "rejected",
+            "step": "01JDQKSTEP0000000005",
+            "next_step": null,
+            "created_at": "2025-12-17T12:00:00Z",
+            "updated_at": "2025-12-17T12:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.contentworkflowmapping",
+        "pk": "01JDQKMP0000000008",
+        "fields": {
+            "content_type": "researcher_application",
+            "workflow": "01JDQKWF000000000002",
+            "created_at": "2025-12-17T12:00:00Z",
+            "updated_at": "2025-12-17T12:00:00Z"
+        }
+    }
+]

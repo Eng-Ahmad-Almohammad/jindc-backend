@@ -46,5 +46,29 @@
       "created_at": "2025-12-17T12:00:00Z",
       "updated_at": "2025-12-17T12:00:00Z"
     }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000006",
+    "fields": {
+      "name": "Receptionist Employee",
+      "description": "موظف القبول - Receptionist Employee role for reviewing and processing service applications",
+      "is_protected": true,
+      "is_active": true,
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000007",
+    "fields": {
+      "name": "Receptionist Manager Employee",
+      "description": "مدير القبول - Receptionist Manager Employee role for final review and approval of service applications",
+      "is_protected": true,
+      "is_active": true,
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z"
+    }
   }
 ]

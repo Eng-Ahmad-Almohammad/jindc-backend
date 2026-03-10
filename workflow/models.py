@@ -193,11 +193,16 @@ class WorkflowInstance(BaseModel):
     published_at = models.DateTimeField(null=True, blank=True)
     last_activity = models.DateTimeField(auto_now=True)
 
-    # Submitter fields (employee)
+    # Submitter fields (employee or citizen)
     submitted_by = models.ForeignKey(
         User,
-        on_delete=models.PROTECT,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
         related_name="submitted_workflow_instances",
+        help_text=_(
+            "User who submitted this workflow. Set to NULL if user account is deleted.",
+        ),
     )
     submitted_at = models.DateTimeField(null=True, blank=True)
 
@@ -602,6 +607,7 @@ class ContentTypeChoices(models.TextChoices):
     TOPIC = "topic", _("Topic")
     SECTION = "section", _("Section")
     FOLDER = "folder", _("Folder")
+    RESEARCHER_APPLICATION = "researcher_application", _("Researcher Application")
 
 
 class ContentWorkflowMapping(BaseModel):

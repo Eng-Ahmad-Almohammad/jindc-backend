@@ -33,6 +33,8 @@ def _get_content_type_choice(model_class: type["models.Model"]) -> str | None:
         # ContentNode type is determined by the instance, not the class
         # This function should be called with get_workflow_for_content_node instead
         return None
+    if model_name == "researcherapplication":
+        return "researcher_application"
 
     return None
 

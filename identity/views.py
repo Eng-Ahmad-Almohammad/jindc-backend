@@ -26,6 +26,7 @@ from rest_framework_simplejwt.views import (
     TokenObtainPairView as BaseTokenObtainPairView,
     TokenRefreshView as BaseTokenRefreshView,
 )
+from simple_history.models import HistoricalRecords
 
 from identity.adapters import _get_keycloak_refresh_token_from_redis
 from identity.models import IdentityProviderAccount, ProvidersChoices, User
@@ -543,8 +544,49 @@ def delete_user_account(request: Request) -> Response:
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    # Hard delete: permanently remove user and related identity accounts
-    request.user.delete()
+    # Block deletion if the user has any active workflow applications
+    from workflow.models import WorkflowExecutionStatusChoices, WorkflowInstance
+
+    has_active_application = WorkflowInstance.objects.filter(
+        submitted_by=request.user,
+        status__in=[
+            WorkflowExecutionStatusChoices.DRAFT,
+            WorkflowExecutionStatusChoices.SUBMITTED,
+            WorkflowExecutionStatusChoices.ACTIVE,
+            WorkflowExecutionStatusChoices.PAUSED,
+        ],
+    ).exists()
+
+    if has_active_application:
+        return Response(
+            {
+                "errors": [
+                    {
+                        "detail": _(
+                            "You cannot delete your account while you have active applications. "
+                            "Please wait for them to be processed or cancel them first.",
+                        ),
+                        "code": "active_application_exists",
+                    },
+                ],
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
+
+    # Hard delete: permanently remove user and related identity accounts.
+    # Clear simple_history's request context so historical records created during
+    # CASCADE deletes get history_user_id=NULL. Otherwise they would reference
+    # the user being deleted and cause IntegrityError when the user row is removed.
+    user_to_delete = request.user
+    had_request = hasattr(HistoricalRecords.context, "request")
+    old_request = getattr(HistoricalRecords.context, "request", None)
+    if had_request:
+        delattr(HistoricalRecords.context, "request")
+    try:
+        user_to_delete.delete()
+    finally:
+        if had_request and old_request is not None:
+            HistoricalRecords.context.request = old_request
 
     return Response(
         {"success": True, "message": _("Account has been deleted successfully.")},
