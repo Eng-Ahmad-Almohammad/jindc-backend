@@ -11,6 +11,7 @@ from django.utils.translation import gettext_lazy as _
 from cms.service_instructions.models import ServiceChoices
 from core.models import BaseModel
 from identity.models import User
+from storage_utils.backends import ProxiedS3DownloadStorage
 from utils.upload import researcher_proof_upload_path
 
 
@@ -90,6 +91,7 @@ class ResearcherApplication(ServiceApplicationBase):
     )
     proof_document = models.FileField(
         _("Proof Document"),
+        storage=ProxiedS3DownloadStorage(),
         upload_to=researcher_proof_upload_path,
         help_text=_(
             "Document or image proving the user is a researcher (e.g. certificate, ID card)",
