@@ -10,7 +10,7 @@ from django.utils.translation import gettext_lazy as _
 
 from cms.service_instructions.models import ServiceChoices
 from core.models import BaseModel
-from identity.models import User
+from identity.models import Role, User
 from storage_utils.backends import ProxiedS3DownloadStorage
 from utils.upload import researcher_proof_upload_path
 
@@ -128,3 +128,81 @@ class ResearcherApplication(ServiceApplicationBase):
     def __str__(self: "ResearcherApplication") -> str:
         """Return string representation."""
         return f"{self.application_number} - {self.user}"
+
+
+class Directorate(BaseModel):
+    """Organizational directorate that can be linked to roles."""
+
+    name_ar = models.CharField(_("Name (Arabic)"), max_length=255, unique=True)
+    name_en = models.CharField(_("Name (English)"), max_length=255, unique=True)
+    is_active = models.BooleanField(
+        _("Active"),
+        default=True,
+        help_text=_(
+            "Inactive directorates are hidden from public endpoints; use deactivate instead of delete.",
+        ),
+    )
+    roles = models.ManyToManyField(
+        Role,
+        related_name="directorates",
+        blank=True,
+        help_text=_("Roles that belong to this directorate."),
+    )
+
+    class Meta:
+        """Meta options."""
+
+        verbose_name = _("Directorate")
+        verbose_name_plural = _("Directorates")
+        ordering = ["name_en"]
+
+    def __str__(self: "Directorate") -> str:
+        """Return string representation."""
+        return self.name_en or self.name_ar
+
+
+class Department(BaseModel):
+    """Organizational department within a directorate that can be linked to roles."""
+
+    directorate = models.ForeignKey(
+        Directorate,
+        on_delete=models.CASCADE,
+        related_name="departments",
+        verbose_name=_("Directorate"),
+    )
+    name_ar = models.CharField(_("Name (Arabic)"), max_length=255)
+    name_en = models.CharField(_("Name (English)"), max_length=255)
+    is_active = models.BooleanField(
+        _("Active"),
+        default=True,
+        help_text=_(
+            "Inactive departments are hidden from public endpoints; use deactivate instead of delete.",
+        ),
+    )
+    roles = models.ManyToManyField(
+        Role,
+        related_name="departments",
+        blank=True,
+        help_text=_("Roles that belong to this department."),
+    )
+
+    class Meta:
+        """Meta options."""
+
+        verbose_name = _("Department")
+        verbose_name_plural = _("Departments")
+        ordering = ["name_en"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=("directorate", "name_en"),
+                name="applications_department_unique_name_en_per_directorate",
+            ),
+            models.UniqueConstraint(
+                fields=("directorate", "name_ar"),
+                name="applications_department_unique_name_ar_per_directorate",
+            ),
+        ]
+
+    def __str__(self: "Department") -> str:
+        """Return string representation."""
+        return self.name_en or self.name_ar

@@ -388,5 +388,57 @@
       "group_name_en": "Dashboards",
       "group_name_ar": "لوحات البيانات"
     }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000032",
+    "fields": {
+      "code": "applications.directorate.read_directorate",
+      "description_en": "Permission to read/list Directorates (admin view)",
+      "description_ar": "صلاحية قراءة/عرض قائمة المديريات (واجهة الإدارة)",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Directorates",
+      "group_name_ar": "المديريات"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000033",
+    "fields": {
+      "code": "applications.directorate.write_directorate",
+      "description_en": "Permission to create, update, and delete Directorates (includes read permission)",
+      "description_ar": "صلاحية إنشاء وتحديث وحذف المديريات (تشمل صلاحية القراءة)",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Directorates",
+      "group_name_ar": "المديريات"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000034",
+    "fields": {
+      "code": "applications.department.read_department",
+      "description_en": "Permission to read/list Departments (admin view)",
+      "description_ar": "صلاحية قراءة/عرض قائمة الأقسام (واجهة الإدارة)",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Departments",
+      "group_name_ar": "الأقسام"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000035",
+    "fields": {
+      "code": "applications.department.write_department",
+      "description_en": "Permission to create, update, and delete Departments (includes read permission)",
+      "description_ar": "صلاحية إنشاء وتحديث وحذف الأقسام (تشمل صلاحية القراءة)",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Departments",
+      "group_name_ar": "الأقسام"
+    }
   }
 ]

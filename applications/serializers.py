@@ -5,8 +5,9 @@ from typing import Any
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
-from applications.models import ResearcherApplication
+from applications.models import Department, Directorate, ResearcherApplication
 from cms.service_instructions.models import ServiceChoices, ServiceInstruction
+from identity.models import User
 from utils.exceptions import FileSizeExceededError, InvalidFileTypeError
 from utils.file import validate_file_by_size_and_mime_type
 
@@ -187,6 +188,8 @@ class ResearcherApplicationDetailSerializer(serializers.ModelSerializer):
         read_only=True,
     )
 
+    created_by = serializers.SerializerMethodField()
+
     class Meta:
         """Meta options."""
 
@@ -201,6 +204,7 @@ class ResearcherApplicationDetailSerializer(serializers.ModelSerializer):
             "service_instruction",
             "service_instruction_text_en",
             "service_instruction_text_ar",
+            "created_by",
             "created_at",
             "updated_at",
         ]
@@ -212,3 +216,124 @@ class ResearcherApplicationDetailSerializer(serializers.ModelSerializer):
     ) -> str | None:
         """Get status from workflow instance."""
         return obj.workflow_status
+
+    def get_created_by(
+        self: "ResearcherApplicationDetailSerializer",
+        obj: "ResearcherApplication",
+    ) -> User | None:
+        """Get created by from user."""
+        from superset_integration.serializers import UserSerializer
+
+        if obj.user:
+            return UserSerializer(obj.user).data
+        return None
+
+
+class DirectorateListSerializer(serializers.ModelSerializer):
+    """Public list serializer for directorates (id and names only)."""
+
+    class Meta:
+        """Meta options."""
+
+        model = Directorate
+        fields = ["id", "name_ar", "name_en"]
+
+
+class DirectorateSerializer(serializers.ModelSerializer):
+    """Serializer for Directorate model (admin CRUD)."""
+
+    class Meta:
+        """Meta options."""
+
+        model = Directorate
+        fields = [
+            "id",
+            "name_ar",
+            "name_en",
+            "is_active",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class DepartmentListSerializer(serializers.ModelSerializer):
+    """Public list serializer for departments (id, names, directorate summary)."""
+
+    directorate = DirectorateListSerializer(read_only=True)
+
+    class Meta:
+        """Meta options."""
+
+        model = Department
+        fields = ["id", "directorate", "name_ar", "name_en"]
+
+
+class DepartmentSerializer(serializers.ModelSerializer):
+    """Serializer for Department model (admin CRUD)."""
+
+    class Meta:
+        """Meta options."""
+
+        model = Department
+        fields = [
+            "id",
+            "directorate",
+            "name_ar",
+            "name_en",
+            "is_active",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+    def validate_directorate(
+        self: "DepartmentSerializer",
+        value: Directorate,
+    ) -> Directorate:
+        """Ensure the directorate is active; only active directorates can have new departments."""
+        if not value.is_active:
+            raise serializers.ValidationError(
+                _(
+                    "The selected directorate must be active to create or assign a department to it.",
+                ),
+                code="directorate_inactive",
+            )
+        return value
+
+    def validate(
+        self: "DepartmentSerializer",
+        attrs: dict,
+    ) -> dict:
+        """Validate the department data.
+
+        Ensure the department's directorate is active; do not allow activating a department when
+        its directorate is inactive.
+        """
+        instance = getattr(self, "instance", None)
+        directorate = (
+            attrs.get("directorate")
+            if instance is None
+            else attrs.get("directorate", instance.directorate)
+        )
+        if not directorate:
+            return attrs
+        if not directorate.is_active:
+            if attrs.get("is_active") is True:
+                raise serializers.ValidationError(
+                    {
+                        "is_active": _(
+                            "A department cannot be activated while its directorate is inactive.",
+                        ),
+                    },
+                    code="directorate_inactive",
+                )
+            raise serializers.ValidationError(
+                {
+                    "directorate": _(
+                        "The selected directorate must be active to create or assign a department to it.",
+                    ),
+                },
+                code="directorate_inactive",
+            )
+        return attrs

@@ -5,7 +5,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
-from applications.models import ResearcherApplication
+from applications.models import Department, Directorate, ResearcherApplication
 from workflow.models import WorkflowExecutionStatusChoices, WorkflowInstance
 
 
@@ -86,3 +86,90 @@ class ServiceApplicationFilter(django_filters.FilterSet):
             "created_before",
             "search",
         ]
+
+
+class DirectorateFilter(django_filters.FilterSet):
+    """Filter for admin directorate list. Filter by is_active, search by name."""
+
+    is_active = django_filters.BooleanFilter(
+        label=_("Active"),
+        help_text=_("Filter by active status (true/false)"),
+    )
+    search = django_filters.CharFilter(
+        method="filter_search",
+        label=_("Search"),
+        help_text=_("Search in name (English and Arabic)"),
+    )
+
+    def filter_search(
+        self: "DirectorateFilter",
+        queryset: "django_filters.QuerySet",
+        name: str,
+        value: str,
+    ) -> "django_filters.QuerySet":
+        """Search in name_en and name_ar."""
+        if not value or not value.strip():
+            return queryset
+        return queryset.filter(
+            Q(name_en__icontains=value) | Q(name_ar__icontains=value),
+        )
+
+    class Meta:
+        """Meta options."""
+
+        model = Directorate
+        fields = ["is_active", "search"]
+
+
+class DepartmentFilter(django_filters.FilterSet):
+    """Filter for public department list. Filter by directorate."""
+
+    directorate = django_filters.CharFilter(
+        field_name="directorate_id",
+        label=_("Directorate"),
+        help_text=_("Filter departments by directorate ID (ULID)"),
+    )
+
+    class Meta:
+        """Meta options."""
+
+        model = Department
+        fields = ["directorate"]
+
+
+class DepartmentAdminFilter(django_filters.FilterSet):
+    """Filter for admin department list. Filter by directorate, is_active, search by name."""
+
+    directorate = django_filters.CharFilter(
+        field_name="directorate_id",
+        label=_("Directorate"),
+        help_text=_("Filter departments by directorate ID (ULID)"),
+    )
+    is_active = django_filters.BooleanFilter(
+        label=_("Active"),
+        help_text=_("Filter by active status (true/false)"),
+    )
+    search = django_filters.CharFilter(
+        method="filter_search",
+        label=_("Search"),
+        help_text=_("Search in name (English and Arabic)"),
+    )
+
+    def filter_search(
+        self: "DepartmentAdminFilter",
+        queryset: "django_filters.QuerySet",
+        name: str,
+        value: str,
+    ) -> "django_filters.QuerySet":
+        """Search in name_en and name_ar."""
+        if not value or not value.strip():
+            return queryset
+        return queryset.filter(
+            Q(name_en__icontains=value) | Q(name_ar__icontains=value),
+        )
+
+    class Meta:
+        """Meta options."""
+
+        model = Department
+        fields = ["directorate", "is_active", "search"]

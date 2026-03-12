@@ -124,4 +124,5 @@ ERROR_CODES = {
     "login_temporarily_blocked": "Too many failed login attempts. Please try again later.",
     "active_application_exists": "You cannot delete your account while you have active applications. "
     "Please wait for them to be processed or cancel them first.",
+    "directorate_inactive": "The selected directorate must be active to create or assign a department to it.",
 }
