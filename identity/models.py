@@ -238,7 +238,7 @@ class PublicCapability(BaseModel):
 class Role(BaseModel):
     """Role model."""
 
-    name = models.CharField(max_length=100, unique=True)
+    name = models.CharField(max_length=500, unique=True)
     description = models.TextField(blank=True)
     is_protected = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)

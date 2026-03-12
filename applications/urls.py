@@ -2,7 +2,16 @@
 
 from django.urls import path
 
-from applications.views import ServiceApplicationDetailView, ServiceApplicationListCreateView
+from applications.views import (
+    DepartmentDetailView,
+    DepartmentListCreateView,
+    DepartmentListView,
+    DirectorateDetailView,
+    DirectorateListCreateView,
+    DirectorateListView,
+    ServiceApplicationDetailView,
+    ServiceApplicationListCreateView,
+)
 
 urlpatterns = [
     path(
@@ -10,6 +19,39 @@ urlpatterns = [
         ServiceApplicationListCreateView.as_view(),
         name="service-application-list-create",
     ),
+    # Public: directorates and departments (list only) – before <str:pk>/
+    path(
+        "directorates/",
+        DirectorateListView.as_view(),
+        name="directorate-list",
+    ),
+    path(
+        "departments/",
+        DepartmentListView.as_view(),
+        name="department-list",
+    ),
+    # Admin: directorates and departments
+    path(
+        "admin/directorates/",
+        DirectorateListCreateView.as_view(),
+        name="directorate-list-create",
+    ),
+    path(
+        "admin/directorates/<str:pk>/",
+        DirectorateDetailView.as_view(),
+        name="directorate-detail",
+    ),
+    path(
+        "admin/departments/",
+        DepartmentListCreateView.as_view(),
+        name="department-list-create",
+    ),
+    path(
+        "admin/departments/<str:pk>/",
+        DepartmentDetailView.as_view(),
+        name="department-detail",
+    ),
+    # Service application detail – last so "directorates", "departments", "admin" are not captured as pk
     path(
         "<str:pk>/",
         ServiceApplicationDetailView.as_view(),

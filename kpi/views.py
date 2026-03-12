@@ -1547,16 +1547,18 @@ class KPIWithTrendsAdminAvailablePlacementsView(APIView):
 
         result = {}
 
-        # Get all topics once and evaluate
-        all_topics = list(
+        # Get latest published topics only (same as content topic views)
+        topic_queryset = (
             ContentNode.objects.filter(type="topic")
             .order_by("name_en")
             .only(
                 "id",
                 "name_en",
                 "name_ar",
-            ),
+            )
         )
+        topic_queryset = get_latest_published_versions(ContentNode, topic_queryset)
+        all_topics = list(topic_queryset)
         topic_ids = [topic.id for topic in all_topics]
 
         if not topic_ids:
