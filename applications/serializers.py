@@ -12,6 +12,17 @@ from utils.exceptions import FileSizeExceededError, InvalidFileTypeError
 from utils.file import validate_file_by_size_and_mime_type
 
 
+class UserSerializer(serializers.ModelSerializer):
+    """Serializer for User model."""
+
+    class Meta:
+        """Meta options."""
+
+        model = User
+        fields = ["email", "full_name", "phone_number"]
+        read_only_fields = ["id"]
+
+
 class ResearcherApplicationCreateSerializer(serializers.ModelSerializer):
     """Create serializer for researcher capability applications."""
 
@@ -222,8 +233,6 @@ class ResearcherApplicationDetailSerializer(serializers.ModelSerializer):
         obj: "ResearcherApplication",
     ) -> User | None:
         """Get created by from user."""
-        from superset_integration.serializers import UserSerializer
-
         if obj.user:
             return UserSerializer(obj.user).data
         return None
