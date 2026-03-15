@@ -246,10 +246,6 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
     ) -> bool:
         """Return True if the current user is following this topic."""
         request = self.context.get("request")
-        print(request)
-        print(request.user)
-        print(request.user.is_authenticated)
-        print(obj.followers.filter(user=request.user).exists())
         if not request or not request.user.is_authenticated:
             return False
         if obj.type != "topic":

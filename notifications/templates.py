@@ -283,7 +283,6 @@ def _build_workflow_notification(
     status_label: str | None = None,
 ) -> dict[str, str]:
     """Build workflow notification content based on type."""
-    print(notification_type)
     workflow_builders = {
         NotificationType.WORKFLOW_ASSIGNED: build_workflow_assigned_notification,
         NotificationType.WORKFLOW_SUBMITTED: build_workflow_submitted_notification,
