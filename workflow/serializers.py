@@ -8,6 +8,8 @@ from rest_framework import serializers
 from workflow.models import (
     Action,
     ActionExecution,
+    ActionStatusChoices,
+    ActionTypeChoices,
     ContentWorkflowMapping,
     Step,
     Workflow,
@@ -157,6 +159,8 @@ class ActionExecutionSerializer(serializers.ModelSerializer):
         read_only=True,
         allow_null=True,
     )
+    payload_capabilities = serializers.SerializerMethodField()
+    payload_required_fields = serializers.SerializerMethodField()
 
     class Meta:
         """Meta options."""
@@ -169,10 +173,97 @@ class ActionExecutionSerializer(serializers.ModelSerializer):
             "action_type",
             "action_status",
             "next_step_id",
+            "payload_capabilities",
+            "payload_required_fields",
             "created_at",
             "updated_at",
         ]
         read_only_fields = fields
+
+    def get_payload_capabilities(
+        self: "ActionExecutionSerializer",
+        obj: ActionExecution,
+    ) -> list[str]:
+        """Return list of payload capabilities for this action (request-data only).
+
+        Example values:
+        - ["can_change_directorate"]
+        - ["requires_department"]
+        - ["can_submit_output"]
+        - [] (default / not applicable)
+        """
+        instance = self.context.get("workflow_instance")
+        if not instance:
+            return []
+
+        # Only apply capabilities for request data applications
+        if instance.content_type.model != "requestdataapplication":
+            return []
+
+        # Use the frozen step name on StepExecution; fall back to live Step if needed
+        step_execution = obj.step
+        if not step_execution:
+            return []
+        current_step_name = step_execution.step_name_en or (
+            step_execution.step.name_en if step_execution.step else ""
+        )
+
+        capabilities: list[str] = []
+
+        # Technical Assistant Review: allow changing directorate on approve action
+        if (
+            current_step_name == "Technical Assistant Review"
+            and obj.action_type == ActionTypeChoices.STEP
+            and obj.action_status == ActionStatusChoices.APPROVED
+        ):
+            capabilities.append("can_change_directorate")
+
+        # Directorate Manager Review: can submit department on approve to Department Manager
+        if (
+            current_step_name == "Directorate Manager Review"
+            and obj.action_type == ActionTypeChoices.STEP
+            and obj.action_status == ActionStatusChoices.APPROVED
+            and obj.next_step
+        ):
+            next_step_name = obj.next_step.step_name_en or (
+                obj.next_step.step.name_en if obj.next_step.step else ""
+            )
+            if next_step_name == "Department Manager Review":
+                capabilities.append("can_submit_department")
+
+        # Department Manager Review: can submit output on approve to Directorate Manager Final
+        if (
+            current_step_name == "Department Manager Review"
+            and obj.action_type == ActionTypeChoices.STEP
+            and obj.action_status == ActionStatusChoices.APPROVED
+            and obj.next_step
+        ):
+            next_step_name = obj.next_step.step_name_en or (
+                obj.next_step.step.name_en if obj.next_step.step else ""
+            )
+            if next_step_name == "Directorate Manager Final Review":
+                capabilities.append("can_submit_output")
+
+        return capabilities
+
+    def get_payload_required_fields(
+        self: "ActionExecutionSerializer",
+        obj: ActionExecution,
+    ) -> list[str]:
+        """Return list of payload field names required/relevant for this action.
+
+        Currently used only for Request Data workflow:
+        - If capabilities include "can_submit_output" → ["output_text", "output_attachments"].
+        - Otherwise, [].
+        """
+        instance = self.context.get("workflow_instance")
+        if not instance or instance.content_type.model != "requestdataapplication":
+            return []
+
+        capabilities = self.get_payload_capabilities(obj)
+        if "can_submit_output" in capabilities:
+            return ["output_text", "output_attachments"]
+        return []
 
     def validate(self: "ActionSerializer", data: dict) -> dict:
         """Validate that next_step is not the same as step."""
@@ -495,6 +586,11 @@ class WorkflowReviewDetailSerializer(serializers.ModelSerializer):
 
             return ResearcherApplicationDetailSerializer(content).data
 
+        elif content_type == "requestdataapplication":
+            from applications.serializers import RequestDataApplicationEmployeeDetailSerializer
+
+            return RequestDataApplicationEmployeeDetailSerializer(content).data
+
         # Fallback for unknown types
         return {"id": str(content.id), "type": content_type}
 
@@ -520,7 +616,69 @@ class WorkflowAssignedDetailSerializer(WorkflowReviewDetailSerializer):
         from workflow.services import get_available_actions
 
         action_executions = get_available_actions(obj)
-        return ActionExecutionSerializer(action_executions, many=True).data
+        return ActionExecutionSerializer(
+            action_executions,
+            many=True,
+            context={"workflow_instance": obj},
+        ).data
+
+
+class RequestDataOutputPayloadSerializer(serializers.Serializer):
+    """Validates Department Manager step payload: output_text and output_attachments."""
+
+    output_text = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=50000,
+        help_text=_("Optional text output from the Department Manager."),
+    )
+    output_attachments = serializers.ListField(
+        child=serializers.FileField(),
+        required=False,
+        allow_empty=True,
+        max_length=10,
+        help_text=_("Optional list of output files (max 10, 100MB each)."),
+    )
+
+    def validate_output_attachments(
+        self: "RequestDataOutputPayloadSerializer",
+        value: list,
+    ) -> list:
+        """Validate each file: type (PDF, images, DOC, XLS, CSV) and size (max 100MB)."""
+        from utils.exceptions import FileSizeExceededError, InvalidFileTypeError
+        from utils.file import validate_file_by_size_and_mime_type
+
+        allowed_types = [
+            "PDF",
+            "JPEG",
+            "JPG",
+            "PNG",
+            "DOC",
+            "DOCX",
+            "XLS",
+            "XLSX",
+            "CSV",
+        ]
+        for f in value:
+            try:
+                validate_file_by_size_and_mime_type(
+                    file=f,
+                    max_size_mb=100,
+                    allowed_types=allowed_types,
+                )
+            except FileSizeExceededError as e:
+                raise serializers.ValidationError(
+                    _("File %(name)s: %(message)s")
+                    % {"name": getattr(f, "name", "?"), "message": str(e)},
+                    code="max_file_size",
+                )
+            except InvalidFileTypeError as e:
+                raise serializers.ValidationError(
+                    _("File %(name)s: %(message)s")
+                    % {"name": getattr(f, "name", "?"), "message": str(e)},
+                    code="invalid_file_type",
+                )
+        return value
 
 
 class WorkflowActionSerializer(serializers.Serializer):
@@ -528,12 +686,131 @@ class WorkflowActionSerializer(serializers.Serializer):
 
     Note: action_id refers to ActionExecution ID (frozen snapshot),
     not the live Action ID.
+
+    Optional payload fields for request-data-application workflow:
+    - directorate_id: Technical Assistant may reassign directorate on approval.
+    - department_id: Directorate Manager must choose department on approval to step 3.
+    - output_text: Department Manager may provide text output on approval.
+    - output_attachments: Department Manager may upload files on approval.
     """
 
     action_id = serializers.CharField(
         help_text=_("ActionExecution ID (frozen snapshot of the action)"),
     )
     notes = serializers.CharField(required=False, allow_blank=True)
+    directorate_id = serializers.CharField(required=False, allow_blank=False)
+    department_id = serializers.CharField(required=False, allow_blank=True)
+    output_text = serializers.CharField(required=False, allow_blank=True)
+    output_attachments = serializers.ListField(
+        child=serializers.FileField(),
+        required=False,
+    )
+
+    def validate(self: "WorkflowActionSerializer", attrs: dict) -> dict:
+        """Run step-specific validations and output payload validation."""
+        instance = self.context.get("workflow_instance")
+        if instance and instance.content_type.model == "requestdataapplication":
+            from workflow.models import ActionExecution as ActionExecutionModel
+
+            action_id = attrs.get("action_id")
+            if action_id:
+                action_execution = (
+                    ActionExecutionModel.objects.filter(
+                        id=action_id,
+                        workflow=instance,
+                        step=instance.current_step,
+                    )
+                    .select_related(
+                        "step",
+                        "next_step",
+                        "step__step",
+                        "next_step__step",
+                    )
+                    .first()
+                )
+                step_execution = instance.current_step
+                current_step_name = (
+                    step_execution.step_name_en if step_execution else ""
+                )
+                next_step_name = (
+                    action_execution.next_step.step_name_en
+                    if action_execution and action_execution.next_step
+                    else ""
+                )
+
+                # Directorate Manager Review: department is required and must belong to the application's directorate
+                if (
+                    current_step_name == "Directorate Manager Review"
+                    and action_execution
+                    and action_execution.action_type == ActionTypeChoices.STEP
+                    and action_execution.action_status == ActionStatusChoices.APPROVED
+                    and next_step_name == "Department Manager Review"
+                ):
+                    from applications.models import Department  # Local import to avoid cycles
+
+                    department_id = attrs.get("department_id")
+                    if not department_id:
+                        raise serializers.ValidationError(
+                            {
+                                "department_id": _(
+                                    "This field is required when approving to the Department Manager step.",
+                                ),
+                            },
+                            code="department_required",
+                        )
+
+                    application = instance.content_object
+                    directorate_id = getattr(application, "directorate_id", None)
+                    if (
+                        not directorate_id
+                        or not Department.objects.filter(
+                            id=department_id,
+                            directorate_id=directorate_id,
+                            is_active=True,
+                        ).exists()
+                    ):
+                        raise serializers.ValidationError(
+                            {
+                                "department_id": _(
+                                    "Selected department must belong to the application's directorate and be active.",
+                                ),
+                            },
+                            code="invalid_department_for_directorate",
+                        )
+
+                # Department Manager Review: output is required (text or at least one attachment)
+                if (
+                    current_step_name == "Department Manager Review"
+                    and action_execution
+                    and action_execution.action_type == ActionTypeChoices.STEP
+                    and action_execution.action_status == ActionStatusChoices.APPROVED
+                    and next_step_name == "Directorate Manager Final Review"
+                    and not attrs.get("output_text")
+                    and not attrs.get(
+                        "output_attachments",
+                    )
+                ):
+                    raise serializers.ValidationError(
+                        {
+                            "detail": _(
+                                "You must provide either output_text or at least one attachment.",
+                            ),
+                        },
+                        code="output_required",
+                    )
+
+        output_text = attrs.get("output_text", "")
+        output_attachments = attrs.get("output_attachments", [])
+        if output_text or output_attachments:
+            payload_serializer = RequestDataOutputPayloadSerializer(
+                data={
+                    "output_text": output_text,
+                    "output_attachments": output_attachments,
+                },
+                context=self.context,
+            )
+            payload_serializer.is_valid(raise_exception=True)
+        return attrs
 
 
 class WorkflowAuditLogSerializer(serializers.ModelSerializer):

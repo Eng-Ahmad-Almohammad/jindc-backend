@@ -71,7 +71,9 @@ class WorkflowReviewPoolFilter(django_filters.FilterSet):
         model = WorkflowInstance
         fields = ["content_type", "search", "submitted_by"]
 
-    def _load_content_type_models(self: "WorkflowReviewPoolFilter") -> dict:
+    def _load_content_type_models(  # noqa: C901
+        self: "WorkflowReviewPoolFilter",
+    ) -> dict:
         """Load content type models dynamically to avoid circular imports.
 
         Returns:
@@ -122,9 +124,18 @@ class WorkflowReviewPoolFilter(django_filters.FilterSet):
         except ImportError:
             pass
 
+        try:
+            from applications.models import RequestDataApplication
+
+            content_type_models[ContentTypeChoices.REQUEST_DATA_APPLICATION] = (
+                RequestDataApplication
+            )
+        except ImportError:
+            pass
+
         return content_type_models
 
-    def filter_content_type(
+    def filter_content_type(  # noqa: C901
         self: "WorkflowReviewPoolFilter",
         queryset: QuerySet[WorkflowInstance],
         name: str,
@@ -156,6 +167,18 @@ class WorkflowReviewPoolFilter(django_filters.FilterSet):
                 from applications.models import ResearcherApplication
 
                 ct = CT.objects.get_for_model(ResearcherApplication)
+                return queryset.filter(content_type=ct)
+            except ImportError:
+                return queryset.none()
+
+        # Request data application: choice value "request_data_application" != ContentType.model
+        if value == ContentTypeChoices.REQUEST_DATA_APPLICATION:
+            try:
+                from django.contrib.contenttypes.models import ContentType as CT
+
+                from applications.models import RequestDataApplication
+
+                ct = CT.objects.get_for_model(RequestDataApplication)
                 return queryset.filter(content_type=ct)
             except ImportError:
                 return queryset.none()
@@ -219,11 +242,15 @@ class WorkflowReviewPoolFilter(django_filters.FilterSet):
             model_class = model_info
             field_names = {f.name for f in model_class._meta.get_fields()}
             if "application_number" in field_names and "reason" in field_names:
-                # e.g. ResearcherApplication: search by application_number and reason
-                matching_ids = model_class.objects.filter(
-                    Q(application_number__icontains=search_term)
-                    | Q(reason__icontains=search_term),
-                ).values_list("id", flat=True)
+                q = Q(application_number__icontains=search_term) | Q(
+                    reason__icontains=search_term,
+                )
+                if "details" in field_names:
+                    q |= Q(details__icontains=search_term)
+                matching_ids = model_class.objects.filter(q).values_list(
+                    "id",
+                    flat=True,
+                )
             else:
                 matching_ids = model_class.objects.filter(
                     Q(name_en__icontains=search_term)

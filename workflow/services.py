@@ -243,12 +243,15 @@ def submit_content_to_workflow(  # noqa: C901
 
     # Create StepExecution records
     for index, step in enumerate(ordered_steps, start=1):
+        resolved_role = step.role
+        # Dynamic role resolution for RequestDataApplication
+        resolved_role = _resolve_role_for_step(content_object, step, resolved_role)
         step_execution = StepExecution.objects.create(
             workflow_instance=workflow_instance,
             step=step,
             step_name_ar=step.name_ar,
             step_name_en=step.name_en,
-            role=step.role,
+            role=resolved_role,
             is_initial=step.is_initial,
             step_order=index,
             status=(
@@ -670,12 +673,191 @@ def resubmit_from_submitter(
     return workflow_instance
 
 
+# ---------------------------------------------------------------------------
+# Request-data-application helpers for dynamic role resolution & payloads
+# ---------------------------------------------------------------------------
+
+_DIRECTORATE_MANAGER_STEP_NAMES = frozenset(
+    {
+        "Directorate Manager Review",
+        "Directorate Manager Final Review",
+    },
+)
+_DEPARTMENT_MANAGER_STEP_NAME = "Department Manager Review"
+
+
+def _resolve_role_for_step(content_object: Any, step: Step, default_role: Any) -> Any:
+    """Return the resolved role for a step, applying dynamic rules for RequestDataApplication."""
+    from applications.models import RequestDataApplication
+
+    if not isinstance(content_object, RequestDataApplication):
+        return default_role
+    step_name = step.name_en
+    if step_name in _DIRECTORATE_MANAGER_STEP_NAMES:
+        role = _resolve_directorate_manager_role(content_object.directorate)
+        return role or default_role
+    # Department Manager step stays with placeholder; resolved when
+    # Directorate Manager approves with department_id.
+    return default_role
+
+
+def _resolve_directorate_manager_role(directorate: Any) -> Any:
+    """Return the manager Role for a Directorate (name starts with 'Directorate Manager of ')."""
+    return directorate.roles.filter(name__startswith="Directorate Manager of ").first()
+
+
+def _resolve_department_manager_role(department: Any) -> Any:
+    """Return the manager Role for a Department (name starts with 'Department Manager of ')."""
+    return department.roles.filter(name__startswith="Department Manager of ").first()
+
+
+def _set_directorate_roles_on_step_executions(
+    workflow_instance: WorkflowInstance,
+    directorate: Any,
+) -> None:
+    """Update role on all directorate-manager StepExecutions for this instance."""
+    role = _resolve_directorate_manager_role(directorate)
+    if not role:
+        return
+    StepExecution.objects.filter(
+        workflow_instance=workflow_instance,
+        step__name_en__in=_DIRECTORATE_MANAGER_STEP_NAMES,
+    ).update(role=role)
+
+
+def _apply_request_data_payload(  # noqa: C901
+    workflow_instance: WorkflowInstance,
+    current_execution: StepExecution,
+    next_execution: StepExecution,
+    payload: dict | None,
+) -> None:
+    """Process step-specific payload for request-data-application transitions.
+
+    Handles:
+    - Technical Assistant → Directorate Manager: optional directorate_id change
+    - Directorate Manager → Department Manager: required department_id
+    - Department Manager → Directorate Manager Final: optional output_text + attachments
+    """
+    from applications.models import (
+        Department,
+        Directorate,
+        RequestDataApplication,
+        RequestDataApplicationOutput,
+        RequestDataApplicationOutputAttachment,
+    )
+
+    content_object = workflow_instance.content_object
+    if not isinstance(content_object, RequestDataApplication):
+        return
+
+    payload = payload or {}
+    current_step_name = current_execution.step_name_en or (
+        current_execution.step.name_en if current_execution.step else ""
+    )
+    next_step_name = next_execution.step_name_en or (
+        next_execution.step.name_en if next_execution.step else ""
+    )
+
+    # Technical Assistant approves with optional directorate change
+    if (
+        current_step_name == "Technical Assistant Review"
+        and next_step_name in _DIRECTORATE_MANAGER_STEP_NAMES
+        and payload.get("directorate_id")
+    ):
+
+        try:
+            new_directorate = Directorate.objects.get(
+                id=payload["directorate_id"],
+                is_active=True,
+            )
+        except Directorate.DoesNotExist:
+            raise ValidationError(
+                _("Selected directorate does not exist or is inactive."),
+                code="invalid_directorate",
+            )
+        content_object.directorate = new_directorate
+        content_object.save(update_fields=["directorate_id", "updated_at"])
+        _set_directorate_roles_on_step_executions(workflow_instance, new_directorate)
+
+    # Directorate Manager approves → Department Manager: department_id required
+    if (
+        current_step_name == "Directorate Manager Review"
+        and next_step_name == _DEPARTMENT_MANAGER_STEP_NAME
+    ):
+        dept_id = payload.get("department_id")
+        if not dept_id:
+            raise ValidationError(
+                _(
+                    "department_id is required when approving to the Department Manager step.",
+                ),
+                code="department_id_required",
+            )
+        try:
+            department = Department.objects.get(
+                id=dept_id,
+                directorate=content_object.directorate,
+                is_active=True,
+            )
+        except Department.DoesNotExist:
+            raise ValidationError(
+                _(
+                    "Selected department does not exist, is inactive, "
+                    "or does not belong to the application's directorate.",
+                ),
+                code="invalid_department",
+            )
+        content_object.department = department
+        content_object.save(update_fields=["department_id", "updated_at"])
+
+        dept_role = _resolve_department_manager_role(department)
+        if not dept_role:
+            raise ValidationError(
+                _(
+                    "The selected department has no manager role configured. "
+                    "Cannot assign the Department Manager step.",
+                ),
+                code="department_manager_role_missing",
+            )
+        next_execution.role = dept_role
+        next_execution.save(update_fields=["role_id"])
+
+    # Department Manager approves → Directorate Manager Final: optional output
+    if (
+        current_step_name == _DEPARTMENT_MANAGER_STEP_NAME
+        and next_step_name == "Directorate Manager Final Review"
+    ):
+        from workflow.serializers import RequestDataOutputPayloadSerializer
+
+        output_payload = {
+            "output_text": payload.get("output_text", ""),
+            "output_attachments": payload.get("output_attachments", []),
+        }
+        if output_payload["output_text"] or output_payload["output_attachments"]:
+            output_serializer = RequestDataOutputPayloadSerializer(data=output_payload)
+            output_serializer.is_valid(raise_exception=True)
+            output_text = output_serializer.validated_data.get("output_text", "")
+            output_attachments = output_serializer.validated_data.get(
+                "output_attachments",
+                [],
+            )
+            output, _created = RequestDataApplicationOutput.objects.update_or_create(
+                application=content_object,
+                defaults={"output_text": output_text},
+            )
+            for uploaded_file in output_attachments:
+                RequestDataApplicationOutputAttachment.objects.create(
+                    output=output,
+                    file=uploaded_file,
+                )
+
+
 @transaction.atomic
-def take_workflow_action(
+def take_workflow_action(  # noqa: C901
     workflow_instance: WorkflowInstance,
     action_id: str,
     user: Any,
     notes: str | None = None,
+    payload: dict | None = None,
 ) -> WorkflowInstance:
     """Execute an action for a workflow instance.
 
@@ -684,6 +866,8 @@ def take_workflow_action(
         action_id: ActionExecution ID (frozen snapshot), not Action ID
         user: User taking the action
         notes: Optional notes for the action
+        payload: Optional dict with step-specific data (directorate_id,
+                 department_id, output_text, output_attachments)
 
     Returns:
         Updated workflow instance
@@ -723,6 +907,13 @@ def take_workflow_action(
         and action_execution.next_step
     ):
         next_execution = action_execution.next_step
+
+        _apply_request_data_payload(
+            workflow_instance,
+            current_execution,
+            next_execution,
+            payload,
+        )
 
         current_execution.status = StepExecutionStatusChoices.COMPLETED
         current_execution.completed_at = timezone.now()
@@ -1660,6 +1851,13 @@ def publish_content_version(content_object: Any) -> None:
         _grant_researcher_capability(content_object)
         return
 
+    # Request data applications: publish the output so the applicant can see it
+    from applications.models import RequestDataApplication as _RDA
+
+    if isinstance(content_object, _RDA):
+        _publish_request_data_output(content_object)
+        return
+
     # Notify topic followers about the published content (even for first-time publishes)
     _notify_topic_followers_on_publish(content_object)
 
@@ -1674,3 +1872,13 @@ def _grant_researcher_capability(application: Any) -> None:
         defaults={"verified": True},
     )
     # Note: Application status is derived from workflow instance, not stored on model
+
+
+def _publish_request_data_output(application: Any) -> None:
+    """Mark the request-data output as published so the applicant can see it."""
+    from applications.models import RequestDataApplicationOutput
+
+    RequestDataApplicationOutput.objects.filter(
+        application=application,
+        is_published=False,
+    ).update(is_published=True)

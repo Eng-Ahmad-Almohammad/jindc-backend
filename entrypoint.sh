@@ -15,5 +15,6 @@ python manage.py loaddata_safe backfill/feedback-categories.json
 python manage.py loaddata_safe backfill/workflow.json
 python manage.py loaddata_safe backfill/content-workflow-mappings.json
 python manage.py loaddata_safe backfill/researcher-workflow.json
+python manage.py loaddata_safe backfill/request-data-workflow.json
 
 python -m gunicorn core.wsgi:application --timeout 172800 --bind 0.0.0.0:8000 --workers 4 --access-logfile - --error-logfile - --log-level debug --limit-request-line 8190 --limit-request-fields 200 --limit-request-field_size 32768

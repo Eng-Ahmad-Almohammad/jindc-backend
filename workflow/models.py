@@ -608,6 +608,7 @@ class ContentTypeChoices(models.TextChoices):
     SECTION = "section", _("Section")
     FOLDER = "folder", _("Folder")
     RESEARCHER_APPLICATION = "researcher_application", _("Researcher Application")
+    REQUEST_DATA_APPLICATION = "request_data_application", _("Request Data Application")
 
 
 class ContentWorkflowMapping(BaseModel):

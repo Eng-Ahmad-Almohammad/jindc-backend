@@ -454,15 +454,24 @@ class WorkflowActionView(APIView):
         pk: str,
     ) -> Response:
         """Execute workflow action."""
-        serializer = WorkflowActionSerializer(data=request.data)
+        workflow_instance = get_object_or_404(WorkflowInstance, pk=pk)
+        serializer = WorkflowActionSerializer(
+            data=request.data,
+            context={"workflow_instance": workflow_instance},
+        )
         serializer.is_valid(raise_exception=True)
 
-        workflow_instance = get_object_or_404(WorkflowInstance, pk=pk)
+        payload = {
+            k: v
+            for k, v in serializer.validated_data.items()
+            if k not in ("action_id", "notes") and v
+        }
         updated_instance = take_workflow_action(
             workflow_instance,
             serializer.validated_data["action_id"],
             request.user,
             serializer.validated_data.get("notes"),
+            payload=payload or None,
         )
         return Response(
             WorkflowInstanceSerializer(updated_instance).data,
