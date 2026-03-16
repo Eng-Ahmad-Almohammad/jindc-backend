@@ -382,7 +382,105 @@ Create a new researcher capability application. On success, the application is a
 
 ---
 
-### 3. Retrieve Service Application Detail
+### 3. Create Request Data Application
+
+**POST** `/applications/?application_type=request_data`
+
+**Authentication:** Required (JWT token)
+
+**Access Context:** `CITIZEN` required
+
+Create a new statistical data request application. On success, the application is automatically submitted to the Request Data workflow. The response returns the full application detail.
+
+> **Note:** The application type is selected via the `application_type` **query parameter**, not a body field.
+
+**Request Body (JSON or form-data):**
+
+```json
+{
+  "details": "I need aggregated statistics for 2024 by governorate.",
+  "reason": "research",
+  "directorate": "01JDQKDIR0000000001",
+  "terms_accepted": true,
+  "service_instruction": "01JDQKSI0000000002"
+}
+```
+
+**Validation Rules:**
+
+#### Required Fields:
+
+- `details` (String)
+  - Required
+  - Long text describing the data request
+
+- `reason` (String)
+  - Required
+  - Must be one of: `research`, `media`, `government`, `personal`, `other`
+
+- `directorate` (String, ULID)
+  - Required
+  - Must refer to an active `Directorate`
+
+- `terms_accepted` (Boolean)
+  - Required, must be `true`
+  - User must accept the service terms to submit
+
+- `service_instruction` (String, ULID)
+  - Required
+  - Must be a `ServiceInstruction` for the `STATISTICAL_DATA_REQUEST` service
+
+#### Business Validation (whole request):
+
+- User may have at most **3 active** Request Data applications (`draft`, `submitted`, `active`, `paused`). If this limit is exceeded, a validation error is returned.
+
+#### Read-Only Fields (Cannot be set in request):
+
+- `id` - Application identifier (automatically generated)
+- `application_number` - Auto-generated on save
+- `status` - Set by workflow
+- `created_at`, `updated_at` - Automatically set
+
+**Response (201 Created):**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "01KKV1REQDATA000001",
+    "application_number": "2026030002",
+    "status": "submitted",
+    "details": "I need aggregated statistics for 2024 by governorate.",
+    "reason": "research",
+    "directorate": "01JDQKDIR0000000001",
+    "directorate_name_en": "Statistics Directorate",
+    "directorate_name_ar": "إدارة الإحصاءات",
+    "department": null,
+    "department_name_en": null,
+    "department_name_ar": null,
+    "terms_accepted": true,
+    "service_instruction": "01JDQKSI0000000002",
+    "service_instruction_text_en": "Request Data service terms...",
+    "service_instruction_text_ar": "شروط خدمة طلب البيانات...",
+    "output": null,
+    "created_by": {
+      "email": "citizen@example.com",
+      "full_name": "Citizen User",
+      "phone_number": "+966500000000"
+    },
+    "created_at": "2026-03-02T09:00:00Z",
+    "updated_at": "2026-03-02T09:00:00Z"
+  }
+}
+```
+
+**Error Responses:**
+
+- 400 Validation errors for invalid directorate, reason, service_instruction, or active-application limit, following the standard validation error format.
+
+---
+
+### 4. Retrieve Service Application Detail
 
 **GET** `/applications/<pk>/`
 
