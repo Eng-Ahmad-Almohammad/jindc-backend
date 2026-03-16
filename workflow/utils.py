@@ -35,6 +35,8 @@ def _get_content_type_choice(model_class: type["models.Model"]) -> str | None:
         return None
     if model_name == "researcherapplication":
         return "researcher_application"
+    if model_name == "requestdataapplication":
+        return "request_data_application"
 
     return None
 

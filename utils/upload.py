@@ -180,6 +180,23 @@ def researcher_proof_upload_path(instance: models.Model, filename: str) -> str:
     )
 
 
+def request_data_output_upload_path(instance: models.Model, filename: str) -> str:
+    """Generate upload path for request data application output attachments.
+
+    Args:
+        instance: Model instance.
+        filename: Original filename.
+
+    Returns:
+        Unique file path.
+    """
+    return generate_unique_filename(
+        instance,
+        filename,
+        "applications/request_data_outputs",
+    )
+
+
 def calendar_event_image_upload_path(instance: models.Model, filename: str) -> str:
     """Generate upload path for calendar event images.
 

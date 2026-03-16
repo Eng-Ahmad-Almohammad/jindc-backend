@@ -2,21 +2,32 @@
 
 from typing import Any
 
+from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import status
+from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveAPIView, RetrieveUpdateAPIView
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from applications.filters import DepartmentAdminFilter, DepartmentFilter, DirectorateFilter, ServiceApplicationFilter
-from applications.models import Department, Directorate, ResearcherApplication
+from applications.filters import (
+    DepartmentAdminFilter,
+    DepartmentFilter,
+    DirectorateFilter,
+    RequestDataApplicationFilter,
+    ServiceApplicationFilter,
+)
+from applications.models import Department, Directorate, RequestDataApplication, ResearcherApplication
 from applications.serializers import (
     DepartmentListSerializer,
     DepartmentSerializer,
     DirectorateListSerializer,
     DirectorateSerializer,
+    RequestDataApplicationCreateSerializer,
+    RequestDataApplicationDetailSerializer,
+    RequestDataApplicationListSerializer,
     ResearcherApplicationCreateSerializer,
     ResearcherApplicationDetailSerializer,
     ServiceApplicationListSerializer,
@@ -45,35 +56,53 @@ def _department_manager_role_name(
     return f"{_DEPT_MANAGER_PREFIX}{dept} ({dir_})"
 
 
+def _get_application_type_param(request: Request) -> str | None:
+    """Return application_type from query params or request body (normalized)."""
+    value = request.query_params.get("application_type") or (
+        request.data.get("application_type") if hasattr(request, "data") else None
+    )
+    if not value:
+        return None
+    return value.strip().lower() if isinstance(value, str) else None
+
+
 class ServiceApplicationListCreateView(ListCreateAPIView):
     """List and create service applications for the current citizen user.
 
-    GET: List all applications for the current user with filter and pagination support.
-    POST: Create a new researcher application and submit it to workflow.
+    GET: List applications. Use ?application_type=researcher|request_data to filter;
+         without it, returns both types combined (sorted by created_at).
+    POST: Create an application. Require application_type in body: "researcher" or "request_data".
     """
 
-    serializer_class = ServiceApplicationListSerializer
     filter_backends = [DjangoFilterBackend]
-    filterset_class = ServiceApplicationFilter
     pagination_class = LimitOffsetPagination
+    filterset_class = ServiceApplicationFilter
 
-    def get_permissions(self: "ServiceApplicationDetailView") -> list[BasePermission]:
+    def get_permissions(
+        self: "ServiceApplicationListCreateView",
+    ) -> list[BasePermission]:
         """Require authentication and CITIZEN access context only."""
         return [
             HasAccessContext(required_context="CITIZEN"),
         ]
 
     def get_queryset(self: "ServiceApplicationListCreateView") -> Any:
-        """Return applications owned by the current user only."""
-        return ResearcherApplication.objects.filter(
-            user=self.request.user,
-        ).order_by("-created_at")
+        """Return queryset for the requested application_type.
 
-    def get_serializer_class(self: "ServiceApplicationListCreateView") -> type:
-        """Return appropriate serializer based on request method."""
-        if self.request.method == "POST":
-            return ResearcherApplicationCreateSerializer
-        return ServiceApplicationListSerializer
+        Only used when ?application_type=researcher or ?application_type=request_data.
+        When no application_type is given, list() returns both types combined and does not use this.
+        """
+        app_type = _get_application_type_param(self.request)
+        user = self.request.user
+        if app_type == "request_data":
+            self.filterset_class = RequestDataApplicationFilter
+            return (
+                RequestDataApplication.objects.filter(user=user)
+                .select_related("directorate")
+                .order_by("-created_at")
+            )
+        self.filterset_class = ServiceApplicationFilter
+        return ResearcherApplication.objects.filter(user=user).order_by("-created_at")
 
     def get_serializer_context(self: "ServiceApplicationListCreateView") -> dict:
         """Add request to serializer context."""
@@ -81,29 +110,71 @@ class ServiceApplicationListCreateView(ListCreateAPIView):
         context["request"] = self.request
         return context
 
+    def list(
+        self: "ServiceApplicationListCreateView",
+        request: Request,
+        *args: object,
+        **kwargs: object,
+    ) -> Response:
+        """List applications; when no application_type filter, return both types combined."""
+        app_type = _get_application_type_param(request)
+        if app_type:
+            return super().list(request, *args, **kwargs)
+        researcher_qs = ResearcherApplication.objects.filter(
+            user=request.user,
+        ).order_by("-created_at")
+        request_data_qs = (
+            RequestDataApplication.objects.filter(user=request.user)
+            .select_related("directorate")
+            .order_by("-created_at")
+        )
+        researcher_data = ServiceApplicationListSerializer(
+            researcher_qs,
+            many=True,
+        ).data
+        request_data_data = RequestDataApplicationListSerializer(
+            request_data_qs,
+            many=True,
+        ).data
+        combined = list(researcher_data) + list(request_data_data)
+        combined.sort(key=lambda x: x.get("created_at") or "", reverse=True)
+        return Response(combined)
+
     def create(
         self: "ServiceApplicationListCreateView",
         request: Request,
         *args: object,
         **kwargs: object,
     ) -> Response:
-        """Create a new researcher application and submit to workflow."""
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        application = serializer.save()
-
-        # Submit to workflow
-        submit_content_to_workflow(application, request.user)
-
-        # Return the created application detail
-        detail_serializer = ResearcherApplicationDetailSerializer(application)
+        """Create researcher or request_data application based on application_type in body."""
+        app_type = _get_application_type_param(request)
+        if app_type == "request_data":
+            serializer = RequestDataApplicationCreateSerializer(
+                data=request.data,
+                context=self.get_serializer_context(),
+            )
+            serializer.is_valid(raise_exception=True)
+            application = serializer.save()
+            submit_content_to_workflow(application, request.user)
+            detail_serializer = RequestDataApplicationDetailSerializer(application)
+        else:
+            if app_type and app_type != "researcher":
+                raise DRFValidationError(
+                    {"application_type": _("Must be 'researcher' or 'request_data'.")},
+                )
+            serializer = ResearcherApplicationCreateSerializer(
+                data=request.data,
+                context=self.get_serializer_context(),
+            )
+            serializer.is_valid(raise_exception=True)
+            application = serializer.save()
+            submit_content_to_workflow(application, request.user)
+            detail_serializer = ResearcherApplicationDetailSerializer(application)
         return Response(detail_serializer.data, status=status.HTTP_201_CREATED)
 
 
 class ServiceApplicationDetailView(RetrieveAPIView):
-    """Retrieve a specific service application for the current citizen user."""
-
-    serializer_class = ResearcherApplicationDetailSerializer
+    """Retrieve a specific service application (researcher or request_data) by pk."""
 
     def get_permissions(self: "ServiceApplicationDetailView") -> list[BasePermission]:
         """Require authentication and CITIZEN access context only."""
@@ -112,8 +183,42 @@ class ServiceApplicationDetailView(RetrieveAPIView):
         ]
 
     def get_queryset(self: "ServiceApplicationDetailView") -> Any:
-        """Return applications owned by the current user only."""
-        return ResearcherApplication.objects.filter(user=self.request.user)
+        """Not used; get_object resolves from both models."""
+        return ResearcherApplication.objects.none()
+
+    def get_object(
+        self: "ServiceApplicationDetailView",
+    ) -> ResearcherApplication | RequestDataApplication:
+        """Resolve pk against researcher and request_data applications owned by the user."""
+        pk = self.kwargs["pk"]
+        user = self.request.user
+        obj = ResearcherApplication.objects.filter(user=user, pk=pk).first()
+        if obj is not None:
+            return obj
+        obj = (
+            RequestDataApplication.objects.filter(user=user, pk=pk)
+            .select_related("directorate", "department")
+            .first()
+        )
+        if obj is not None:
+            return obj
+        from rest_framework.exceptions import NotFound
+
+        raise NotFound()
+
+    def retrieve(
+        self: "ServiceApplicationDetailView",
+        request: Request,
+        *args: object,
+        **kwargs: object,
+    ) -> Response:
+        """Return detail using the serializer that matches the resolved application type."""
+        obj = self.get_object()
+        if isinstance(obj, RequestDataApplication):
+            serializer = RequestDataApplicationDetailSerializer(obj)
+        else:
+            serializer = ResearcherApplicationDetailSerializer(obj)
+        return Response(serializer.data)
 
 
 # ---- Public list views (no auth required) ----

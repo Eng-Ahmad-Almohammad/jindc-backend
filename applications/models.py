@@ -12,7 +12,7 @@ from cms.service_instructions.models import ServiceChoices
 from core.models import BaseModel
 from identity.models import Role, User
 from storage_utils.backends import ProxiedS3DownloadStorage
-from utils.upload import researcher_proof_upload_path
+from utils.upload import request_data_output_upload_path, researcher_proof_upload_path
 
 
 class ServiceApplicationBase(BaseModel):
@@ -128,6 +128,146 @@ class ResearcherApplication(ServiceApplicationBase):
     def __str__(self: "ResearcherApplication") -> str:
         """Return string representation."""
         return f"{self.application_number} - {self.user}"
+
+
+class RequestDataReasonChoices(models.TextChoices):
+    """Reason choices for requesting statistical data."""
+
+    RESEARCH = "research", _("Research")
+    MEDIA = "media", _("Media")
+    GOVERNMENT = "government", _("Government")
+    PERSONAL = "personal", _("Personal")
+    OTHER = "other", _("Other")
+
+
+class RequestDataApplication(ServiceApplicationBase):
+    """Application model for citizens requesting statistical data."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="request_data_applications",
+        verbose_name=_("User"),
+    )
+    details = models.TextField(
+        _("Details"),
+        help_text=_("Detailed description of the data request"),
+    )
+    reason = models.CharField(
+        _("Reason"),
+        max_length=20,
+        choices=RequestDataReasonChoices.choices,
+        help_text=_("Reason for requesting the data"),
+    )
+    directorate = models.ForeignKey(
+        "Directorate",
+        on_delete=models.PROTECT,
+        related_name="request_data_applications",
+        verbose_name=_("Directorate"),
+    )
+    department = models.ForeignKey(
+        "Department",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="request_data_applications",
+        verbose_name=_("Department"),
+        help_text=_("Set by the Directorate Manager during workflow review"),
+    )
+    terms_accepted = models.BooleanField(
+        _("Terms Accepted"),
+        default=False,
+    )
+    service_instruction = models.ForeignKey(
+        "cms.ServiceInstruction",
+        on_delete=models.PROTECT,
+        limit_choices_to={"service": ServiceChoices.STATISTICAL_DATA_REQUEST},
+        help_text=_("Service instruction terms that were accepted"),
+        verbose_name=_("Service Instruction"),
+    )
+
+    @property
+    def workflow_status(self: "RequestDataApplication") -> str | None:
+        """Get workflow status from WorkflowInstance if exists."""
+        workflow_instance_model = apps.get_model("workflow", "WorkflowInstance")
+        try:
+            instance = workflow_instance_model.objects.get(
+                content_type=ContentType.objects.get_for_model(RequestDataApplication),
+                object_id=str(self.id),
+            )
+            return instance.status
+        except workflow_instance_model.DoesNotExist:
+            return None
+
+    class Meta:
+        """Meta options."""
+
+        verbose_name = _("Request Data Application")
+        verbose_name_plural = _("Request Data Applications")
+        ordering = ["-created_at"]
+
+    def __str__(self: "RequestDataApplication") -> str:
+        """Return string representation."""
+        return f"{self.application_number} - {self.user}"
+
+
+class RequestDataApplicationOutput(BaseModel):
+    """Output produced by the Department Manager for a request data application."""
+
+    application = models.OneToOneField(
+        RequestDataApplication,
+        on_delete=models.CASCADE,
+        related_name="output",
+        verbose_name=_("Application"),
+    )
+    output_text = models.TextField(
+        _("Output Text"),
+        blank=True,
+        help_text=_("Text response / notes from the Department Manager"),
+    )
+    is_published = models.BooleanField(
+        _("Published"),
+        default=False,
+        help_text=_(
+            "Set to True after the final approval so the applicant can see the output.",
+        ),
+    )
+
+    class Meta:
+        """Meta options."""
+
+        verbose_name = _("Request Data Application Output")
+        verbose_name_plural = _("Request Data Application Outputs")
+
+    def __str__(self: "RequestDataApplicationOutput") -> str:
+        """Return string representation."""
+        return f"Output for {self.application.application_number}"
+
+
+class RequestDataApplicationOutputAttachment(BaseModel):
+    """File attachment on the output of a request data application."""
+
+    output = models.ForeignKey(
+        RequestDataApplicationOutput,
+        on_delete=models.CASCADE,
+        related_name="attachments",
+        verbose_name=_("Output"),
+    )
+    file = models.FileField(
+        _("File"),
+        storage=ProxiedS3DownloadStorage(),
+        upload_to=request_data_output_upload_path,
+    )
+
+    class Meta:
+        """Meta options."""
+
+        verbose_name = _("Output Attachment")
+        verbose_name_plural = _("Output Attachments")
+
+    def __str__(self: "RequestDataApplicationOutputAttachment") -> str:
+        """Return string representation."""
+        return f"Attachment {self.id} for {self.output}"
 
 
 class Directorate(BaseModel):

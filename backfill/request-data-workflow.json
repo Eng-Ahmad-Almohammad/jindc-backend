@@ -1,0 +1,239 @@
+[
+    {
+        "model": "workflow.workflow",
+        "pk": "01JDQKWF000000000003",
+        "fields": {
+            "name_en": "Request Data Application Workflow",
+            "name_ar": "سير عمل طلب البيانات",
+            "active": true,
+            "version": 1,
+            "created_at": "2026-03-12T00:00:00Z",
+            "updated_at": "2026-03-12T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.step",
+        "pk": "01JDQKSTEP0000000010",
+        "fields": {
+            "workflow": "01JDQKWF000000000003",
+            "name_en": "Technical Assistant Review",
+            "name_ar": "مراجعة المساعد الفني",
+            "is_initial": true,
+            "role": "01JDQKROLE000000000005",
+            "x_position": 100.0,
+            "y_position": 100.0,
+            "created_at": "2026-03-12T00:00:00Z",
+            "updated_at": "2026-03-12T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.step",
+        "pk": "01JDQKSTEP0000000011",
+        "fields": {
+            "workflow": "01JDQKWF000000000003",
+            "name_en": "Directorate Manager Review",
+            "name_ar": "مراجعة مدير الإدارة",
+            "is_initial": false,
+            "role": "01JDQKROLE000000000002",
+            "x_position": 300.0,
+            "y_position": 100.0,
+            "created_at": "2026-03-12T00:00:00Z",
+            "updated_at": "2026-03-12T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.step",
+        "pk": "01JDQKSTEP0000000012",
+        "fields": {
+            "workflow": "01JDQKWF000000000003",
+            "name_en": "Department Manager Review",
+            "name_ar": "مراجعة مدير القسم",
+            "is_initial": false,
+            "role": "01JDQKROLE000000000002",
+            "x_position": 500.0,
+            "y_position": 100.0,
+            "created_at": "2026-03-12T00:00:00Z",
+            "updated_at": "2026-03-12T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.step",
+        "pk": "01JDQKSTEP0000000013",
+        "fields": {
+            "workflow": "01JDQKWF000000000003",
+            "name_en": "Directorate Manager Final Review",
+            "name_ar": "المراجعة النهائية لمدير الإدارة",
+            "is_initial": false,
+            "role": "01JDQKROLE000000000002",
+            "x_position": 700.0,
+            "y_position": 100.0,
+            "created_at": "2026-03-12T00:00:00Z",
+            "updated_at": "2026-03-12T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.step",
+        "pk": "01JDQKSTEP0000000014",
+        "fields": {
+            "workflow": "01JDQKWF000000000003",
+            "name_en": "Technical Assistant Final Review",
+            "name_ar": "المراجعة النهائية للمساعد الفني",
+            "is_initial": false,
+            "role": "01JDQKROLE000000000005",
+            "x_position": 900.0,
+            "y_position": 100.0,
+            "created_at": "2026-03-12T00:00:00Z",
+            "updated_at": "2026-03-12T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000020",
+        "fields": {
+            "name_en": "Approve",
+            "name_ar": "موافقة",
+            "action_type": "step",
+            "status": "approved",
+            "step": "01JDQKSTEP0000000010",
+            "next_step": "01JDQKSTEP0000000011",
+            "created_at": "2026-03-12T00:00:00Z",
+            "updated_at": "2026-03-12T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000021",
+        "fields": {
+            "name_en": "Reject",
+            "name_ar": "رفض",
+            "action_type": "complete_application",
+            "status": "rejected",
+            "step": "01JDQKSTEP0000000010",
+            "next_step": null,
+            "created_at": "2026-03-12T00:00:00Z",
+            "updated_at": "2026-03-12T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000022",
+        "fields": {
+            "name_en": "Approve",
+            "name_ar": "موافقة",
+            "action_type": "step",
+            "status": "approved",
+            "step": "01JDQKSTEP0000000011",
+            "next_step": "01JDQKSTEP0000000012",
+            "created_at": "2026-03-12T00:00:00Z",
+            "updated_at": "2026-03-12T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000023",
+        "fields": {
+            "name_en": "Return to Previous Step",
+            "name_ar": "إرجاع إلى الخطوة السابقة",
+            "action_type": "step",
+            "status": "approved",
+            "step": "01JDQKSTEP0000000011",
+            "next_step": "01JDQKSTEP0000000010",
+            "created_at": "2026-03-12T00:00:00Z",
+            "updated_at": "2026-03-12T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000024",
+        "fields": {
+            "name_en": "Approve",
+            "name_ar": "موافقة",
+            "action_type": "step",
+            "status": "approved",
+            "step": "01JDQKSTEP0000000012",
+            "next_step": "01JDQKSTEP0000000013",
+            "created_at": "2026-03-12T00:00:00Z",
+            "updated_at": "2026-03-12T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000025",
+        "fields": {
+            "name_en": "Return to Previous Step",
+            "name_ar": "إرجاع إلى الخطوة السابقة",
+            "action_type": "step",
+            "status": "approved",
+            "step": "01JDQKSTEP0000000012",
+            "next_step": "01JDQKSTEP0000000011",
+            "created_at": "2026-03-12T00:00:00Z",
+            "updated_at": "2026-03-12T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000026",
+        "fields": {
+            "name_en": "Approve",
+            "name_ar": "موافقة",
+            "action_type": "step",
+            "status": "approved",
+            "step": "01JDQKSTEP0000000013",
+            "next_step": "01JDQKSTEP0000000014",
+            "created_at": "2026-03-12T00:00:00Z",
+            "updated_at": "2026-03-12T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000027",
+        "fields": {
+            "name_en": "Return to Previous Step",
+            "name_ar": "إرجاع إلى الخطوة السابقة",
+            "action_type": "step",
+            "status": "approved",
+            "step": "01JDQKSTEP0000000013",
+            "next_step": "01JDQKSTEP0000000012",
+            "created_at": "2026-03-12T00:00:00Z",
+            "updated_at": "2026-03-12T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000028",
+        "fields": {
+            "name_en": "Approve",
+            "name_ar": "موافقة",
+            "action_type": "complete_application",
+            "status": "approved",
+            "step": "01JDQKSTEP0000000014",
+            "next_step": null,
+            "created_at": "2026-03-12T00:00:00Z",
+            "updated_at": "2026-03-12T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.action",
+        "pk": "01JDQKACTION00000029",
+        "fields": {
+            "name_en": "Reject",
+            "name_ar": "رفض",
+            "action_type": "complete_application",
+            "status": "rejected",
+            "step": "01JDQKSTEP0000000014",
+            "next_step": null,
+            "created_at": "2026-03-12T00:00:00Z",
+            "updated_at": "2026-03-12T00:00:00Z"
+        }
+    },
+    {
+        "model": "workflow.contentworkflowmapping",
+        "pk": "01JDQKMP0000000009",
+        "fields": {
+            "content_type": "request_data_application",
+            "workflow": "01JDQKWF000000000003",
+            "created_at": "2026-03-12T00:00:00Z",
+            "updated_at": "2026-03-12T00:00:00Z"
+        }
+    }
+]

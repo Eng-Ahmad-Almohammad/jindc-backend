@@ -5,7 +5,14 @@ from typing import Any
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
-from applications.models import Department, Directorate, ResearcherApplication
+from applications.models import (
+    Department,
+    Directorate,
+    RequestDataApplication,
+    RequestDataApplicationOutput,
+    RequestDataApplicationOutputAttachment,
+    ResearcherApplication,
+)
 from cms.service_instructions.models import ServiceChoices, ServiceInstruction
 from identity.models import User
 from utils.exceptions import FileSizeExceededError, InvalidFileTypeError
@@ -152,12 +159,10 @@ class ResearcherApplicationCreateSerializer(serializers.ModelSerializer):
 
 
 class ServiceApplicationListSerializer(serializers.ModelSerializer):
-    """Serializer for listing user's service applications.
-
-    Generic serializer for list views with basic fields and status.
-    """
+    """Serializer for listing researcher applications (includes application_type for unified list)."""
 
     status = serializers.SerializerMethodField()
+    application_type = serializers.SerializerMethodField()
 
     class Meta:
         """Meta options."""
@@ -166,6 +171,7 @@ class ServiceApplicationListSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "application_number",
+            "application_type",
             "status",
             "reason",
             "terms_accepted",
@@ -181,6 +187,13 @@ class ServiceApplicationListSerializer(serializers.ModelSerializer):
     ) -> str | None:
         """Get status from workflow instance."""
         return obj.workflow_status
+
+    def get_application_type(
+        self: "ServiceApplicationListSerializer",
+        obj: "ResearcherApplication",
+    ) -> str:
+        """Get application type."""
+        return "researcher"
 
 
 class ResearcherApplicationDetailSerializer(serializers.ModelSerializer):
@@ -200,6 +213,7 @@ class ResearcherApplicationDetailSerializer(serializers.ModelSerializer):
     )
 
     created_by = serializers.SerializerMethodField()
+    application_type = serializers.SerializerMethodField()
 
     class Meta:
         """Meta options."""
@@ -216,6 +230,7 @@ class ResearcherApplicationDetailSerializer(serializers.ModelSerializer):
             "service_instruction_text_en",
             "service_instruction_text_ar",
             "created_by",
+            "application_type",
             "created_at",
             "updated_at",
         ]
@@ -228,6 +243,13 @@ class ResearcherApplicationDetailSerializer(serializers.ModelSerializer):
         """Get status from workflow instance."""
         return obj.workflow_status
 
+    def get_application_type(
+        self: "ResearcherApplicationDetailSerializer",
+        obj: "ResearcherApplication",
+    ) -> str:
+        """Get application type."""
+        return "researcher"
+
     def get_created_by(
         self: "ResearcherApplicationDetailSerializer",
         obj: "ResearcherApplication",
@@ -236,6 +258,287 @@ class ResearcherApplicationDetailSerializer(serializers.ModelSerializer):
         if obj.user:
             return UserSerializer(obj.user).data
         return None
+
+
+class RequestDataApplicationCreateSerializer(serializers.ModelSerializer):
+    """Create serializer for request data applications."""
+
+    terms_accepted = serializers.BooleanField(
+        required=True,
+        help_text=_("Whether the user has accepted the service terms."),
+    )
+
+    class Meta:
+        """Meta options."""
+
+        model = RequestDataApplication
+        fields = [
+            "details",
+            "reason",
+            "directorate",
+            "terms_accepted",
+            "service_instruction",
+        ]
+
+    def validate_terms_accepted(
+        self: "RequestDataApplicationCreateSerializer",
+        value: bool,
+    ) -> bool:
+        """Ensure terms are accepted."""
+        if not value:
+            raise serializers.ValidationError(
+                _("You must accept the service terms to submit an application."),
+            )
+        return value
+
+    def validate_service_instruction(
+        self: "RequestDataApplicationCreateSerializer",
+        value: ServiceInstruction,
+    ) -> ServiceInstruction:
+        """Validate that the service instruction is for the statistical data request service."""
+        if not value:
+            raise serializers.ValidationError(
+                _("Service instruction is required."),
+            )
+        if value.service != ServiceChoices.STATISTICAL_DATA_REQUEST:
+            raise serializers.ValidationError(
+                _(
+                    "Service instruction must be for the Statistical Data Request service.",
+                ),
+            )
+        return value
+
+    def validate_directorate(
+        self: "RequestDataApplicationCreateSerializer",
+        value: "Directorate",
+    ) -> "Directorate":
+        """Ensure the directorate is active."""
+        if not value.is_active:
+            raise serializers.ValidationError(
+                _("The selected directorate must be active."),
+                code="directorate_inactive",
+            )
+        return value
+
+    def validate(self: "RequestDataApplicationCreateSerializer", attrs: dict) -> dict:
+        """Validate that the user has fewer than 3 active request data applications."""
+        request = self.context.get("request")
+        if request and request.user:
+            from django.contrib.contenttypes.models import ContentType
+
+            from workflow.models import WorkflowExecutionStatusChoices, WorkflowInstance
+
+            active_statuses = [
+                WorkflowExecutionStatusChoices.SUBMITTED,
+                WorkflowExecutionStatusChoices.ACTIVE,
+                WorkflowExecutionStatusChoices.PAUSED,
+            ]
+            content_type = ContentType.objects.get_for_model(RequestDataApplication)
+            active_count = WorkflowInstance.objects.filter(
+                content_type=content_type,
+                object_id__in=RequestDataApplication.objects.filter(
+                    user=request.user,
+                ).values_list("id", flat=True),
+                status__in=active_statuses,
+            ).count()
+            if active_count >= 3:
+                raise serializers.ValidationError(
+                    {
+                        "detail": _(
+                            "You can have at most 3 active request data applications. "
+                            "Please wait for one to be processed before submitting a new one.",
+                        ),
+                    },
+                )
+        return attrs
+
+    def create(
+        self: "RequestDataApplicationCreateSerializer",
+        validated_data: dict,
+    ) -> RequestDataApplication:
+        """Create request data application with the current user."""
+        request = self.context.get("request")
+        validated_data["user"] = request.user
+        return super().create(validated_data)
+
+
+class RequestDataApplicationListSerializer(serializers.ModelSerializer):
+    """Serializer for listing request data applications (includes application_type for unified list)."""
+
+    status = serializers.SerializerMethodField()
+    application_type = serializers.SerializerMethodField()
+    directorate_name_en = serializers.CharField(
+        source="directorate.name_en",
+        read_only=True,
+    )
+    directorate_name_ar = serializers.CharField(
+        source="directorate.name_ar",
+        read_only=True,
+    )
+
+    class Meta:
+        """Meta options."""
+
+        model = RequestDataApplication
+        fields = [
+            "id",
+            "application_number",
+            "application_type",
+            "status",
+            "details",
+            "reason",
+            "directorate",
+            "directorate_name_en",
+            "directorate_name_ar",
+            "terms_accepted",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = fields
+
+    def get_status(
+        self: "RequestDataApplicationListSerializer",
+        obj: RequestDataApplication,
+    ) -> str | None:
+        """Get status from workflow instance."""
+        return obj.workflow_status
+
+    def get_application_type(
+        self: "RequestDataApplicationListSerializer",
+        obj: RequestDataApplication,
+    ) -> str:
+        """Get application type."""
+        return "request_data"
+
+
+class RequestDataOutputAttachmentSerializer(serializers.ModelSerializer):
+    """Serializer for output attachments (read-only)."""
+
+    class Meta:
+        """Meta options."""
+
+        model = RequestDataApplicationOutputAttachment
+        fields = ["id", "file", "created_at"]
+        read_only_fields = fields
+
+
+class RequestDataOutputSerializer(serializers.ModelSerializer):
+    """Serializer for request data application output (read-only)."""
+
+    attachments = RequestDataOutputAttachmentSerializer(many=True, read_only=True)
+
+    class Meta:
+        """Meta options."""
+
+        model = RequestDataApplicationOutput
+        fields = ["id", "output_text", "attachments", "created_at", "updated_at"]
+        read_only_fields = fields
+
+
+class RequestDataApplicationDetailSerializer(serializers.ModelSerializer):
+    """Serializer for viewing request data application details."""
+
+    status = serializers.SerializerMethodField()
+    service_instruction_text_en = serializers.CharField(
+        source="service_instruction.text_en",
+        read_only=True,
+    )
+    service_instruction_text_ar = serializers.CharField(
+        source="service_instruction.text_ar",
+        read_only=True,
+    )
+    created_by = serializers.SerializerMethodField()
+    directorate_name_en = serializers.CharField(
+        source="directorate.name_en",
+        read_only=True,
+    )
+    directorate_name_ar = serializers.CharField(
+        source="directorate.name_ar",
+        read_only=True,
+    )
+    department_name_en = serializers.CharField(
+        source="department.name_en",
+        read_only=True,
+        default=None,
+    )
+    department_name_ar = serializers.CharField(
+        source="department.name_ar",
+        read_only=True,
+        default=None,
+    )
+    output = serializers.SerializerMethodField()
+    application_type = serializers.SerializerMethodField()
+
+    class Meta:
+        """Meta options."""
+
+        model = RequestDataApplication
+        fields = [
+            "id",
+            "application_number",
+            "status",
+            "details",
+            "reason",
+            "directorate",
+            "directorate_name_en",
+            "directorate_name_ar",
+            "department",
+            "department_name_en",
+            "department_name_ar",
+            "terms_accepted",
+            "service_instruction",
+            "service_instruction_text_en",
+            "service_instruction_text_ar",
+            "output",
+            "application_type",
+            "created_by",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = fields
+
+    def get_status(
+        self: "RequestDataApplicationDetailSerializer",
+        obj: RequestDataApplication,
+    ) -> str | None:
+        """Get status from workflow instance."""
+        return obj.workflow_status
+
+    def get_application_type(
+        self: "RequestDataApplicationDetailSerializer",
+        obj: RequestDataApplication,
+    ) -> str:
+        """Get application type."""
+        return "request_data"
+
+    def get_output(
+        self: "RequestDataApplicationDetailSerializer",
+        obj: RequestDataApplication,
+    ) -> dict | None:
+        """Return output only when it has been published (after final approval)."""
+        output = getattr(obj, "output", None)
+        if output is None:
+            return None
+        if not output.is_published:
+            return None
+        return RequestDataOutputSerializer(output).data
+
+    def get_created_by(
+        self: "RequestDataApplicationDetailSerializer",
+        obj: RequestDataApplication,
+    ) -> dict | None:
+        """Get created by from user."""
+        if obj.user:
+            return UserSerializer(obj.user).data
+        return None
+
+
+class RequestDataApplicationEmployeeDetailSerializer(
+    RequestDataApplicationDetailSerializer,
+):
+    """Employee-facing detail serializer that always shows the output (even before publish)."""
+
+    output = RequestDataOutputSerializer(read_only=True)
 
 
 class DirectorateListSerializer(serializers.ModelSerializer):

@@ -350,6 +350,8 @@ Retrieve full details of a workflow instance assigned to the current user. Shows
         "action_type": "step",
         "action_status": "approved",
         "next_step_id": "01JDQKSE0000000002",
+        "payload_capabilities": [],
+        "payload_required_fields": [],
         "created_at": "2024-01-01T00:00:00Z",
         "updated_at": "2024-01-01T00:00:00Z"
       },
@@ -360,6 +362,8 @@ Retrieve full details of a workflow instance assigned to the current user. Shows
         "action_type": "return_to_submitter",
         "action_status": "approved",
         "next_step_id": null,
+        "payload_capabilities": [],
+        "payload_required_fields": [],
         "created_at": "2024-01-01T00:00:00Z",
         "updated_at": "2024-01-01T00:00:00Z"
       }
@@ -396,8 +400,31 @@ Retrieve full details of a workflow instance assigned to the current user. Shows
   - `action_type`: String - Type of action: `"step"`, `"complete_application"`, or `"return_to_submitter"`
   - `action_status`: String - Status of the action: `"approved"`, `"cancelled"`, or `"rejected"`
   - `next_step_id`: String (ULID) or null - The next step execution ID to transition to (null for terminal actions)
+  - `payload_capabilities`: Array of Strings - Capability hints for extra payload supported/expected for this action (see below)
+  - `payload_required_fields`: Array of Strings - Names of payload fields the frontend should provide for this action (may be empty)
   - `created_at`: String - ISO 8601 datetime when action execution was created
   - `updated_at`: String - ISO 8601 datetime when action execution was last updated
+
+#### Payload capabilities (Request Data workflow)
+
+For most workflows and actions, `payload_capabilities` and `payload_required_fields` are empty arrays (`[]`).
+
+For the **Request Data** workflow (`content_type_display: "requestdataapplication"`), some actions expose capabilities to help the frontend know which extra fields to show and send:
+
+- `payload_capabilities` is a list of zero or more of:
+  - `"can_change_directorate"` – Technical Assistant can optionally change the application directorate on approve.
+  - `"can_submit_department"` – Directorate Manager must choose and submit a department on approve.
+  - `"can_submit_output"` – Department Manager can/should submit output text and/or attachments on approve.
+
+- `payload_required_fields` tells you which fields should be provided for this action. Examples:
+  - For `"can_change_directorate"` actions (Technical Assistant approve):
+    - `payload_required_fields`: `[]` (field optional, but allowed).
+  - For `"can_submit_department"` actions (Directorate Manager approve to Department Manager step):
+    - `payload_required_fields`: `["department_id"]`.
+  - For `"can_submit_output"` actions (Department Manager approve to final Directorate Manager step):
+    - `payload_required_fields`: `["output_text", "output_attachments"]`.
+
+> Back-end validation will still enforce the precise rules (e.g. department must belong to the directorate; at least one of output_text or attachments is required). These fields are hints to drive the UI.
 - `last_activity`: String or null - ISO 8601 datetime of last activity
 
 **Error Responses:**

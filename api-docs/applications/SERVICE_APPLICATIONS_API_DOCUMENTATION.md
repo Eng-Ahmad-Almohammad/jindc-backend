@@ -64,7 +64,12 @@ The error format follows DRF Standardized Errors handler structure.
 
 **Access Context:** `CITIZEN` required
 
-Retrieve all researcher (service) applications for the current user. Returns a paginated list ordered by creation date (newest first).
+Retrieve all service applications for the current user. Returns a paginated list ordered by creation date (newest first).
+
+There are currently two application types:
+
+- `researcher` – Researcher capability applications
+- `request_data` – Statistical data request applications
 
 **Query Parameters:**
 
@@ -102,19 +107,28 @@ Retrieve all researcher (service) applications for the current user. Returns a p
   - Example: `?created_before=2026-12-31T23:59:59Z`
 
 - `search` (String, optional)
-  - Search in reason text and application number (case-insensitive partial match)
+  - Search in reason/details text and application number (case-insensitive partial match)
   - Example: `?search=researcher`
+
+- `application_type` (String, optional)
+  - Filter by application type
+  - Valid values:
+    - `researcher` – Only researcher applications
+    - `request_data` – Only request data applications
+  - When omitted, both types are returned in a single combined list.
 
 **Example Requests:**
 
-- `GET /applications/` - Get first page (default limit)
+- `GET /applications/` - Get first page (default limit, both types)
+- `GET /applications/?application_type=researcher` - Only researcher applications
+- `GET /applications/?application_type=request_data` - Only request data applications
 - `GET /applications/?limit=10&offset=0` - Get first 10 applications
 - `GET /applications/?status=submitted` - Get only submitted applications
-- `GET /applications/?search=capability` - Search in reason and application number
+- `GET /applications/?search=capability` - Search in reason/details and application number
 - `GET /applications/?application_number=2026030001` - Filter by application number
 - `GET /applications/?created_after=2026-01-01T00:00:00Z&limit=20` - Combine filters with pagination
 
-**Response (200 OK) - With records:**
+**Response (200 OK) - With records (combined types):**
 
 ```json
 {
@@ -127,12 +141,27 @@ Retrieve all researcher (service) applications for the current user. Returns a p
       {
         "id": "01JDQKAPP0000000001",
         "application_number": "2026030001",
+        "application_type": "researcher",
         "status": "submitted",
         "reason": "I am a researcher and need access to researcher capabilities.",
         "terms_accepted": true,
         "proof_document": "http://example.com/media/applications/researcher_proofs/certificate--uuid.pdf",
         "created_at": "2026-03-01T10:00:00Z",
         "updated_at": "2026-03-01T10:00:00Z"
+      },
+      {
+        "id": "01KKV1REQDATA000001",
+        "application_number": "2026030002",
+        "application_type": "request_data",
+        "status": "active",
+        "details": "I need aggregated statistics for 2024 by region.",
+        "reason": "research",
+        "directorate": "01JDQKDIR0000000001",
+        "directorate_name_en": "Statistics Directorate",
+        "directorate_name_ar": "إدارة الإحصاءات",
+        "terms_accepted": true,
+        "created_at": "2026-03-02T09:00:00Z",
+        "updated_at": "2026-03-02T09:00:00Z"
       }
     ]
   }
@@ -206,13 +235,15 @@ Retrieve all researcher (service) applications for the current user. Returns a p
 
 ### 2. Create Researcher Application
 
-**POST** `/applications/`
+**POST** `/applications/?application_type=researcher`
 
 **Authentication:** Required (JWT token)
 
 **Access Context:** `CITIZEN` required
 
 Create a new researcher capability application. On success, the application is automatically submitted to the workflow. The response returns the full application detail (same shape as the detail endpoint).
+
+> **Note:** The application type is selected via the `application_type` **query parameter**, not a body field.
 
 **Request Body (multipart/form-data for file upload):**
 
@@ -365,7 +396,7 @@ Create a new researcher capability application. On success, the application is a
 
 Retrieve a specific service application by ID. Only applications belonging to the current user are accessible.
 
-**Response (200 OK):**
+**Response (200 OK) – Researcher application:**
 
 ```json
 {
@@ -373,6 +404,7 @@ Retrieve a specific service application by ID. Only applications belonging to th
   "data": {
     "id": "01JDQKAPP0000000001",
     "application_number": "2026030001",
+    "application_type": "researcher",
     "status": "submitted",
     "reason": "I am a researcher and need access to researcher capabilities.",
     "terms_accepted": true,
@@ -386,12 +418,51 @@ Retrieve a specific service application by ID. Only applications belonging to th
 }
 ```
 
+**Response (200 OK) – Request Data application:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "01KKV1REQDATA000001",
+    "application_number": "2026030002",
+    "application_type": "request_data",
+    "status": "submitted",
+    "details": "I need aggregated statistics for 2024 by governorate.",
+    "reason": "research",
+    "directorate": "01JDQKDIR0000000001",
+    "directorate_name_en": "Statistics Directorate",
+    "directorate_name_ar": "إدارة الإحصاءات",
+    "department": null,
+    "department_name_en": null,
+    "department_name_ar": null,
+    "terms_accepted": true,
+    "service_instruction": "01JDQKSI0000000002",
+    "service_instruction_text_en": "Request Data service terms...",
+    "service_instruction_text_ar": "شروط خدمة طلب البيانات...",
+    "output": null,
+    "created_by": {
+      "email": "citizen@example.com",
+      "full_name": "Citizen User",
+      "phone_number": "+966500000000"
+    },
+    "created_at": "2026-03-02T09:00:00Z",
+    "updated_at": "2026-03-02T09:00:00Z"
+  }
+}
+```
+
 **Field Descriptions:**
 
-- Same as list/detail fields above; detail additionally includes:
-- `service_instruction`: String (ULID) - ID of the accepted service instruction
-- `service_instruction_text_en`: String - Service instruction text in English (read-only)
-- `service_instruction_text_ar`: String - Service instruction text in Arabic (read-only)
+- For **researcher** applications:
+  - Same fields as list/detail above, plus:
+  - `service_instruction`, `service_instruction_text_en`, `service_instruction_text_ar`
+
+- For **request_data** applications:
+  - Key fields:
+    - `details`, `reason`, `directorate`, `directorate_name_en`, `directorate_name_ar`
+    - `department`, `department_name_en`, `department_name_ar`
+    - `output` (may be `null` until the workflow is fully approved)
 
 **Error Responses:**
 

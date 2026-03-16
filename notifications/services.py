@@ -6,6 +6,7 @@ from typing import Any
 
 from django.conf import settings
 from django.core.cache import cache
+from django.db import transaction
 from django.utils import timezone
 
 from identity.models import User
@@ -119,7 +120,10 @@ def create_notification(
     )
 
     if resolved_channels:
-        send_notification_async.delay(str(notification.id))
+        # Enqueue async delivery only after the transaction commits
+        transaction.on_commit(
+            lambda: send_notification_async.delay(str(notification.id)),
+        )
     else:
         notification.sent_at = timezone.now()
         notification.save(update_fields=["sent_at", "updated_at"])
@@ -223,8 +227,16 @@ def create_bulk_notifications(
     created = Notification.objects.bulk_create(notifications)
     notification_ids = [str(item.id) for item in created if item.channels]
     batch_size = getattr(settings, "NOTIFICATION_BATCH_SIZE", 10)
-    for idx in range(0, len(notification_ids), batch_size):
-        send_notification_batch_async.delay(
-            notification_ids[idx : idx + batch_size],  # noqa: E203
-        )
+
+    # Enqueue async delivery for all created notifications only after commit
+    if notification_ids:
+
+        def _enqueue_batches() -> None:
+            for idx in range(0, len(notification_ids), batch_size):
+                send_notification_batch_async.delay(
+                    notification_ids[idx : idx + batch_size],  # noqa: E203
+                )
+
+        transaction.on_commit(_enqueue_batches)
+
     return created
