@@ -501,6 +501,57 @@ def build_topic_updated_notification(
     }
 
 
+def build_calendar_event_reminder_notification(
+    event: Any,
+    occurrence_date: Any,
+) -> dict[str, str]:
+    """Build notification content for a calendar event reminder.
+
+    Args:
+        event: CalendarEvent instance
+        occurrence_date: The occurrence datetime (for recurring events)
+
+    Returns:
+        Dictionary with title_en, title_ar, message_en, message_ar
+    """
+    from django.utils import timezone as dj_timezone
+
+    name_en = getattr(event, "name_en", "Event")
+    name_ar = getattr(event, "name_ar", "الحدث")
+    place_en = getattr(event, "place_en", "")
+    place_ar = getattr(event, "place_ar", "")
+
+    if occurrence_date:
+        if dj_timezone.is_aware(occurrence_date):
+            occ = dj_timezone.localtime(occurrence_date)
+        else:
+            occ = occurrence_date
+        date_str_en = occ.strftime("%A, %B %d, %Y at %I:%M %p")
+        date_str_ar = occ.strftime("%Y-%m-%d %H:%M")
+    else:
+        date_str_en = ""
+        date_str_ar = ""
+
+    message_en = f"Reminder: '{name_en}' is coming up."
+    if date_str_en:
+        message_en += f" Date and time: {date_str_en}."
+    if place_en:
+        message_en += f" Place: {place_en}."
+
+    message_ar = f"تذكير: '{name_ar}' قادم قريباً."
+    if date_str_ar:
+        message_ar += f" التاريخ والوقت: {date_str_ar}."
+    if place_ar:
+        message_ar += f" المكان: {place_ar}."
+
+    return {
+        "title_en": "Calendar event reminder",
+        "title_ar": "تذكير بحدث التقويم",
+        "message_en": message_en,
+        "message_ar": message_ar,
+    }
+
+
 def build_topic_content_notification(
     topic: Any,
     content_object: Any,
@@ -533,7 +584,7 @@ def build_topic_content_notification(
     return build_topic_updated_notification(topic, content_object, change_type)
 
 
-def build_notification_content(
+def build_notification_content(  # noqa: C901
     notification_type: str,
     *,
     template_context: dict[str, Any] | None = None,
@@ -546,6 +597,22 @@ def build_notification_content(
     status_label = context.get("status_label")
     feedback = context.get("feedback")
     otp_code = context.get("otp_code")
+
+    # Handle calendar event reminder (citizen reminder for an event)
+    if notification_type == NotificationType.CALENDAR_EVENT_REMINDER:
+        event = context.get("event")
+        occurrence_date = context.get("occurrence_date")
+        if event:
+            return build_calendar_event_reminder_notification(
+                event,
+                occurrence_date,
+            )
+        return {
+            "title_en": "Calendar event reminder",
+            "title_ar": "تذكير بحدث التقويم",
+            "message_en": "You have an upcoming calendar event.",
+            "message_ar": "لديك حدث تقويم قادم.",
+        }
 
     # Handle topic follow notifications
     if notification_type in {

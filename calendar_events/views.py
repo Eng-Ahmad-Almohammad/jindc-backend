@@ -3,19 +3,32 @@
 from datetime import datetime
 from typing import Any, Dict, List
 
+from django.db.models import QuerySet
+from django.http import HttpResponse
+from django.views import View
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveAPIView, RetrieveUpdateDestroyAPIView
+from rest_framework.generics import (
+    ListAPIView,
+    ListCreateAPIView,
+    RetrieveAPIView,
+    RetrieveDestroyAPIView,
+    RetrieveUpdateDestroyAPIView,
+)
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 
 from calendar_events.filters import CalendarEventFilter
-from calendar_events.models import CalendarEvent
-from calendar_events.serializers import CalendarEventAdminSerializer, CalendarEventSerializer
+from calendar_events.models import CalendarEvent, CalendarEventReminder
+from calendar_events.serializers import (
+    CalendarEventAdminSerializer,
+    CalendarEventReminderSerializer,
+    CalendarEventSerializer,
+)
 from calendar_events.tasks import delete_file_from_storage
-from calendar_events.utils import generate_occurrences, parse_datetime
-from identity.permissions import HasPermissionWithContext
+from calendar_events.utils import build_calendar_ics, generate_occurrences, parse_datetime
+from identity.permissions import HasAccessContext, HasPermissionWithContext
 
 
 class CalendarEventListView(ListAPIView):
@@ -351,4 +364,102 @@ class CalendarEventAdminDetailView(RetrieveUpdateDestroyAPIView):
         if image_path:
             delete_file_from_storage.delay(image_path)
 
+        return response
+
+
+class CalendarEventReminderListCreateView(ListCreateAPIView):
+    """Citizen: list my reminders and create a reminder for a calendar event.
+
+    - GET /calendar/reminders/ -> list reminders for the authenticated user (CITIZEN)
+    - POST /calendar/reminders/ -> create reminder (body: calendar_event, reminder_offset)
+    """
+
+    serializer_class = CalendarEventReminderSerializer
+    pagination_class = LimitOffsetPagination
+
+    def get_permissions(
+        self: "CalendarEventReminderListCreateView",
+    ) -> list[BasePermission]:
+        """Return permission instances based on HTTP method."""
+        return [
+            HasAccessContext(required_context="CITIZEN"),
+        ]
+
+    def get_queryset(
+        self: "CalendarEventReminderListCreateView",
+    ) -> QuerySet:
+        """Restrict to current user."""
+        return (
+            CalendarEventReminder.objects.filter(user=self.request.user)
+            .select_related(
+                "calendar_event",
+                "calendar_event__topic",
+                "calendar_event__section",
+            )
+            .order_by("-created_at")
+        )
+
+    def perform_create(
+        self: "CalendarEventReminderListCreateView",
+        serializer: CalendarEventReminderSerializer,
+    ) -> None:
+        """Create reminder for current user."""
+        serializer.save(user=self.request.user)
+
+
+class CalendarEventReminderDetailView(RetrieveDestroyAPIView):
+    """Citizen: retrieve or delete one of my reminders.
+
+    - GET /calendar/reminders/{id}/ -> get reminder
+    - DELETE /calendar/reminders/{id}/ -> delete reminder
+    """
+
+    serializer_class = CalendarEventReminderSerializer
+
+    def get_permissions(
+        self: "CalendarEventReminderDetailView",
+    ) -> list[BasePermission]:
+        """Return permission instances based on HTTP method."""
+        return [
+            HasAccessContext(required_context="CITIZEN"),
+        ]
+
+    def get_queryset(
+        self: "CalendarEventReminderDetailView",
+    ) -> QuerySet:
+        """Restrict to current user."""
+        return (
+            CalendarEventReminder.objects.filter(
+                user=self.request.user,
+            )
+            .select_related(
+                "calendar_event",
+                "calendar_event__topic",
+                "calendar_event__section",
+            )
+            .order_by("-created_at")
+        )
+
+
+class CalendarEventICSFeedView(View):
+    """Public ICS feed for subscription by URL (Google, Outlook, Apple).
+
+    Plain Django View (not DRF) so Apple/Google/Outlook Accept: text/calendar
+    does not trigger 406. GET /calendar/events/feed.ics returns the VCALENDAR.
+    """
+
+    def get(
+        self: "CalendarEventICSFeedView",
+        request: object,
+        *args: object,
+        **kwargs: object,
+    ) -> HttpResponse:
+        """Return the global calendar as ICS for URL-based subscription."""
+        ics_bytes = build_calendar_ics()
+        response = HttpResponse(
+            ics_bytes,
+            content_type="text/calendar; charset=utf-8",
+        )
+        response["Content-Disposition"] = 'inline; filename="calendar.ics"'
+        response["Cache-Control"] = "public, max-age=3600"
         return response

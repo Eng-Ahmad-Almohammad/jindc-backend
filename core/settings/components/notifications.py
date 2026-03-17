@@ -41,4 +41,5 @@ NOTIFICATION_DEFAULT_CHANNELS = {
     "topic_kpi_trends_updated": ["in_app", "email"],
     "topic_dashboard_updated": ["in_app", "email"],
     "topic_calendar_event_updated": ["in_app", "email"],
+    "calendar_event_reminder": ["in_app", "email"],
 }

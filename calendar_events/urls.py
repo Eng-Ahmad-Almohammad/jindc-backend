@@ -6,7 +6,10 @@ from calendar_events.views import (
     CalendarEventAdminDetailView,
     CalendarEventAdminListCreateView,
     CalendarEventDetailView,
+    CalendarEventICSFeedView,
     CalendarEventListView,
+    CalendarEventReminderDetailView,
+    CalendarEventReminderListCreateView,
 )
 
 urlpatterns = [
@@ -15,6 +18,22 @@ urlpatterns = [
         "events/",
         CalendarEventListView.as_view(),
         name="calendar-event-list",
+    ),
+    path(
+        "events/feed.ics/",
+        CalendarEventICSFeedView.as_view(),
+        name="calendar-event-feed",
+    ),
+    # Citizen reminders
+    path(
+        "reminders/",
+        CalendarEventReminderListCreateView.as_view(),
+        name="calendar-event-reminder-list-create",
+    ),
+    path(
+        "reminders/<str:pk>/",
+        CalendarEventReminderDetailView.as_view(),
+        name="calendar-event-reminder-detail",
     ),
     # Admin
     path(

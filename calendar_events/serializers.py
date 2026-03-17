@@ -5,7 +5,7 @@ from typing import Any
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
-from calendar_events.models import CalendarEvent
+from calendar_events.models import CalendarEvent, CalendarEventReminder
 from content.models import ContentNode
 from utils.exceptions import FileSizeExceededError, InvalidFileTypeError
 from utils.file import validate_file_by_size_and_mime_type
@@ -172,3 +172,54 @@ class CalendarEventAdminSerializer(serializers.ModelSerializer):
         """Update calendar event."""
         validated_data.pop("event_date", None)
         return super().update(instance, validated_data)
+
+
+class CalendarEventReminderSerializer(serializers.ModelSerializer):
+    """Serializer for citizen calendar event reminders (create/list/detail)."""
+
+    calendar_event_detail = CalendarEventSerializer(
+        source="calendar_event",
+        read_only=True,
+    )
+    reminder_offset_display = serializers.CharField(
+        read_only=True,
+        source="get_reminder_offset_display",
+    )
+
+    class Meta:
+        """Meta options."""
+
+        model = CalendarEventReminder
+        fields = [
+            "id",
+            "calendar_event",
+            "calendar_event_detail",
+            "reminder_offset",
+            "reminder_offset_display",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "id",
+            "created_at",
+            "updated_at",
+            "calendar_event_detail",
+            "reminder_offset_display",
+        ]
+        extra_kwargs = {
+            "calendar_event": {"write_only": True},
+        }
+
+    def validate_calendar_event(
+        self: "CalendarEventReminderSerializer",
+        value: CalendarEvent,
+    ) -> CalendarEvent:
+        """Ensure the calendar event exists (and is not in the past for no_repeat)."""
+        from django.utils import timezone as dj_timezone
+
+        if value.event_date < dj_timezone.now() and value.recurrence == "no_repeat":
+            raise serializers.ValidationError(
+                _("Cannot set a reminder for a past event."),
+                code="past_event",
+            )
+        return value

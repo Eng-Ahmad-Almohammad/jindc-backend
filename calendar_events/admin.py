@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 
-from calendar_events.models import CalendarEvent
+from calendar_events.models import CalendarEvent, CalendarEventReminder
 
 
 @admin.register(CalendarEvent)
@@ -57,3 +57,25 @@ class CalendarEventAdmin(admin.ModelAdmin):
         "updated_at",
     ]
     autocomplete_fields = ["topic", "section"]
+
+
+@admin.register(CalendarEventReminder)
+class CalendarEventReminderAdmin(admin.ModelAdmin):
+    """Admin interface for CalendarEventReminder."""
+
+    list_display = [
+        "id",
+        "user",
+        "calendar_event",
+        "reminder_offset",
+        "created_at",
+        "updated_at",
+    ]
+    list_filter = ["reminder_offset", "created_at"]
+    search_fields = [
+        "user__email",
+        "calendar_event__name_en",
+        "calendar_event__name_ar",
+    ]
+    readonly_fields = ["id", "created_at", "updated_at"]
+    raw_id_fields = ["user", "calendar_event"]
