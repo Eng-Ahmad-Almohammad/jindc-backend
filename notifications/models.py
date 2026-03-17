@@ -55,6 +55,9 @@ class NotificationType(models.TextChoices):
     TOPIC_CALENDAR_EVENT_UPDATED = "topic_calendar_event_updated", _(
         "Topic Calendar Event Updated",
     )
+    CALENDAR_EVENT_REMINDER = "calendar_event_reminder", _(
+        "Calendar Event Reminder",
+    )
 
 
 class Notification(BaseModel):

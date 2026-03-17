@@ -1,13 +1,21 @@
 """Utility functions for calendar events."""
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone as dt_timezone
 from typing import Any
 
 from dateutil import parser as date_parser
 from dateutil.relativedelta import relativedelta
 from django.utils import timezone
+from icalendar import Calendar, Event
 
 from calendar_events.models import CalendarEvent, RecurrenceChoices
+
+# UTC for ICS output (Python's datetime.timezone; Django's timezone has no .utc)
+UTC = (
+    getattr(dt_timezone, "UTC", None)
+    or getattr(dt_timezone, "utc", None)
+    or dt_timezone(timedelta(0))
+)
 
 
 def parse_datetime(value: str | datetime | None) -> datetime | None:
@@ -195,3 +203,74 @@ def generate_occurrences(
         count += 1
 
     return occurrences
+
+
+def build_calendar_ics(  # noqa: C901
+    from_date: datetime | None = None,
+    to_date: datetime | None = None,
+) -> bytes:
+    """Build a global VCALENDAR feed for all public calendar events.
+
+    The feed is:
+    - View-only (no authentication, no per-user filtering)
+    - In UTC (DTSTART/DTEND end with 'Z')
+    - Expanded per occurrence, using generate_occurrences
+    """
+    now = timezone.now()
+    if from_date is None:
+        from_date = now
+    if to_date is None:
+        # Limit horizon to keep feed size reasonable
+        to_date = now + relativedelta(years=2)
+
+    cal = Calendar()
+    cal.add("prodid", "-//JINDC Calendar//DOS//EN")
+    cal.add("version", "2.0")
+
+    # Only fetch events that could have occurrences in the window
+    queryset = CalendarEvent.objects.select_related("topic", "section").filter(
+        event_date__lte=to_date,
+    )
+
+    for event in queryset.iterator(chunk_size=200):
+        occurrences = generate_occurrences(event, from_date=from_date, to_date=to_date)
+        for occ in occurrences:
+            occurrence_date = occ["occurrence_date"]
+            # Ensure aware and convert to UTC
+            if timezone.is_naive(occurrence_date):
+                occurrence_date = timezone.make_aware(occurrence_date)
+            dt_start_utc = occurrence_date.astimezone(UTC)
+            dt_end_utc = dt_start_utc + timedelta(hours=1)
+
+            ical_event = Event()
+            ical_event.add("summary", getattr(event, "name_en", "") or "")
+
+            description_parts: list[str] = []
+            desc_en = getattr(event, "description_en", "") or ""
+            desc_ar = getattr(event, "description_ar", "") or ""
+            if desc_en:
+                description_parts.append(desc_en)
+            if desc_ar:
+                description_parts.append(f"[AR] {desc_ar}")
+
+            place_en = getattr(event, "place_en", "") or ""
+            if place_en:
+                description_parts.append(f"Location: {place_en}")
+
+            description = "\n\n".join(description_parts)
+            if description:
+                ical_event.add("description", description)
+
+            if place_en:
+                ical_event.add("location", place_en)
+
+            ical_event.add("dtstart", dt_start_utc)
+            ical_event.add("dtend", dt_end_utc)
+            ical_event.add("dtstamp", now.astimezone(UTC))
+
+            uid = f"{event.id}-{dt_start_utc.isoformat()}@jindc"
+            ical_event.add("uid", uid)
+
+            cal.add_component(ical_event)
+
+    return cal.to_ical()

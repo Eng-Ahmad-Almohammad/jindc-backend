@@ -84,4 +84,11 @@ CELERY_BEAT_SCHEDULE = {
             minute=0,
         ),
     },
+    "send-calendar-event-reminders": {
+        "task": "calendar_events.tasks.send_calendar_event_reminders",
+        "schedule": crontab(
+            hour=12,
+            minute=38,
+        ),
+    },
 }

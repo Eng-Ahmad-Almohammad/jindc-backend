@@ -55,6 +55,92 @@ The error format follows DRF Standardized Errors handler structure.
 **Permission Required:**
 - Create/Update/Delete endpoints require `calendar_events.calendarevent.write_calendarevent` permission with `EMPLOYEE` access context
 
+**Citizen Reminders:**
+- **GET** `/reminders/` - Requires authentication and `CITIZEN` access context
+- **POST** `/reminders/` - Requires authentication and `CITIZEN` access context
+- **GET** `/reminders/<pk>/` - Requires authentication and `CITIZEN` access context
+- **DELETE** `/reminders/<pk>/` - Requires authentication and `CITIZEN` access context
+
+**Global Calendar Feed (ICS):**
+- **GET** `/events/feed.ics` or `/events/feed.ics/` - Public access (no authentication required). Returns a global iCalendar (ICS) feed for subscription by URL in Google, Outlook, and Apple calendars.
+
+---
+
+## Global Calendar Feed (ICS Subscribe)
+
+Users can **subscribe** to the full public calendar from Google Calendar, Outlook, and Apple Calendar by adding the feed URL. The calendar app will periodically re-fetch the feed so events stay in sync (adds, updates, and deletes on your side will appear after the provider’s next refresh).
+
+**Base path:** `/api/v1/calendar/events/`
+
+### Subscribe to calendar (feed URL)
+
+**GET** `/events/feed.ics`  
+**GET** `/events/feed.ics/`
+
+**Authentication:** Not required (public endpoint).
+
+**Response:**
+- **Content-Type:** `text/calendar; charset=utf-8`
+- **Body:** A single VCALENDAR (iCalendar format) containing all public calendar events from now up to 2 years ahead. Recurring events are expanded into individual occurrences. All times are in UTC.
+
+**URLs:** Both with and without a trailing slash are supported (e.g. for Apple Calendar, which may request `feed.ics/`).
+
+**Usage (subscribe by URL, not download):**
+- **Google Calendar:** Settings → Add calendar → From URL → paste the feed URL.
+- **Outlook / Microsoft 365:** Add calendar → Subscribe from web → paste the feed URL.
+- **Apple Calendar:** File → New Calendar Subscription… → paste the feed URL (or use `webcal://` + your host + path).
+
+**Sync behaviour:** The feed is pull-based. Google, Outlook, and Apple re-fetch on their own schedule (often every 8–24 hours). Changes (new, updated, or deleted events) in your system will appear in the user’s calendar after the next refresh. There is no way to force an immediate refresh from the server.
+
+**Notes:**
+- This endpoint is a plain HTTP view (not JSON). Do not send `Accept: application/json` when subscribing; calendar apps send `Accept: text/calendar`.
+- Response is cached for up to 1 hour (`Cache-Control: public, max-age=3600`).
+
+---
+
+## Calendar Event Reminders (Citizen)
+
+Citizen users can create reminders for calendar events. At the chosen time (one day before or one week before the event), the system sends an **email** and creates an **in-app notification**.
+
+**Base path:** `/api/v1/calendar/reminders/`
+
+### List My Reminders
+
+**GET** `/reminders/`
+
+**Authentication:** Required. `CITIZEN` access context.
+
+Returns all reminders for the authenticated user. Supports `limit` and `offset` pagination.
+
+**Response fields (per item):** `id`, `calendar_event` (ID), `calendar_event_detail` (nested event object), `reminder_offset` (stored value, e.g. `one_day_before`), `reminder_offset_display` (human-readable label, e.g. "One Day Before"), `created_at`, `updated_at`.
+
+### Create Reminder
+
+**POST** `/reminders/`
+
+**Authentication:** Required. `CITIZEN` access context.
+
+**Body:**
+- `calendar_event` (string, required): Calendar event ID (ULID).
+- `reminder_offset` (string, required): `one_day_before` or `one_week_before`.
+
+One reminder per user per event (duplicate request returns validation error).
+
+**Validation:**
+- Cannot set a reminder for a past non-recurring event.
+
+### Retrieve Reminder
+
+**GET** `/reminders/<id>/`
+
+**Authentication:** Required. `CITIZEN` access context. User can only access their own reminders.
+
+### Delete Reminder
+
+**DELETE** `/reminders/<id>/`
+
+**Authentication:** Required. `CITIZEN` access context. User can only delete their own reminders.
+
 ---
 
 ## Calendar Events Endpoints

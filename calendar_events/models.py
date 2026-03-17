@@ -7,8 +7,16 @@ from django.utils.translation import gettext_lazy as _
 
 from content.models import ContentNode
 from core.models import BaseModel
+from identity.models import User
 from storage_utils.backends import ProxiedS3MediaStorage
 from utils.upload import calendar_event_image_upload_path
+
+
+class ReminderOffsetChoices(models.TextChoices):
+    """When to send the reminder relative to the event date."""
+
+    ONE_DAY_BEFORE = "one_day_before", _("One Day Before")
+    ONE_WEEK_BEFORE = "one_week_before", _("One Week Before")
 
 
 class RecurrenceChoices(models.TextChoices):
@@ -132,3 +140,47 @@ class CalendarEvent(BaseModel):
     def __str__(self: "CalendarEvent") -> str:
         """Return string representation."""
         return f"CalendarEvent<{self.id}>"
+
+
+class CalendarEventReminder(BaseModel):
+    """Citizen reminder for a calendar event (email + in-app at chosen time)."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="calendar_event_reminders",
+        verbose_name=_("User"),
+    )
+    calendar_event = models.ForeignKey(
+        CalendarEvent,
+        on_delete=models.CASCADE,
+        related_name="reminders",
+        verbose_name=_("Calendar Event"),
+    )
+    reminder_offset = models.CharField(
+        _("Reminder Offset"),
+        max_length=32,
+        choices=ReminderOffsetChoices.choices,
+        help_text=_("Send reminder one day before or one week before the event"),
+    )
+
+    class Meta:
+        """Meta options."""
+
+        verbose_name = _("Calendar Event Reminder")
+        verbose_name_plural = _("Calendar Event Reminders")
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "calendar_event"],
+                name="unique_user_calendar_event_reminder",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["user"]),
+            models.Index(fields=["calendar_event"]),
+        ]
+
+    def __str__(self: "CalendarEventReminder") -> str:
+        """Return string representation."""
+        return f"CalendarEventReminder<user={self.user_id}, event={self.calendar_event_id}>"
