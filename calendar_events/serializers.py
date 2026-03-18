@@ -28,6 +28,11 @@ class CalendarEventSerializer(serializers.ModelSerializer):
     topic = ContentNodeSimpleSerializer(read_only=True)
     section = ContentNodeSimpleSerializer(read_only=True, allow_null=True)
     occurrence_date = serializers.DateTimeField(read_only=True, required=False)
+    is_reminder = serializers.BooleanField(
+        read_only=True,
+        source="has_reminder",
+        default=False,
+    )
 
     class Meta:
         """Meta options."""
@@ -37,6 +42,7 @@ class CalendarEventSerializer(serializers.ModelSerializer):
             "id",
             "event_date",
             "occurrence_date",
+            "is_reminder",
             "name_ar",
             "name_en",
             "topic",
@@ -51,7 +57,13 @@ class CalendarEventSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "created_at", "updated_at", "occurrence_date"]
+        read_only_fields = [
+            "id",
+            "created_at",
+            "updated_at",
+            "occurrence_date",
+            "is_reminder",
+        ]
 
 
 class CalendarEventAdminSerializer(serializers.ModelSerializer):
