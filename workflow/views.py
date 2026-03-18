@@ -20,12 +20,13 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from identity.permissions import HasAccessContext
+from identity.permissions import HasAccessContext, HasPermissionWithContext
 from workflow.filters import (
     ActionFilter,
     ContentWorkflowMappingFilter,
     StepFilter,
     WorkflowAssignedFilter,
+    WorkflowInstanceListFilter,
     WorkflowReviewPoolFilter,
 )
 from workflow.models import (
@@ -43,6 +44,7 @@ from workflow.serializers import (
     StepSerializer,
     WorkflowActionSerializer,
     WorkflowAssignedDetailSerializer,
+    WorkflowAssignedDetailWithAuditSerializer,
     WorkflowAuditLogSerializer,
     WorkflowInstanceListSerializer,
     WorkflowInstanceSerializer,
@@ -412,6 +414,80 @@ class WorkflowAssignedDetailView(RetrieveAPIView):
     def get_queryset(self: "WorkflowAssignedDetailView") -> Any:
         """Only show instances assigned to the current user."""
         return get_assigned_applications(self.request.user)
+
+
+class WorkflowInstanceListView(ListAPIView):
+    """List workflow instances (general, permission-gated).
+
+    Requires EMPLOYEE context and workflow.workflowinstance.read_workflowinstance.
+    Returns same list shape as review-pool (content_type_display, content_name_*, etc.).
+    """
+
+    serializer_class = WorkflowInstanceListSerializer
+    pagination_class = LimitOffsetPagination
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = WorkflowInstanceListFilter
+
+    def get_permissions(self: "WorkflowInstanceListView") -> list[BasePermission]:
+        """Require EMPLOYEE and read_workflowinstance permission."""
+        return [
+            HasPermissionWithContext(
+                "workflow.workflowinstance.read_workflowinstance",
+                access_context="EMPLOYEE",
+            ),
+        ]
+
+    def get_queryset(self: "WorkflowInstanceListView") -> Any:
+        """Return request-data application workflow instances only."""
+        from applications.models import RequestDataApplication  # Local import to avoid cycles
+
+        request_data_ct = ContentType.objects.get_for_model(RequestDataApplication)
+        return (
+            WorkflowInstance.objects.filter(content_type=request_data_ct)
+            .select_related(
+                "workflow",
+                "current_step",
+                "submitted_by",
+                "assigned_to",
+            )
+            .order_by("-last_activity")
+        )
+
+
+class WorkflowInstanceDetailView(RetrieveAPIView):
+    """Get workflow instance detail with audit trail (general, permission-gated).
+
+    Same response shape as review-pool detail / assigned detail: content_object_detail,
+    workflow info, notes, available_actions, plus audit_logs.
+    Requires EMPLOYEE context and workflow.workflowinstance.read_workflowinstance.
+    """
+
+    serializer_class = WorkflowAssignedDetailWithAuditSerializer
+
+    def get_permissions(self: "WorkflowInstanceDetailView") -> list[BasePermission]:
+        """Require EMPLOYEE and read_workflowinstance permission."""
+        return [
+            HasPermissionWithContext(
+                "workflow.workflowinstance.read_workflowinstance",
+                access_context="EMPLOYEE",
+            ),
+        ]
+
+    def get_queryset(self: "WorkflowInstanceDetailView") -> Any:
+        """Return request-data application workflow instances only."""
+        from applications.models import RequestDataApplication  # Local import to avoid cycles
+
+        request_data_ct = ContentType.objects.get_for_model(RequestDataApplication)
+        return (
+            WorkflowInstance.objects.filter(content_type=request_data_ct)
+            .select_related(
+                "workflow",
+                "current_step",
+                "submitted_by",
+                "assigned_to",
+            )
+            .order_by("-last_activity")
+        )
 
 
 class WorkflowUnclaimView(APIView):

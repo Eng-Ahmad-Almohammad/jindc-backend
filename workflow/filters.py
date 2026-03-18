@@ -304,3 +304,55 @@ class WorkflowAssignedFilter(WorkflowReviewPoolFilter):
 
         model = WorkflowInstance
         fields = ["content_type", "search", "submitted_by"]
+
+
+class WorkflowInstanceListFilter(django_filters.FilterSet):
+    """Filters for workflow instances list (request-data applications only).
+
+    - submitted_by: Filter by submitter user ID (ULID).
+    - search: Search in application number, applicant email, and applicant full name.
+    """
+
+    submitted_by = django_filters.CharFilter(
+        field_name="submitted_by_id",
+        help_text=_("Filter by submitter user ID (ULID)"),
+    )
+    search = django_filters.CharFilter(
+        method="filter_search",
+        help_text=_(
+            "Search in application number, applicant email, and applicant full name",
+        ),
+    )
+
+    class Meta:
+        """Meta options."""
+
+        model = WorkflowInstance
+        fields = ["submitted_by", "search"]
+
+    def filter_search(
+        self: "WorkflowInstanceListFilter",
+        queryset: QuerySet[WorkflowInstance],
+        name: str,
+        value: str,
+    ) -> QuerySet[WorkflowInstance]:
+        """Filter by application number, applicant email, or applicant full name."""
+        if not value:
+            return queryset
+
+        search_term = value.strip()
+        if not search_term:
+            return queryset
+
+        from applications.models import RequestDataApplication
+
+        matching_ids = RequestDataApplication.objects.filter(
+            Q(application_number__icontains=search_term)
+            | Q(user__email__icontains=search_term)
+            | Q(user__full_name__icontains=search_term),
+        ).values_list("id", flat=True)
+        object_ids = [str(pk) for pk in matching_ids]
+        if not object_ids:
+            return queryset.none()
+
+        return queryset.filter(object_id__in=object_ids)
