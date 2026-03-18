@@ -28,6 +28,8 @@ from rest_framework_simplejwt.views import (
 )
 from simple_history.models import HistoricalRecords
 
+from audit.models import AuditModuleChoices
+from audit.services import log as audit_log
 from identity.adapters import _get_keycloak_refresh_token_from_redis
 from identity.models import IdentityProviderAccount, ProvidersChoices, User
 from identity.serializers import (
@@ -1384,6 +1386,14 @@ class ResetPasswordView(APIView):
         # Mark token as used
         token.used_at = timezone.now()
         token.save(update_fields=["used_at", "updated_at"])
+
+        audit_log(
+            actor=None,
+            action="password_reset",
+            module=AuditModuleChoices.USERS,
+            request=request,
+            additional_data={"user_email": user.email},
+        )
 
         return Response(
             {"success": True, "message": _("Password has been reset successfully.")},

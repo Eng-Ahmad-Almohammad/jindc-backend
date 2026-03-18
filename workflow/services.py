@@ -11,6 +11,9 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError
 
+from audit.diff import build_audit_snapshot, diff_snapshots
+from audit.models import AuditModuleChoices
+from audit.services import log as audit_log
 from content.models import ContentNode, Governorate, MainPage, SectionMetadata, TopicMetadata
 from identity.models import User
 from kpi.models import KPI, KPIPlacement, KPIWithTrends, KPIWithTrendsPlacement
@@ -40,6 +43,40 @@ from workflow.utils import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+_CONTENT_TYPE_TO_AUDIT_MODULE: dict[str, str] = {
+    "kpi": AuditModuleChoices.KPI,
+    "kpiwithtrends": AuditModuleChoices.KPI_WITH_TRENDS,
+    "governoratekpi": AuditModuleChoices.GOVERNORATE_KPI,
+    "contentnode": "",  # resolved dynamically by node type
+    "dataset": AuditModuleChoices.DATASET,
+    "dashboard": AuditModuleChoices.DASHBOARD,
+    "researcherapplication": AuditModuleChoices.RESEARCHER_APPLICATION,
+    "requestdataapplication": AuditModuleChoices.REQUEST_DATA_APPLICATIONS,
+}
+
+_CONTENT_NODE_TYPE_TO_AUDIT_MODULE: dict[str, str] = {
+    "topic": AuditModuleChoices.TOPIC,
+    "section": AuditModuleChoices.SECTION,
+    "folder": AuditModuleChoices.FOLDER,
+}
+
+
+def _resolve_audit_module(content_object: Any) -> str:
+    """Return the AuditModuleChoices value for a content object."""
+    try:
+        model_name = type(content_object).__name__.lower()
+        module = _CONTENT_TYPE_TO_AUDIT_MODULE.get(model_name)
+        if module == "" and hasattr(content_object, "type"):
+            return _CONTENT_NODE_TYPE_TO_AUDIT_MODULE.get(
+                content_object.type,
+                AuditModuleChoices.WORKFLOW_ACTIONS,
+            )
+        return module or AuditModuleChoices.WORKFLOW_ACTIONS
+    except Exception:
+        logger.exception("Failed to resolve audit module for content object")
+        return AuditModuleChoices.WORKFLOW_ACTIONS
 
 
 def _create_workflow_notification(
@@ -167,6 +204,7 @@ def _raise_linear_evolution_error(workflow_instance: WorkflowInstance) -> None:
 def submit_content_to_workflow(  # noqa: C901
     content_object: Any,
     user: Any,
+    request: Any | None = None,
 ) -> WorkflowInstance:
     """Submit content object to workflow and create execution records.
 
@@ -300,6 +338,15 @@ def submit_content_to_workflow(  # noqa: C901
         },
     )
 
+    audit_log(
+        actor=user,
+        action="workflow_started",
+        module=_resolve_audit_module(content_object),
+        request=request,
+        content_object=content_object,
+        data_after=build_audit_snapshot(content_object),
+    )
+
     # Notify the submitter that their request was submitted successfully
     _create_workflow_notification(
         user=user,
@@ -409,6 +456,7 @@ def get_available_actions(workflow_instance: WorkflowInstance) -> Any:
 def unclaim_workflow_item(
     workflow_instance: WorkflowInstance,
     user: Any,
+    request: Any | None = None,
 ) -> WorkflowInstance:
     """Unclaim a workflow instance, returning it to the pool."""
     if workflow_instance.assignment_status != "assigned":
@@ -447,6 +495,16 @@ def unclaim_workflow_item(
         additional_data={"released_by": str(user.id)},
     )
 
+    audit_log(
+        actor=user,
+        action="released",
+        module=AuditModuleChoices.WORKFLOW_ACTIONS,
+        request=request,
+        content_object=workflow_instance.content_object,
+        data_before={"assigned_to": str(user.id)},
+        data_after={"assigned_to": None},
+    )
+
     return workflow_instance
 
 
@@ -454,6 +512,7 @@ def unclaim_workflow_item(
 def claim_workflow_item(
     workflow_instance: WorkflowInstance,
     user: Any,
+    request: Any | None = None,
 ) -> WorkflowInstance:
     """Claim a workflow instance for review."""
     if workflow_instance.assignment_status != "unassigned":
@@ -508,6 +567,16 @@ def claim_workflow_item(
         target_step=workflow_instance.current_step,
         actor=user,
         additional_data={"assigned_to": str(user.id)},
+    )
+
+    audit_log(
+        actor=user,
+        action="assigned",
+        module=AuditModuleChoices.WORKFLOW_ACTIONS,
+        request=request,
+        content_object=workflow_instance.content_object,
+        data_before={"assigned_to": None},
+        data_after={"assigned_to": str(user.id)},
     )
 
     # _create_workflow_notification(
@@ -858,6 +927,7 @@ def take_workflow_action(  # noqa: C901
     user: Any,
     notes: str | None = None,
     payload: dict | None = None,
+    request: Any | None = None,
 ) -> WorkflowInstance:
     """Execute an action for a workflow instance.
 
@@ -868,6 +938,7 @@ def take_workflow_action(  # noqa: C901
         notes: Optional notes for the action
         payload: Optional dict with step-specific data (directorate_id,
                  department_id, output_text, output_attachments)
+        request: Optional HTTP request for audit trail IP/user-agent capture
 
     Returns:
         Updated workflow instance
@@ -957,7 +1028,6 @@ def take_workflow_action(  # noqa: C901
             workflow_instance.reset_assignment()
             workflow_instance.save()
 
-            # Create audit log
             WorkflowAudit.objects.create(
                 workflow_instance=workflow_instance,
                 action_type=ActionAuditTypeChoices.STATUS_CHANGED,
@@ -1005,6 +1075,32 @@ def take_workflow_action(  # noqa: C901
             "action_id": (
                 str(action_execution.action.id) if action_execution.action else None
             ),
+        },
+    )
+
+    content_obj = workflow_instance.content_object
+    audit_log(
+        actor=user,
+        action=f"step_completed:{action_execution.get_action_type_display()}",
+        module=(
+            _resolve_audit_module(content_obj)
+            if content_obj
+            else AuditModuleChoices.WORKFLOW_ACTIONS
+        ),
+        request=request,
+        content_object=content_obj,
+        result=(
+            action_execution.get_action_status_display()
+            if action_execution.action_status
+            else "success"
+        ),
+        data_after={"status": workflow_instance.status},
+        additional_data={
+            "action_id": (
+                str(action_execution.action.id) if action_execution.action else None
+            ),
+            "action_type": action_execution.action_type,
+            "workflow_instance_id": str(workflow_instance.id),
         },
     )
 
@@ -1086,7 +1182,22 @@ def create_kpi_version_for_update(
     new_kpi.is_archived = False
     new_kpi.save(update_fields=["previous_version", "version_number", "is_archived"])
 
-    submit_content_to_workflow(new_kpi, user)
+    submit_content_to_workflow(new_kpi, user, request=request)
+
+    _before, _after = diff_snapshots(
+        build_audit_snapshot(instance),
+        build_audit_snapshot(new_kpi),
+    )
+    audit_log(
+        actor=user,
+        action="version_created",
+        module=AuditModuleChoices.KPI,
+        request=request,
+        content_object=new_kpi,
+        data_before=_before,
+        data_after=_after,
+        additional_data={"version_number": new_kpi.version_number},
+    )
     return new_kpi
 
 
@@ -1183,7 +1294,22 @@ def create_kpi_with_trends_version_for_update(
         update_fields=["previous_version", "version_number", "is_archived"],
     )
 
-    submit_content_to_workflow(new_kpi_with_trends, user)
+    submit_content_to_workflow(new_kpi_with_trends, user, request=request)
+
+    _before, _after = diff_snapshots(
+        build_audit_snapshot(instance),
+        build_audit_snapshot(new_kpi_with_trends),
+    )
+    audit_log(
+        actor=user,
+        action="version_created",
+        module=AuditModuleChoices.KPI_WITH_TRENDS,
+        request=request,
+        content_object=new_kpi_with_trends,
+        data_before=_before,
+        data_after=_after,
+        additional_data={"version_number": new_kpi_with_trends.version_number},
+    )
     return new_kpi_with_trends
 
 
@@ -1245,7 +1371,22 @@ def create_dataset_version_for_update(
         update_fields=["previous_version", "version_number", "is_archived"],
     )
 
-    submit_content_to_workflow(new_dataset, user)
+    submit_content_to_workflow(new_dataset, user, request=request)
+
+    _before, _after = diff_snapshots(
+        build_audit_snapshot(instance),
+        build_audit_snapshot(new_dataset),
+    )
+    audit_log(
+        actor=user,
+        action="version_created",
+        module=AuditModuleChoices.DATASET,
+        request=request,
+        content_object=new_dataset,
+        data_before=_before,
+        data_after=_after,
+        additional_data={"version_number": new_dataset.version_number},
+    )
     return new_dataset
 
 
@@ -1422,7 +1563,22 @@ def create_dashboard_version_for_update(
         ],
     )
 
-    submit_content_to_workflow(new_dashboard, user)
+    submit_content_to_workflow(new_dashboard, user, request=request)
+
+    _before, _after = diff_snapshots(
+        build_audit_snapshot(instance),
+        build_audit_snapshot(new_dashboard),
+    )
+    audit_log(
+        actor=user,
+        action="version_created",
+        module=AuditModuleChoices.DASHBOARD,
+        request=request,
+        content_object=new_dashboard,
+        data_before=_before,
+        data_after=_after,
+        additional_data={"version_number": new_dashboard.version_number},
+    )
     return new_dashboard
 
 
@@ -1791,7 +1947,25 @@ def create_content_node_version_for_update(
     _clone_content_node_metadata(instance, new_node)
     # Note: Re-parenting is deferred until the new version is published
     # to avoid linking children to an unpublished parent
-    submit_content_to_workflow(new_node, user)
+    submit_content_to_workflow(new_node, user, request=request)
+
+    _before, _after = diff_snapshots(
+        build_audit_snapshot(instance),
+        build_audit_snapshot(new_node),
+    )
+    audit_log(
+        actor=user,
+        action="version_created",
+        module=_CONTENT_NODE_TYPE_TO_AUDIT_MODULE.get(
+            instance.type,
+            AuditModuleChoices.TOPIC,
+        ),
+        request=request,
+        content_object=new_node,
+        data_before=_before,
+        data_after=_after,
+        additional_data={"version_number": new_node.version_number},
+    )
     return new_node
 
 
@@ -1845,6 +2019,13 @@ def publish_content_version(content_object: Any) -> None:
             # only linked to published ContentNode versions
             if isinstance(content_object, ContentNode):
                 _update_all_content_node_references(previous_version, content_object)
+
+    audit_log(
+        action="published",
+        module=_resolve_audit_module(content_object),
+        content_object=content_object,
+        data_after=build_audit_snapshot(content_object),
+    )
 
     # Handle researcher application completion: grant RESEARCHER capability
     if isinstance(content_object, ResearcherApplication):

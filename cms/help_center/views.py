@@ -8,6 +8,9 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from audit.diff import build_audit_snapshot, diff_snapshots
+from audit.models import AuditModuleChoices
+from audit.services import log as audit_log
 from cms.help_center.models import HelpCenter
 from cms.help_center.serializers import HelpCenterAdminSerializer, HelpCenterSerializer
 from cms.help_center.tasks import delete_file_from_storage
@@ -57,6 +60,16 @@ class HelpCenterAdminListCreateView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         obj = serializer.save()
+
+        audit_log(
+            actor=request.user,
+            action="created",
+            module=AuditModuleChoices.HELP_CENTER,
+            request=request,
+            data_after=build_audit_snapshot(obj),
+            content_object=obj,
+        )
+
         return Response(self.serializer_class(obj).data, status=status.HTTP_201_CREATED)
 
 
@@ -87,6 +100,7 @@ class HelpCenterAdminDetailView(RetrieveUpdateDestroyAPIView):
         """Update help center entry and delete old file if media_file changed."""
         instance = self.get_object()
         old_file_path = instance.media_file.name if instance.media_file else None
+        _snapshot_before = build_audit_snapshot(instance)
 
         # Check if media_file is being updated (present in request data or files)
         is_updating_file = (
@@ -97,6 +111,18 @@ class HelpCenterAdminDetailView(RetrieveUpdateDestroyAPIView):
 
         # Perform the update
         response = super().update(request, *args, **kwargs)
+
+        instance.refresh_from_db()
+        _db, _da = diff_snapshots(_snapshot_before, build_audit_snapshot(instance))
+        audit_log(
+            actor=request.user,
+            action="updated",
+            module=AuditModuleChoices.HELP_CENTER,
+            request=request,
+            data_before=_db,
+            data_after=_da,
+            content_object=instance,
+        )
 
         # Only delete old file if a new file was provided and update was successful
         if is_updating_file and old_file_path:
@@ -118,6 +144,16 @@ class HelpCenterAdminDetailView(RetrieveUpdateDestroyAPIView):
         """Delete help center entry and delete associated file."""
         instance = self.get_object()
         file_path = instance.media_file.name if instance.media_file else None
+        _snapshot_before = build_audit_snapshot(instance)
+
+        audit_log(
+            actor=request.user,
+            action="deleted",
+            module=AuditModuleChoices.HELP_CENTER,
+            request=request,
+            data_before=_snapshot_before,
+            content_object=instance,
+        )
 
         # Perform the delete
         response = super().destroy(request, *args, **kwargs)

@@ -24,6 +24,9 @@ from rest_framework.response import Response
 from rest_framework.serializers import Serializer
 from rest_framework.views import APIView
 
+from audit.diff import build_audit_snapshot, diff_snapshots
+from audit.models import AuditModuleChoices
+from audit.services import log as audit_log
 from content.models import ContentNode, Governorate, MainPage
 from identity.permissions import HasPermissionWithContext
 from kpi.models import KPI, GovernorateKPI, KPIPlacement, KPIWithTrends, KPIWithTrendsPlacement
@@ -182,7 +185,14 @@ class KPIAdminListCreateView(ListCreateAPIView):
         serializer.is_valid(raise_exception=True)
         kpi = serializer.save()
 
-        # Use admin detail serializer for response
+        audit_log(
+            actor=request.user,
+            action="created",
+            module=AuditModuleChoices.KPI,
+            request=request,
+            content_object=kpi,
+            data_after=build_audit_snapshot(kpi),
+        )
         detail_serializer = KPIAdminDetailSerializer(kpi)
         return Response(detail_serializer.data, status=status.HTTP_201_CREATED)
 
@@ -242,7 +252,14 @@ class GovernorateKPIAdminListCreateView(ListCreateAPIView):
         serializer.is_valid(raise_exception=True)
         governorate_kpi = serializer.save()
 
-        # Use admin detail serializer for response
+        audit_log(
+            actor=request.user,
+            action="created",
+            module=AuditModuleChoices.GOVERNORATE_KPI,
+            request=request,
+            content_object=governorate_kpi,
+            data_after=build_audit_snapshot(governorate_kpi),
+        )
         detail_serializer = GovernorateKPIAdminDetailSerializer(governorate_kpi)
         return Response(detail_serializer.data, status=status.HTTP_201_CREATED)
 
@@ -341,9 +358,22 @@ class KPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
             context={"request": request},
         )
         serializer.is_valid(raise_exception=True)
+        _snapshot_before = build_audit_snapshot(instance)
         updated_instance = serializer.save()
+        _db, _da = diff_snapshots(
+            _snapshot_before,
+            build_audit_snapshot(updated_instance),
+        )
 
-        # Use admin detail serializer for response
+        audit_log(
+            actor=request.user,
+            action="updated",
+            module=AuditModuleChoices.KPI,
+            request=request,
+            content_object=updated_instance,
+            data_before=_db,
+            data_after=_da,
+        )
         detail_serializer = KPIAdminDetailSerializer(updated_instance)
         return Response(detail_serializer.data)
 
@@ -390,6 +420,14 @@ class KPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                     code="active_version_in_chain",
                 )
 
+        audit_log(
+            actor=request.user,
+            action="deleted",
+            module=AuditModuleChoices.KPI,
+            request=request,
+            content_object=instance,
+            data_before=build_audit_snapshot(instance),
+        )
         return super().destroy(request, *args, **kwargs)
 
 
@@ -447,9 +485,22 @@ class GovernorateKPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView)
             context={"request": request},
         )
         serializer.is_valid(raise_exception=True)
+        _snapshot_before = build_audit_snapshot(instance)
         updated_instance = serializer.save()
+        _db, _da = diff_snapshots(
+            _snapshot_before,
+            build_audit_snapshot(updated_instance),
+        )
 
-        # Use admin detail serializer for response
+        audit_log(
+            actor=request.user,
+            action="updated",
+            module=AuditModuleChoices.GOVERNORATE_KPI,
+            request=request,
+            content_object=updated_instance,
+            data_before=_db,
+            data_after=_da,
+        )
         detail_serializer = GovernorateKPIAdminDetailSerializer(updated_instance)
         return Response(detail_serializer.data)
 
@@ -478,8 +529,15 @@ class KPISubmitToWorkflowView(APIView):
         # Check object-level permissions (e.g., IsOwnerOrReadOnly)
         self.check_object_permissions(request, kpi)
 
-        # submit_content_to_workflow handles both initial submission and resubmission
-        submit_content_to_workflow(kpi, request.user)
+        submit_content_to_workflow(kpi, request.user, request=request)
+        audit_log(
+            actor=request.user,
+            action="submitted_to_workflow",
+            module=AuditModuleChoices.KPI,
+            request=request,
+            content_object=kpi,
+            data_after=build_audit_snapshot(kpi),
+        )
         return Response(
             {"detail": _("KPI submitted to workflow successfully.")},
             status=status.HTTP_201_CREATED,
@@ -516,8 +574,15 @@ class KPIWithTrendsSubmitToWorkflowView(APIView):
         # Check object-level permissions (e.g., IsOwnerOrReadOnly)
         self.check_object_permissions(request, kpi_with_trends)
 
-        # submit_content_to_workflow handles both initial submission and resubmission
-        submit_content_to_workflow(kpi_with_trends, request.user)
+        submit_content_to_workflow(kpi_with_trends, request.user, request=request)
+        audit_log(
+            actor=request.user,
+            action="submitted_to_workflow",
+            module=AuditModuleChoices.KPI_WITH_TRENDS,
+            request=request,
+            content_object=kpi_with_trends,
+            data_after=build_audit_snapshot(kpi_with_trends),
+        )
         return Response(
             {"detail": _("KPI With Trends submitted to workflow successfully.")},
             status=status.HTTP_201_CREATED,
@@ -951,7 +1016,14 @@ class KPIWithTrendsAdminListCreateView(ListCreateAPIView):
         serializer.is_valid(raise_exception=True)
         kpi_with_trends = serializer.save()
 
-        # Use admin detail serializer for response
+        audit_log(
+            actor=request.user,
+            action="created",
+            module=AuditModuleChoices.KPI_WITH_TRENDS,
+            request=request,
+            content_object=kpi_with_trends,
+            data_after=build_audit_snapshot(kpi_with_trends),
+        )
         detail_serializer = KPIWithTrendsDetailSerializer(kpi_with_trends)
         return Response(detail_serializer.data, status=status.HTTP_201_CREATED)
 
@@ -1068,9 +1140,22 @@ class KPIWithTrendsAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
             context={"request": request},
         )
         serializer.is_valid(raise_exception=True)
+        _snapshot_before = build_audit_snapshot(instance)
         updated_instance = serializer.save()
+        _db, _da = diff_snapshots(
+            _snapshot_before,
+            build_audit_snapshot(updated_instance),
+        )
 
-        # Use admin detail serializer for response
+        audit_log(
+            actor=request.user,
+            action="updated",
+            module=AuditModuleChoices.KPI_WITH_TRENDS,
+            request=request,
+            content_object=updated_instance,
+            data_before=_db,
+            data_after=_da,
+        )
         detail_serializer = KPIWithTrendsDetailSerializer(updated_instance)
         return Response(detail_serializer.data)
 
@@ -1120,6 +1205,14 @@ class KPIWithTrendsAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                     code="active_version_in_chain",
                 )
 
+        audit_log(
+            actor=request.user,
+            action="deleted",
+            module=AuditModuleChoices.KPI_WITH_TRENDS,
+            request=request,
+            content_object=instance,
+            data_before=build_audit_snapshot(instance),
+        )
         return super().destroy(request, *args, **kwargs)
 
 

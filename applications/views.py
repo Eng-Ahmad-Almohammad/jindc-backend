@@ -32,6 +32,9 @@ from applications.serializers import (
     ResearcherApplicationDetailSerializer,
     ServiceApplicationListSerializer,
 )
+from audit.diff import build_audit_snapshot, diff_snapshots
+from audit.models import AuditModuleChoices
+from audit.services import log as audit_log
 from identity.models import Role
 from identity.permissions import HasAccessContext, HasPermissionWithContext
 from workflow.services import submit_content_to_workflow
@@ -155,7 +158,15 @@ class ServiceApplicationListCreateView(ListCreateAPIView):
             )
             serializer.is_valid(raise_exception=True)
             application = serializer.save()
-            submit_content_to_workflow(application, request.user)
+            submit_content_to_workflow(application, request.user, request=request)
+            audit_log(
+                actor=request.user,
+                action="submitted",
+                module=AuditModuleChoices.REQUEST_DATA_APPLICATIONS,
+                request=request,
+                content_object=application,
+                data_after=build_audit_snapshot(application),
+            )
             detail_serializer = RequestDataApplicationDetailSerializer(application)
         else:
             if app_type and app_type != "researcher":
@@ -168,7 +179,15 @@ class ServiceApplicationListCreateView(ListCreateAPIView):
             )
             serializer.is_valid(raise_exception=True)
             application = serializer.save()
-            submit_content_to_workflow(application, request.user)
+            submit_content_to_workflow(application, request.user, request=request)
+            audit_log(
+                actor=request.user,
+                action="submitted",
+                module=AuditModuleChoices.RESEARCHER_APPLICATION,
+                request=request,
+                content_object=application,
+                data_after=build_audit_snapshot(application),
+            )
             detail_serializer = ResearcherApplicationDetailSerializer(application)
         return Response(detail_serializer.data, status=status.HTTP_201_CREATED)
 
@@ -275,6 +294,14 @@ class DirectorateListCreateView(ListCreateAPIView):
             },
         )
         directorate.roles.add(role)
+        audit_log(
+            actor=self.request.user,
+            action="created",
+            module=AuditModuleChoices.ORGANIZATION,
+            request=self.request,
+            content_object=directorate,
+            data_after=build_audit_snapshot(directorate),
+        )
 
     def get_permissions(self: "DirectorateListCreateView") -> list[BasePermission]:
         """GET requires read_directorate, POST requires write_directorate."""
@@ -310,6 +337,7 @@ class DirectorateDetailView(RetrieveUpdateAPIView):
         instance = serializer.instance
         old_name_en = instance.name_en
         old_is_active = instance.is_active
+        _snapshot_before = build_audit_snapshot(instance)
         super().perform_update(serializer)
         if old_is_active and not instance.is_active:
             instance.departments.update(is_active=False)
@@ -336,6 +364,16 @@ class DirectorateDetailView(RetrieveUpdateAPIView):
                     role.name = new_dept_role_name
                     role.save()
                     break
+        _db, _da = diff_snapshots(_snapshot_before, build_audit_snapshot(instance))
+        audit_log(
+            actor=self.request.user,
+            action="updated",
+            module=AuditModuleChoices.ORGANIZATION,
+            request=self.request,
+            content_object=instance,
+            data_before=_db,
+            data_after=_da,
+        )
 
     def get_permissions(self: "DirectorateDetailView") -> list[BasePermission]:
         """GET requires read_directorate, PUT/PATCH require write_directorate."""
@@ -378,6 +416,14 @@ class DepartmentListCreateView(ListCreateAPIView):
             },
         )
         department.roles.add(role)
+        audit_log(
+            actor=self.request.user,
+            action="created",
+            module=AuditModuleChoices.ORGANIZATION,
+            request=self.request,
+            content_object=department,
+            data_after=build_audit_snapshot(department),
+        )
 
     def get_permissions(self: "DepartmentListCreateView") -> list[BasePermission]:
         """GET requires read_department, POST requires write_department."""
@@ -406,6 +452,7 @@ class DepartmentDetailView(RetrieveUpdateAPIView):
         """Update department; if name_en changed, update the linked manager role name (includes directorate)."""
         instance = serializer.instance
         old_name_en = instance.name_en
+        _snapshot_before = build_audit_snapshot(instance)
         super().perform_update(serializer)
         new_name_en = instance.name_en
         if old_name_en != new_name_en:
@@ -417,6 +464,16 @@ class DepartmentDetailView(RetrieveUpdateAPIView):
                 role.name = new_role_name
                 role.save()
                 break
+        _db, _da = diff_snapshots(_snapshot_before, build_audit_snapshot(instance))
+        audit_log(
+            actor=self.request.user,
+            action="updated",
+            module=AuditModuleChoices.ORGANIZATION,
+            request=self.request,
+            content_object=instance,
+            data_before=_db,
+            data_after=_da,
+        )
 
     def get_permissions(self: "DepartmentDetailView") -> list[BasePermission]:
         """GET requires read_department, PUT/PATCH require write_department."""

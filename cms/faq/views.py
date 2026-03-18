@@ -4,6 +4,9 @@ from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveUpda
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.permissions import AllowAny, BasePermission
 
+from audit.diff import build_audit_snapshot, diff_snapshots
+from audit.models import AuditModuleChoices
+from audit.services import log as audit_log
 from cms.faq.models import FAQ
 from cms.faq.serializers import FAQAdminSerializer, FAQSerializer
 from identity.permissions import HasPermissionWithContext
@@ -40,6 +43,21 @@ class FAQAdminListCreateView(ListCreateAPIView):
         # GET doesn't require permission since public endpoints are open
         return []
 
+    def perform_create(
+        self: "FAQAdminListCreateView",
+        serializer: FAQAdminSerializer,
+    ) -> None:
+        """Create FAQ and log audit event."""
+        obj = serializer.save()
+        audit_log(
+            actor=self.request.user,
+            action="created",
+            module=AuditModuleChoices.FAQ,
+            request=self.request,
+            data_after=build_audit_snapshot(obj),
+            content_object=obj,
+        )
+
 
 class FAQAdminDetailView(RetrieveUpdateDestroyAPIView):
     """Admin retrieve/update/delete for a FAQ (for frontend admin UI)."""
@@ -58,3 +76,37 @@ class FAQAdminDetailView(RetrieveUpdateDestroyAPIView):
                 access_context="EMPLOYEE",
             ),
         ]
+
+    def perform_update(
+        self: "FAQAdminDetailView",
+        serializer: FAQAdminSerializer,
+    ) -> None:
+        """Update FAQ and log audit event."""
+        _snapshot_before = build_audit_snapshot(serializer.instance)
+        serializer.save()
+        _db, _da = diff_snapshots(
+            _snapshot_before,
+            build_audit_snapshot(serializer.instance),
+        )
+        audit_log(
+            actor=self.request.user,
+            action="updated",
+            module=AuditModuleChoices.FAQ,
+            request=self.request,
+            data_before=_db,
+            data_after=_da,
+            content_object=serializer.instance,
+        )
+
+    def perform_destroy(self: "FAQAdminDetailView", instance: FAQ) -> None:
+        """Delete FAQ and log audit event."""
+        _snapshot_before = build_audit_snapshot(instance)
+        audit_log(
+            actor=self.request.user,
+            action="deleted",
+            module=AuditModuleChoices.FAQ,
+            request=self.request,
+            data_before=_snapshot_before,
+            content_object=instance,
+        )
+        instance.delete()

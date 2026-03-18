@@ -14,6 +14,8 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from audit.models import AuditModuleChoices
+from audit.services import log as audit_log
 from identity.filters import PermissionFilter, RoleFilter, UserFilter
 from identity.models import Permission, Role, User
 from identity.permissions import HasPermissionWithContext, invalidate_user_permissions_cache
@@ -314,6 +316,14 @@ class UserRolesAssignmentView(APIView):
         # Invalidate user permissions cache
         invalidate_user_permissions_cache(user)
 
+        audit_log(
+            actor=request.user,
+            action="roles_assigned_to_user",
+            module=AuditModuleChoices.USERS,
+            request=request,
+            additional_data={"target_user_id": str(user_id)},
+        )
+
         return Response(
             result,
             status=status.HTTP_200_OK,
@@ -347,6 +357,14 @@ class BulkUserRoleAssignmentView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         result = serializer.save()
+
+        audit_log(
+            actor=request.user,
+            action="role_assigned_to_users",
+            module=AuditModuleChoices.USERS,
+            request=request,
+            additional_data={"role_id": request.data.get("role_id") or role_id},
+        )
 
         return Response(
             result,
@@ -398,6 +416,14 @@ class RolePermissionsAssignmentView(APIView):
         serializer.is_valid(raise_exception=True)
         result = serializer.save()
 
+        audit_log(
+            actor=request.user,
+            action="permissions_assigned_to_role",
+            module=AuditModuleChoices.ROLES,
+            request=request,
+            additional_data={"role_id": str(role_id)},
+        )
+
         return Response(
             result,
             status=status.HTTP_200_OK,
@@ -431,6 +457,16 @@ class PermissionRolesAssignmentView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         result = serializer.save()
+
+        audit_log(
+            actor=request.user,
+            action="permission_assigned_to_roles",
+            module=AuditModuleChoices.ROLES,
+            request=request,
+            additional_data={
+                "permission_id": request.data.get("permission_id") or permission_id,
+            },
+        )
 
         return Response(
             result,
