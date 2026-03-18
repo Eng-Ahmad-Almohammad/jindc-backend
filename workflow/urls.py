@@ -15,6 +15,8 @@ from workflow.views import (
     WorkflowAuditLogView,
     WorkflowClaimView,
     WorkflowDetailView,
+    WorkflowInstanceDetailView,
+    WorkflowInstanceListView,
     WorkflowListCreateView,
     WorkflowReviewDetailView,
     WorkflowReviewPoolView,
@@ -65,6 +67,17 @@ urlpatterns = [
         "mappings/<str:pk>/",
         ContentWorkflowMappingDetailView.as_view(),
         name="content-workflow-mapping-detail",
+    ),
+    # Workflow instances (permission-gated list + detail with audit)
+    path(
+        "instances/",
+        WorkflowInstanceListView.as_view(),
+        name="workflow-instance-list",
+    ),
+    path(
+        "instances/<str:pk>/",
+        WorkflowInstanceDetailView.as_view(),
+        name="workflow-instance-detail",
     ),
     # Workflow execution endpoints
     path(

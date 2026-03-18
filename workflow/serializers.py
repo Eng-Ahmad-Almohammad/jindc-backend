@@ -346,6 +346,7 @@ class WorkflowInstanceListSerializer(serializers.ModelSerializer):
     content_type_display = serializers.SerializerMethodField()
     content_name_en = serializers.SerializerMethodField()
     content_name_ar = serializers.SerializerMethodField()
+    application_number = serializers.SerializerMethodField()
 
     class Meta:
         """Meta options."""
@@ -356,6 +357,7 @@ class WorkflowInstanceListSerializer(serializers.ModelSerializer):
             "content_type",
             "content_type_display",
             "object_id",
+            "application_number",
             "content_name_en",
             "content_name_ar",
             "workflow",
@@ -409,6 +411,16 @@ class WorkflowInstanceListSerializer(serializers.ModelSerializer):
         if not content:
             return None
         return getattr(content, "name_ar", None)
+
+    def get_application_number(
+        self: "WorkflowInstanceListSerializer",
+        obj: WorkflowInstance,
+    ) -> str | None:
+        """Get application_number from content object if present."""
+        content = obj.content_object
+        if not content:
+            return None
+        return getattr(content, "application_number", None)
 
 
 class WorkflowInstanceSerializer(serializers.ModelSerializer):
@@ -621,6 +633,40 @@ class WorkflowAssignedDetailSerializer(WorkflowReviewDetailSerializer):
             many=True,
             context={"workflow_instance": obj},
         ).data
+
+
+class WorkflowAssignedDetailWithAuditSerializer(WorkflowReviewDetailSerializer):
+    """Workflow details with audit trail (no available_actions)."""
+
+    audit_logs = serializers.SerializerMethodField()
+
+    class Meta(WorkflowReviewDetailSerializer.Meta):
+        """Meta options."""
+
+        fields = WorkflowReviewDetailSerializer.Meta.fields + [
+            "audit_logs",
+        ]
+        read_only_fields = fields
+
+    def get_audit_logs(
+        self: "WorkflowAssignedDetailWithAuditSerializer",
+        obj: WorkflowInstance,
+    ) -> list[dict[str, Any]]:
+        """Return audit logs for this workflow instance (newest first)."""
+        logs = getattr(obj, "audit_logs", None)
+        qs = (
+            logs.all()
+            if logs is not None
+            else WorkflowAudit.objects.filter(workflow_instance=obj)
+        )
+        qs = qs.select_related(
+            "actor",
+            "action_execution",
+            "target_step",
+            "workflow_instance",
+            "workflow_instance__submitted_by",
+        ).prefetch_related("action_execution__next_step")
+        return WorkflowAuditLogSerializer(qs.order_by("-timestamp"), many=True).data
 
 
 class RequestDataOutputPayloadSerializer(serializers.Serializer):

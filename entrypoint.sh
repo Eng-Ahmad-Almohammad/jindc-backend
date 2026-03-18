@@ -11,6 +11,7 @@ python manage.py loaddata_safe backfill/main-page.json
 python manage.py loaddata_safe backfill/districts.json
 python manage.py loaddata_safe backfill/roles.json
 python manage.py loaddata_safe backfill/permissions.json
+python manage.py loaddata_safe backfill/role-permissions.json
 python manage.py loaddata_safe backfill/feedback-categories.json
 python manage.py loaddata_safe backfill/workflow.json
 python manage.py loaddata_safe backfill/content-workflow-mappings.json

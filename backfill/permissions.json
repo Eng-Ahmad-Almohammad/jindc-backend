@@ -440,5 +440,18 @@
       "group_name_en": "Departments",
       "group_name_ar": "الأقسام"
     }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000036",
+    "fields": {
+      "code": "workflow.workflowinstance.read_workflowinstance",
+      "description_en": "Permission to read/list workflow instances and view application details with audit trail (read-only)",
+      "description_ar": "صلاحية قراءة وعرض قائمة حالات سير العمل وتفاصيل الطلبات مع سجل التدقيق (للقراءة فقط)",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Workflow Instances",
+      "group_name_ar": "حالات سير العمل"
+    }
   }
 ]
