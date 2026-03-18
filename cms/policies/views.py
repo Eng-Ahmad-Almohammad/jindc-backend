@@ -7,6 +7,9 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from audit.diff import build_audit_snapshot, diff_snapshots
+from audit.models import AuditModuleChoices
+from audit.services import log as audit_log
 from cms.policies.models import PolicyPage
 from cms.policies.serializers import PolicyPageAdminSerializer, PolicyPageListSerializer, PolicyPageSerializer
 from identity.permissions import HasPermissionWithContext
@@ -71,6 +74,16 @@ class PolicyPageAdminListCreateView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         obj = serializer.save()
+
+        audit_log(
+            actor=request.user,
+            action="created",
+            module=AuditModuleChoices.POLICIES,
+            request=request,
+            data_after=build_audit_snapshot(obj),
+            content_object=obj,
+        )
+
         return Response(self.serializer_class(obj).data, status=status.HTTP_201_CREATED)
 
 
@@ -91,3 +104,40 @@ class PolicyPageAdminDetailView(RetrieveUpdateDestroyAPIView):
                 access_context="EMPLOYEE",
             ),
         ]
+
+    def perform_update(
+        self: "PolicyPageAdminDetailView",
+        serializer: PolicyPageAdminSerializer,
+    ) -> None:
+        """Update policy page and log audit event."""
+        _snapshot_before = build_audit_snapshot(serializer.instance)
+        serializer.save()
+        _db, _da = diff_snapshots(
+            _snapshot_before,
+            build_audit_snapshot(serializer.instance),
+        )
+        audit_log(
+            actor=self.request.user,
+            action="updated",
+            module=AuditModuleChoices.POLICIES,
+            request=self.request,
+            data_before=_db,
+            data_after=_da,
+            content_object=serializer.instance,
+        )
+
+    def perform_destroy(
+        self: "PolicyPageAdminDetailView",
+        instance: PolicyPage,
+    ) -> None:
+        """Delete policy page and log audit event."""
+        _snapshot_before = build_audit_snapshot(instance)
+        audit_log(
+            actor=self.request.user,
+            action="deleted",
+            module=AuditModuleChoices.POLICIES,
+            request=self.request,
+            data_before=_snapshot_before,
+            content_object=instance,
+        )
+        instance.delete()

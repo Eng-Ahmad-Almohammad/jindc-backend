@@ -18,6 +18,9 @@ from rest_framework.response import Response
 from rest_framework.serializers import Serializer
 from rest_framework.views import APIView
 
+from audit.diff import build_audit_snapshot, diff_snapshots
+from audit.models import AuditModuleChoices
+from audit.services import log as audit_log
 from content.models import ContentNode
 from identity.permissions import HasAccessContext, HasPermissionWithContext
 from workflow.models import WorkflowExecutionStatusChoices
@@ -490,6 +493,14 @@ class DatasetAdminListCreateView(ListCreateAPIView):
         )
         serializer.is_valid(raise_exception=True)
         dataset = serializer.save()
+        audit_log(
+            actor=request.user,
+            action="created",
+            module=AuditModuleChoices.DATASET,
+            request=request,
+            content_object=dataset,
+            data_after=build_audit_snapshot(dataset),
+        )
         response_serializer = DatasetDetailSerializer(dataset)
         headers = self.get_success_headers(response_serializer.data)
         return Response(
@@ -600,7 +611,21 @@ class DatasetAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
             context={"request": request},
         )
         serializer.is_valid(raise_exception=True)
+        _snapshot_before = build_audit_snapshot(instance)
         updated_instance = serializer.save()
+        _db, _da = diff_snapshots(
+            _snapshot_before,
+            build_audit_snapshot(updated_instance),
+        )
+        audit_log(
+            actor=request.user,
+            action="updated",
+            module=AuditModuleChoices.DATASET,
+            request=request,
+            content_object=updated_instance,
+            data_before=_db,
+            data_after=_da,
+        )
         detail_serializer = DatasetDetailSerializer(updated_instance)
         return Response(detail_serializer.data, status=status.HTTP_200_OK)
 
@@ -651,6 +676,14 @@ class DatasetAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                     code="active_version_in_chain",
                 )
 
+        audit_log(
+            actor=request.user,
+            action="deleted",
+            module=AuditModuleChoices.DATASET,
+            request=request,
+            content_object=instance,
+            data_before=build_audit_snapshot(instance),
+        )
         return super().destroy(request, *args, **kwargs)
 
 
@@ -674,7 +707,15 @@ class DatasetSubmitToWorkflowView(APIView):
         """Submit (or resubmit) dataset to workflow."""
         dataset = get_object_or_404(Dataset, id=id)
         self.check_object_permissions(request, dataset)
-        submit_content_to_workflow(dataset, request.user)
+        submit_content_to_workflow(dataset, request.user, request=request)
+        audit_log(
+            actor=request.user,
+            action="submitted_to_workflow",
+            module=AuditModuleChoices.DATASET,
+            request=request,
+            content_object=dataset,
+            data_after=build_audit_snapshot(dataset),
+        )
         return Response(
             {"detail": "Dataset submitted to workflow successfully."},
             status=status.HTTP_201_CREATED,
@@ -1008,6 +1049,14 @@ class DashboardAdminListCreateView(ListCreateAPIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
+        audit_log(
+            actor=request.user,
+            action="created",
+            module=AuditModuleChoices.DASHBOARD,
+            request=request,
+            content_object=dashboard,
+            data_after=build_audit_snapshot(dashboard),
+        )
         detail_serializer = DashboardDetailSerializer(dashboard)
         return Response(detail_serializer.data, status=status.HTTP_201_CREATED)
 
@@ -1216,7 +1265,21 @@ class DashboardAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
             context={"request": request},
         )
         serializer.is_valid(raise_exception=True)
+        _snapshot_before = build_audit_snapshot(instance)
         updated_instance = serializer.save()
+        _db, _da = diff_snapshots(
+            _snapshot_before,
+            build_audit_snapshot(updated_instance),
+        )
+        audit_log(
+            actor=request.user,
+            action="updated",
+            module=AuditModuleChoices.DASHBOARD,
+            request=request,
+            content_object=updated_instance,
+            data_before=_db,
+            data_after=_da,
+        )
         detail_serializer = DashboardDetailSerializer(updated_instance)
         return Response(detail_serializer.data)
 
@@ -1270,6 +1333,14 @@ class DashboardAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                     code="active_version_in_chain",
                 )
 
+        audit_log(
+            actor=request.user,
+            action="deleted",
+            module=AuditModuleChoices.DASHBOARD,
+            request=request,
+            content_object=instance,
+            data_before=build_audit_snapshot(instance),
+        )
         return super().destroy(request, *args, **kwargs)
 
 
@@ -1293,7 +1364,15 @@ class DashboardSubmitToWorkflowView(APIView):
         """Submit (or resubmit) dashboard to workflow."""
         dashboard = get_object_or_404(Dashboard, id=id)
         self.check_object_permissions(request, dashboard)
-        submit_content_to_workflow(dashboard, request.user)
+        submit_content_to_workflow(dashboard, request.user, request=request)
+        audit_log(
+            actor=request.user,
+            action="submitted_to_workflow",
+            module=AuditModuleChoices.DASHBOARD,
+            request=request,
+            content_object=dashboard,
+            data_after=build_audit_snapshot(dashboard),
+        )
         return Response(
             {"detail": "Dashboard submitted to workflow successfully."},
             status=status.HTTP_201_CREATED,
@@ -1443,6 +1522,14 @@ class DatasetConfigurationCreateView(APIView):
 
         # Create the configuration
         config = serializer.save()
+        audit_log(
+            actor=request.user,
+            action="created",
+            module=AuditModuleChoices.DATASET_CONFIGURATION,
+            request=request,
+            content_object=config,
+            data_after=build_audit_snapshot(config),
+        )
 
         # Return response with URL
         response_serializer = DatasetConfigurationDetailSerializer(config)

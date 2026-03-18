@@ -7,6 +7,9 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from audit.diff import build_audit_snapshot, diff_snapshots
+from audit.models import AuditModuleChoices
+from audit.services import log as audit_log
 from cms.right_to_access_information.models import RightToAccessInformation
 from cms.right_to_access_information.serializers import RightToAccessInformationSerializer
 from identity.permissions import HasPermissionWithContext
@@ -68,7 +71,23 @@ class RightToAccessInformationCreateUpdateView(APIView):
         )
 
         serializer.is_valid(raise_exception=True)
+        _snapshot_before = build_audit_snapshot(instance) if instance else {}
         serializer.save()
+        _saved = serializer.instance
+        if instance:
+            _db, _da = diff_snapshots(_snapshot_before, build_audit_snapshot(_saved))
+        else:
+            _db, _da = {}, build_audit_snapshot(_saved)
+
+        audit_log(
+            actor=request.user,
+            action="updated" if instance else "created",
+            module=AuditModuleChoices.RIGHT_TO_ACCESS_INFORMATION,
+            request=request,
+            data_before=_db,
+            data_after=_da,
+            content_object=_saved,
+        )
 
         if instance:
             return Response(serializer.data, status=status.HTTP_200_OK)

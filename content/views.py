@@ -16,6 +16,9 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from audit.diff import build_audit_snapshot, diff_snapshots
+from audit.models import AuditModuleChoices
+from audit.services import log as audit_log
 from identity.models import IdentityProviderAccount
 from identity.permissions import HasPermissionWithContext
 from superset_integration.models import Dashboard, Dataset
@@ -47,6 +50,12 @@ from .serializers import (
     TopicFollowListSerializer,
     TopicMetadataSerializer,
 )
+
+_NODE_TYPE_TO_AUDIT_MODULE = {
+    "topic": AuditModuleChoices.TOPIC,
+    "section": AuditModuleChoices.SECTION,
+    "folder": AuditModuleChoices.FOLDER,
+}
 
 
 class TopicViewSet(viewsets.ModelViewSet):
@@ -419,27 +428,33 @@ class ContentNodeAdminListCreateView(BaseContentNodeTypedView, ListCreateAPIView
         parent = serializer.validated_data.get("parent")
 
         if node_type == "topic":
-            serializer.save(type=node_type, parent=None)
-            return
-        if node_type == "section":
+            node = serializer.save(type=node_type, parent=None)
+        elif node_type == "section":
             if not parent or parent.type != "topic":
                 raise ValidationError(
                     {"parent": [_("Sections must have a topic parent.")]},
                     code="invalid_parent",
                 )
-            serializer.save(type=node_type, parent=parent)
-            return
-        if node_type == "folder":
+            node = serializer.save(type=node_type, parent=parent)
+        elif node_type == "folder":
             if not parent or parent.type != "section":
                 raise ValidationError(
                     {"parent": [_("Folders must have a section parent.")]},
                     code="invalid_parent",
                 )
-            serializer.save(type=node_type, parent=parent)
-            return
-        raise ValidationError(
-            {"type": [_("Invalid content node type.")]},
-            code="invalid_type",
+            node = serializer.save(type=node_type, parent=parent)
+        else:
+            raise ValidationError(
+                {"type": [_("Invalid content node type.")]},
+                code="invalid_type",
+            )
+        audit_log(
+            actor=self.request.user,
+            action="created",
+            module=_NODE_TYPE_TO_AUDIT_MODULE.get(node_type, AuditModuleChoices.TOPIC),
+            request=self.request,
+            content_object=node,
+            data_after=build_audit_snapshot(node),
         )
 
 
@@ -545,7 +560,24 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
             context={"request": request, "node_type": self.get_node_type()},
         )
         serializer.is_valid(raise_exception=True)
+        _snapshot_before = build_audit_snapshot(instance)
         updated_instance = serializer.save()
+        _db, _da = diff_snapshots(
+            _snapshot_before,
+            build_audit_snapshot(updated_instance),
+        )
+        audit_log(
+            actor=request.user,
+            action="updated",
+            module=_NODE_TYPE_TO_AUDIT_MODULE.get(
+                self.get_node_type(),
+                AuditModuleChoices.TOPIC,
+            ),
+            request=request,
+            content_object=updated_instance,
+            data_before=_db,
+            data_after=_da,
+        )
         detail_serializer = ContentNodeDetailSerializer(updated_instance)
         return Response(detail_serializer.data)
 
@@ -645,6 +677,18 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
         # Clean up GenericForeignKey relationships before deletion
         _cleanup_content_node_references_on_delete(instance)
 
+        audit_log(
+            actor=request.user,
+            action="deleted",
+            module=_NODE_TYPE_TO_AUDIT_MODULE.get(
+                instance.type,
+                AuditModuleChoices.TOPIC,
+            ),
+            request=request,
+            content_object=instance,
+            data_before=build_audit_snapshot(instance),
+        )
+
         return super().destroy(request, *args, **kwargs)
 
 
@@ -680,7 +724,18 @@ class ContentNodeSubmitToWorkflowView(BaseContentNodeTypedView, APIView):
             )
 
         self.check_object_permissions(request, node)
-        submit_content_to_workflow(node, request.user)
+        submit_content_to_workflow(node, request.user, request=request)
+        audit_log(
+            actor=request.user,
+            action="submitted_to_workflow",
+            module=_NODE_TYPE_TO_AUDIT_MODULE.get(
+                self.get_node_type(),
+                AuditModuleChoices.TOPIC,
+            ),
+            request=request,
+            content_object=node,
+            data_after=build_audit_snapshot(node),
+        )
         return Response(
             {"detail": _("Content node submitted to workflow successfully.")},
             status=status.HTTP_201_CREATED,

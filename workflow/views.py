@@ -374,7 +374,11 @@ class WorkflowClaimView(APIView):
         review_pool = get_review_pool(request.user)
         workflow_instance = get_object_or_404(review_pool, pk=pk)
 
-        updated_instance = claim_workflow_item(workflow_instance, request.user)
+        updated_instance = claim_workflow_item(
+            workflow_instance,
+            request.user,
+            request=request,
+        )
         return Response(
             WorkflowInstanceSerializer(updated_instance).data,
             status=status.HTTP_200_OK,
@@ -508,7 +512,11 @@ class WorkflowUnclaimView(APIView):
         assigned_qs = get_assigned_applications(request.user)
         workflow_instance = get_object_or_404(assigned_qs, pk=pk)
 
-        updated_instance = unclaim_workflow_item(workflow_instance, request.user)
+        updated_instance = unclaim_workflow_item(
+            workflow_instance,
+            request.user,
+            request=request,
+        )
         return Response(
             WorkflowInstanceSerializer(updated_instance).data,
             status=status.HTTP_200_OK,
@@ -548,6 +556,7 @@ class WorkflowActionView(APIView):
             request.user,
             serializer.validated_data.get("notes"),
             payload=payload or None,
+            request=request,
         )
         return Response(
             WorkflowInstanceSerializer(updated_instance).data,

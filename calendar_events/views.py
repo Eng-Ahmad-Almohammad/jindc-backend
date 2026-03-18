@@ -19,6 +19,9 @@ from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from audit.diff import build_audit_snapshot, diff_snapshots
+from audit.models import AuditModuleChoices
+from audit.services import log as audit_log
 from calendar_events.filters import CalendarEventFilter
 from calendar_events.models import CalendarEvent, CalendarEventReminder
 from calendar_events.serializers import (
@@ -269,6 +272,21 @@ class CalendarEventAdminListCreateView(ListCreateAPIView):
                 return self.get_paginated_response(serialized_data)
             return Response(serialized_data)
 
+    def perform_create(
+        self: "CalendarEventAdminListCreateView",
+        serializer: CalendarEventAdminSerializer,
+    ) -> None:
+        """Create calendar event and log audit."""
+        event = serializer.save()
+        audit_log(
+            actor=self.request.user,
+            action="created",
+            module=AuditModuleChoices.CALENDAR_EVENTS,
+            request=self.request,
+            data_after=build_audit_snapshot(event),
+            content_object=event,
+        )
+
     def get_permissions(
         self: "CalendarEventAdminListCreateView",
     ) -> List[BasePermission]:
@@ -325,6 +343,7 @@ class CalendarEventAdminDetailView(RetrieveUpdateDestroyAPIView):
         """Update calendar event and delete old image if image changed."""
         instance = self.get_object()
         old_image_path = instance.image.name if instance.image else None
+        _snapshot_before = build_audit_snapshot(instance)
 
         # Check if image is being updated (present in request data or files)
         is_updating_image = (
@@ -335,6 +354,18 @@ class CalendarEventAdminDetailView(RetrieveUpdateDestroyAPIView):
 
         # Perform the update
         response = super().update(request, *args, **kwargs)
+
+        instance.refresh_from_db()
+        _db, _da = diff_snapshots(_snapshot_before, build_audit_snapshot(instance))
+        audit_log(
+            actor=request.user,
+            action="updated",
+            module=AuditModuleChoices.CALENDAR_EVENTS,
+            request=request,
+            data_before=_db,
+            data_after=_da,
+            content_object=instance,
+        )
 
         # Only delete old image if a new image was provided and update was successful
         if is_updating_image and old_image_path:
@@ -356,6 +387,16 @@ class CalendarEventAdminDetailView(RetrieveUpdateDestroyAPIView):
         """Delete calendar event and delete associated image."""
         instance = self.get_object()
         image_path = instance.image.name if instance.image else None
+        _snapshot_before = build_audit_snapshot(instance)
+
+        audit_log(
+            actor=request.user,
+            action="deleted",
+            module=AuditModuleChoices.CALENDAR_EVENTS,
+            request=request,
+            data_before=_snapshot_before,
+            content_object=instance,
+        )
 
         # Perform the delete
         response = super().destroy(request, *args, **kwargs)

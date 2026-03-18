@@ -16,6 +16,9 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 
+from audit.diff import build_audit_snapshot, diff_snapshots
+from audit.models import AuditModuleChoices
+from audit.services import log as audit_log
 from cms.feedback.filters import FeedbackFilter
 from cms.feedback.models import Feedback, FeedbackCategory, FeedbackStatus
 from cms.feedback.serializers import (
@@ -99,6 +102,15 @@ class FeedbackPublicCreateView(CreateAPIView):
                 exc,
                 exc_info=True,
             )
+
+        audit_log(
+            actor=request.user,
+            action="created",
+            module=AuditModuleChoices.FEEDBACK,
+            request=request,
+            data_after=build_audit_snapshot(feedback),
+            content_object=feedback,
+        )
 
         # Use response serializer for output
         response_serializer = FeedbackPublicResponseSerializer(feedback)
@@ -332,6 +344,7 @@ class FeedbackReplyView(UpdateAPIView):
     ) -> Response:
         """Update feedback with reply and automatically close it."""
         instance = self.get_object()
+        _snapshot_before = build_audit_snapshot(instance)
 
         serializer = self.get_serializer(
             data=request.data,
@@ -363,6 +376,17 @@ class FeedbackReplyView(UpdateAPIView):
         # Only save to database if email was sent successfully
         # Save will automatically set replied_at if reply is set
         instance.save()
+
+        _db, _da = diff_snapshots(_snapshot_before, build_audit_snapshot(instance))
+        audit_log(
+            actor=request.user,
+            action="updated",
+            module=AuditModuleChoices.FEEDBACK,
+            request=request,
+            data_before=_db,
+            data_after=_da,
+            content_object=instance,
+        )
 
         # Return full feedback details
         detail_serializer = FeedbackAdminDetailSerializer(instance)

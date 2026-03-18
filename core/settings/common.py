@@ -82,6 +82,7 @@ INSTALLED_APPS = [
     "workflow",
     "notifications",
     "applications",
+    "audit",
 ]
 
 # Add storages only when MinIO is enabled (production/dev)
