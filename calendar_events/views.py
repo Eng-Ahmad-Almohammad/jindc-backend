@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any, Dict, List
 
-from django.db.models import QuerySet
+from django.db.models import Exists, OuterRef, QuerySet
 from django.http import HttpResponse
 from django.views import View
 from django_filters.rest_framework import DjangoFilterBackend
@@ -60,6 +60,18 @@ class CalendarEventListView(ListAPIView):
         "event_date",
         "-created_at",
     )
+
+    def get_queryset(self: "CalendarEventListView") -> QuerySet:
+        """Optionally annotate whether current user has reminders."""
+        qs = super().get_queryset()
+        user = getattr(self.request, "user", None)
+        if user and getattr(user, "is_authenticated", False):
+            reminder_exists = CalendarEventReminder.objects.filter(
+                user=user,
+                calendar_event_id=OuterRef("id"),
+            )
+            return qs.annotate(has_reminder=Exists(reminder_exists))
+        return qs
 
     def _generate_occurrences_list(
         self: "CalendarEventListView",
@@ -157,6 +169,18 @@ class CalendarEventDetailView(RetrieveAPIView):
     serializer_class = CalendarEventSerializer
     permission_classes = [AllowAny]
     queryset = CalendarEvent.objects.select_related("topic", "section")
+
+    def get_queryset(self: "CalendarEventDetailView") -> QuerySet:
+        """Optionally annotate whether current user has reminders."""
+        qs = super().get_queryset()
+        user = getattr(self.request, "user", None)
+        if user and getattr(user, "is_authenticated", False):
+            reminder_exists = CalendarEventReminder.objects.filter(
+                user=user,
+                calendar_event_id=OuterRef("id"),
+            )
+            return qs.annotate(has_reminder=Exists(reminder_exists))
+        return qs
 
 
 class CalendarEventAdminListCreateView(ListCreateAPIView):

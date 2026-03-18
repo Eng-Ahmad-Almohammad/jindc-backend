@@ -327,6 +327,7 @@ Retrieve all calendar events with optional recurrence expansion and filtering. W
 - `id`: String (ULID) - Unique identifier for the calendar event
 - `event_date`: String (ISO 8601 datetime) - Original event date/time when the event starts
 - `occurrence_date`: String (ISO 8601 datetime) - For recurring events with date range, this is the calculated occurrence date. For non-recurring events or when no date range is provided, this equals `event_date`
+- `is_reminder`: Boolean - `true` if the authenticated user has created a reminder for this calendar event, otherwise `false`. When not authenticated, this is `false`.
 - `name_ar`: String - Event name in Arabic (2-200 characters)
 - `name_en`: String - Event name in English (2-200 characters)
 - `topic`: Object - Related topic with `id`, `name_ar`, and `name_en`
