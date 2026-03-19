@@ -58,6 +58,9 @@ class NotificationType(models.TextChoices):
     CALENDAR_EVENT_REMINDER = "calendar_event_reminder", _(
         "Calendar Event Reminder",
     )
+    WORKFLOW_STEP_DEADLINE_EXCEEDED = "workflow_step_deadline_exceeded", _(
+        "Workflow Step Deadline Exceeded",
+    )
 
 
 class Notification(BaseModel):

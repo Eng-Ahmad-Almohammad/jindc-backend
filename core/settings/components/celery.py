@@ -87,8 +87,15 @@ CELERY_BEAT_SCHEDULE = {
     "send-calendar-event-reminders": {
         "task": "calendar_events.tasks.send_calendar_event_reminders",
         "schedule": crontab(
-            hour=12,
-            minute=38,
+            hour=8,
+            minute=0,
+        ),
+    },
+    "check-workflow-step-deadlines": {
+        "task": "workflow.tasks.check_workflow_step_deadlines",
+        "schedule": crontab(
+            hour=10,
+            minute=29,
         ),
     },
 }

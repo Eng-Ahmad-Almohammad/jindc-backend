@@ -466,5 +466,31 @@
       "group_name_en": "Audit Trail",
       "group_name_ar": "سجل التدقيق"
     }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000038",
+    "fields": {
+      "code": "workflow.workflowstepdeadlineconfig.write_workflowstepdeadlineconfig",
+      "description_en": "Permission to configure step deadline settings for workflows",
+      "description_ar": "صلاحية تهيئة إعدادات المهلة الزمنية لخطوات سير العمل",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Step Deadline Configuration",
+      "group_name_ar": "تهيئة المهلة الزمنية للخطوات"
+    }
+  },
+  {
+    "model": "identity.permission",
+    "pk": "01JDQKPERM000000000039",
+    "fields": {
+      "code": "workflow.workflow.read_workflow",
+      "description_en": "Permission to read/list workflows",
+      "description_ar": "صلاحية قراءة/عرض قائمة السير العمليات",
+      "created_at": "2025-12-17T12:00:00Z",
+      "updated_at": "2025-12-17T12:00:00Z",
+      "group_name_en": "Workflows",
+      "group_name_ar": "السير العمليات"
+    }
   }
 ]

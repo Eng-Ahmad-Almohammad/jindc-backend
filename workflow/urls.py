@@ -7,6 +7,8 @@ from workflow.views import (
     ActionListCreateView,
     ContentWorkflowMappingDetailView,
     ContentWorkflowMappingListCreateView,
+    StepDeadlineConfigDetailView,
+    StepDeadlineConfigListCreateView,
     StepDetailView,
     StepListCreateView,
     WorkflowActionView,
@@ -114,6 +116,17 @@ urlpatterns = [
         "assigned/<str:pk>/",
         WorkflowAssignedDetailView.as_view(),
         name="workflow-assigned-detail",
+    ),
+    # Step deadline configuration endpoints
+    path(
+        "step-deadline-config/",
+        StepDeadlineConfigListCreateView.as_view(),
+        name="step-deadline-config-list-create",
+    ),
+    path(
+        "step-deadline-config/<str:pk>/",
+        StepDeadlineConfigDetailView.as_view(),
+        name="step-deadline-config-detail",
     ),
     # Audit log endpoint
     path(
