@@ -101,9 +101,17 @@ Returns a paginated list of workflow instances for **Researcher Applications** a
     - `application_number`
     - `user.email`
     - `user.full_name`
+    - Request Data only: `details`
+    - Researcher only: `reason`
   - Example: `?search=2026030001`
   - Example: `?search=user@example.com`
   - Example: `?search=Ahmed`
+
+- `application_state` (String, optional)
+  - **`open`** — workflow still in progress: `draft`, `submitted`, `active`, or `paused`
+  - **`closed`** — terminal: `completed`, `rejected`, `cancelled`, `failed`, or `archived`
+  - Example: `?application_state=open`
+  - Example: `?application_state=closed`
 
 #### Response (200 OK)
 

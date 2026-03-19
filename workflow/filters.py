@@ -9,6 +9,7 @@ from workflow.models import (
     ContentTypeChoices,
     ContentWorkflowMapping,
     Step,
+    WorkflowExecutionStatusChoices,
     WorkflowInstance,
     WorkflowStepDeadlineConfig,
 )
@@ -328,11 +329,28 @@ class WorkflowAssignedFilter(WorkflowReviewPoolFilter):
         fields = ["content_type", "search", "submitted_by"]
 
 
+# Workflow instance list: "open" = still in progress; "closed" = terminal.
+_WORKFLOW_INSTANCE_OPEN_STATUSES = [
+    WorkflowExecutionStatusChoices.DRAFT,
+    WorkflowExecutionStatusChoices.SUBMITTED,
+    WorkflowExecutionStatusChoices.ACTIVE,
+    WorkflowExecutionStatusChoices.PAUSED,
+]
+_WORKFLOW_INSTANCE_CLOSED_STATUSES = [
+    WorkflowExecutionStatusChoices.COMPLETED,
+    WorkflowExecutionStatusChoices.REJECTED,
+    WorkflowExecutionStatusChoices.CANCELLED,
+    WorkflowExecutionStatusChoices.FAILED,
+    WorkflowExecutionStatusChoices.ARCHIVED,
+]
+
+
 class WorkflowInstanceListFilter(django_filters.FilterSet):
-    """Filters for workflow instances list (request-data applications only).
+    """Filters for workflow instances list (researcher + request-data applications).
 
     - submitted_by: Filter by submitter user ID (ULID).
-    - search: Search in application number, applicant email, and applicant full name.
+    - search: Search across both application types (number, user, researcher reason).
+    - application_state: ``open`` (in progress) or ``closed`` (terminal).
     """
 
     submitted_by = django_filters.CharFilter(
@@ -342,7 +360,19 @@ class WorkflowInstanceListFilter(django_filters.FilterSet):
     search = django_filters.CharFilter(
         method="filter_search",
         help_text=_(
-            "Search in application number, applicant email, and applicant full name",
+            "Search in application number, applicant email, full name, "
+            "request-data details text, and researcher reason text",
+        ),
+    )
+    application_state = django_filters.ChoiceFilter(
+        method="filter_application_state",
+        choices=[
+            ("open", _("Open (in progress)")),
+            ("closed", _("Closed (terminal)")),
+        ],
+        help_text=_(
+            "Filter by workflow phase: open = draft/submitted/active/paused; "
+            "closed = completed/rejected/cancelled/failed/archived",
         ),
     )
 
@@ -350,7 +380,23 @@ class WorkflowInstanceListFilter(django_filters.FilterSet):
         """Meta options."""
 
         model = WorkflowInstance
-        fields = ["submitted_by", "search"]
+        fields = ["submitted_by", "search", "application_state"]
+
+    def filter_application_state(
+        self: "WorkflowInstanceListFilter",
+        queryset: QuerySet[WorkflowInstance],
+        name: str,
+        value: str,
+    ) -> QuerySet[WorkflowInstance]:
+        """Restrict to open (in-flight) or closed (terminal) workflow instances."""
+        if not value:
+            return queryset
+        key = str(value).strip().lower()
+        if key == "open":
+            return queryset.filter(status__in=_WORKFLOW_INSTANCE_OPEN_STATUSES)
+        if key == "closed":
+            return queryset.filter(status__in=_WORKFLOW_INSTANCE_CLOSED_STATUSES)
+        return queryset
 
     def filter_search(
         self: "WorkflowInstanceListFilter",
@@ -358,7 +404,7 @@ class WorkflowInstanceListFilter(django_filters.FilterSet):
         name: str,
         value: str,
     ) -> QuerySet[WorkflowInstance]:
-        """Filter by application number, applicant email, or applicant full name."""
+        """Match Request Data or Researcher applications by common searchable fields."""
         if not value:
             return queryset
 
@@ -366,15 +412,39 @@ class WorkflowInstanceListFilter(django_filters.FilterSet):
         if not search_term:
             return queryset
 
-        from applications.models import RequestDataApplication
+        from django.contrib.contenttypes.models import ContentType
 
-        matching_ids = RequestDataApplication.objects.filter(
+        from applications.models import RequestDataApplication, ResearcherApplication
+
+        rda_ct = ContentType.objects.get_for_model(RequestDataApplication)
+        ra_ct = ContentType.objects.get_for_model(ResearcherApplication)
+
+        user_q = Q(user__email__icontains=search_term) | Q(
+            user__full_name__icontains=search_term
+        )
+        rda_ids = RequestDataApplication.objects.filter(
             Q(application_number__icontains=search_term)
-            | Q(user__email__icontains=search_term)
-            | Q(user__full_name__icontains=search_term),
+            | user_q
+            | Q(details__icontains=search_term),
         ).values_list("id", flat=True)
-        object_ids = [str(pk) for pk in matching_ids]
-        if not object_ids:
+        ra_ids = ResearcherApplication.objects.filter(
+            Q(application_number__icontains=search_term)
+            | user_q
+            | Q(reason__icontains=search_term),
+        ).values_list("id", flat=True)
+
+        rda_object_ids = [str(pk) for pk in rda_ids]
+        ra_object_ids = [str(pk) for pk in ra_ids]
+
+        q_parts: list[Q] = []
+        if rda_object_ids:
+            q_parts.append(Q(content_type=rda_ct, object_id__in=rda_object_ids))
+        if ra_object_ids:
+            q_parts.append(Q(content_type=ra_ct, object_id__in=ra_object_ids))
+        if not q_parts:
             return queryset.none()
 
-        return queryset.filter(object_id__in=object_ids)
+        combined = q_parts[0]
+        for part in q_parts[1:]:
+            combined |= part
+        return queryset.filter(combined)
