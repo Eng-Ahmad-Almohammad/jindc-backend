@@ -120,6 +120,7 @@ class ContentNodeListSerializer(serializers.ModelSerializer):
     children_count = serializers.SerializerMethodField()
     has_metadata = serializers.SerializerMethodField()
     topic_metadata = serializers.SerializerMethodField()
+    section_metadata = serializers.SerializerMethodField()
     status = serializers.SerializerMethodField()
     created_by = serializers.SerializerMethodField()
 
@@ -149,6 +150,7 @@ class ContentNodeListSerializer(serializers.ModelSerializer):
             "children_count",
             "has_metadata",
             "topic_metadata",
+            "section_metadata",
             "status",
             "created_by",
             "created_at",
@@ -175,6 +177,15 @@ class ContentNodeListSerializer(serializers.ModelSerializer):
         """Get topic metadata if node is a topic."""
         if obj.type == "topic" and hasattr(obj, "topic_meta"):
             return TopicMetadataListSerializer(obj.topic_meta).data
+        return None
+
+    def get_section_metadata(
+        self: "ContentNodeListSerializer",
+        obj: ContentNode,
+    ) -> dict | None:
+        """Get section metadata (including icon) if node is a section."""
+        if obj.type == "section" and hasattr(obj, "section_meta"):
+            return SectionMetadataListSerializer(obj.section_meta).data
         return None
 
     def get_status(self: "ContentNodeListSerializer", obj: ContentNode) -> str:

@@ -7,10 +7,6 @@ from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import serializers, status
-
-from audit.diff import build_audit_snapshot, diff_snapshots
-from audit.models import AuditModuleChoices
-from audit.services import log as audit_log
 from rest_framework.generics import (
     ListAPIView,
     ListCreateAPIView,
@@ -24,6 +20,9 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from audit.diff import build_audit_snapshot, diff_snapshots
+from audit.models import AuditModuleChoices
+from audit.services import log as audit_log
 from identity.permissions import HasAccessContext, HasPermissionWithContext
 from workflow.filters import (
     ActionFilter,
