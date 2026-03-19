@@ -1066,7 +1066,7 @@ class WorkflowStepDeadlineConfigSerializer(serializers.ModelSerializer):
         self: "WorkflowStepDeadlineConfigSerializer",
         attrs: dict,
     ) -> dict:
-        """Ensure the step belongs to the specified workflow."""
+        """Ensure the step belongs to the workflow and is unique per workflow."""
         workflow = attrs.get("workflow") or getattr(self.instance, "workflow", None)
         step = attrs.get("step") or getattr(self.instance, "step", None)
 
@@ -1074,4 +1074,21 @@ class WorkflowStepDeadlineConfigSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"step": _("The step must belong to the selected workflow.")},
             )
+
+        # Enforce at most one config per (workflow, step) at the API level
+        if workflow and step:
+            from workflow.models import WorkflowStepDeadlineConfig as WSDC
+
+            qs = WSDC.objects.filter(workflow=workflow, step=step)
+            if self.instance is not None:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError(
+                    {
+                        "step": _(
+                            "A deadline configuration already exists for this workflow step.",
+                        ),
+                    },
+                    code="invalid",
+                )
         return attrs

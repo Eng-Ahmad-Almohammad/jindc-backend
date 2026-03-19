@@ -94,8 +94,8 @@ CELERY_BEAT_SCHEDULE = {
     "check-workflow-step-deadlines": {
         "task": "workflow.tasks.check_workflow_step_deadlines",
         "schedule": crontab(
-            hour=10,
-            minute=29,
+            hour=8,
+            minute=0,
         ),
     },
 }
