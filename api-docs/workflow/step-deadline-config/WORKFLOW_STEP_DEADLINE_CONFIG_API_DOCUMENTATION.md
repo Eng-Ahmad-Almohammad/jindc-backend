@@ -102,6 +102,18 @@ Returns a **paginated** list of all deadline configurations, newest first (`-cre
   - Default: `0`
   - Must be non-negative integer (>= 0)
 
+#### Filter Parameters
+
+- `workflow` (String, ULID)
+  - Optional
+  - Filter configs by workflow ID
+  - Example: `?workflow=01JDQKWF000000000003`
+
+- `step` (String, ULID)
+  - Optional
+  - Filter configs by step ID
+  - Example: `?step=01JQSTEP00000000000001`
+
 **Example Requests:**
 
 ```text
@@ -182,7 +194,9 @@ Creates a new configuration. There can be **at most one** config per `(workflow,
 
 #### Uniqueness
 
-- Duplicate `(workflow, step)` returns an error (typically database integrity / validation) if a row already exists.
+- Duplicate `(workflow, step)` is rejected at the API layer:
+  - If any other config already exists for the same `workflow` and `step`, the request fails with a validation error on `step`.
+  - This applies to both **create** (POST) and **update** (PUT/PATCH) operations.
 
 **Response (201 Created):**
 

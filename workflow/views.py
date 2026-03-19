@@ -32,6 +32,7 @@ from workflow.filters import (
     WorkflowAssignedFilter,
     WorkflowInstanceListFilter,
     WorkflowReviewPoolFilter,
+    WorkflowStepDeadlineConfigFilter,
 )
 from workflow.models import (
     Action,
@@ -740,6 +741,8 @@ class StepDeadlineConfigListCreateView(ListCreateAPIView):
 
     serializer_class = WorkflowStepDeadlineConfigSerializer
     pagination_class = LimitOffsetPagination
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = WorkflowStepDeadlineConfigFilter
 
     def get_permissions(
         self: "StepDeadlineConfigListCreateView",

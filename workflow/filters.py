@@ -4,7 +4,14 @@ import django_filters
 from django.db.models import Q, QuerySet
 from django.utils.translation import gettext_lazy as _
 
-from workflow.models import Action, ContentTypeChoices, ContentWorkflowMapping, Step, WorkflowInstance
+from workflow.models import (
+    Action,
+    ContentTypeChoices,
+    ContentWorkflowMapping,
+    Step,
+    WorkflowInstance,
+    WorkflowStepDeadlineConfig,
+)
 
 
 class StepFilter(django_filters.FilterSet):
@@ -35,6 +42,21 @@ class ContentWorkflowMappingFilter(django_filters.FilterSet):
 
         model = ContentWorkflowMapping
         fields = ["workflow", "content_type"]
+
+
+class WorkflowStepDeadlineConfigFilter(django_filters.FilterSet):
+    """Filters for workflow step deadline configuration list endpoint.
+
+    Supported query params:
+    - workflow: ULID (optional) – filter by workflow ID
+    - step: ULID (optional) – filter by step ID
+    """
+
+    class Meta:
+        """Meta options."""
+
+        model = WorkflowStepDeadlineConfig
+        fields = ["workflow", "step"]
 
 
 class WorkflowReviewPoolFilter(django_filters.FilterSet):
