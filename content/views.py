@@ -166,6 +166,7 @@ class SectionViewSet(viewsets.ModelViewSet):
                 parent_id=topic_id,
             )
             .select_related("parent", "parent__topic_meta")
+            .prefetch_related("section_meta")
             .order_by("created_at")
         )
         # Filter for only published content

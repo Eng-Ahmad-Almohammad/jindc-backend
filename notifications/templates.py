@@ -114,6 +114,17 @@ def build_workflow_returned_notification(workflow_instance: Any) -> dict[str, st
     }
 
 
+def build_workflow_reopened_notification(workflow_instance: Any) -> dict[str, str]:
+    """Build notification content when an application is reopened for correction."""
+    labels = _workflow_labels(workflow_instance)
+    return {
+        "title_en": "Application reopened for correction",
+        "title_ar": "تم إعادة فتح الطلب للتصحيح",
+        "message_en": f"An application has been reopened for correction: {labels['en']}.",
+        "message_ar": f"تم إعادة فتح طلب للتصحيح: {labels['ar']}.",
+    }
+
+
 def build_workflow_status_change_notification(
     workflow_instance: Any,
     status_label: str,
@@ -291,6 +302,7 @@ def _build_workflow_notification(
         NotificationType.WORKFLOW_REJECTED: build_workflow_rejected_notification,
         NotificationType.WORKFLOW_CANCELLED: build_workflow_cancelled_notification,
         NotificationType.WORKFLOW_RETURNED: build_workflow_returned_notification,
+        NotificationType.WORKFLOW_REOPENED: build_workflow_reopened_notification,
     }
 
     builder = workflow_builders.get(notification_type)

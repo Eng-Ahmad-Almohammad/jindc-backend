@@ -39,6 +39,7 @@ class NotificationType(models.TextChoices):
     WORKFLOW_REJECTED = "workflow_rejected", _("Workflow Rejected")
     WORKFLOW_CANCELLED = "workflow_cancelled", _("Workflow Cancelled")
     WORKFLOW_RETURNED = "workflow_returned", _("Workflow Returned")
+    WORKFLOW_REOPENED = "workflow_reopened", _("Workflow Reopened")
     WORKFLOW_STATUS_CHANGE = "workflow_status_change", _("Workflow Status Change")
     FEEDBACK_RECEIVED = "feedback_received", _("Feedback Received")
     REGISTRATION_OTP = "registration_otp", _("Registration OTP")

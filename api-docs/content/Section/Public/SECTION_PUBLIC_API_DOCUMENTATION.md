@@ -94,7 +94,13 @@ None. This endpoint does not support filtering or pagination.
       },
       "children_count": 3,
       "has_metadata": true,
+      "topic_metadata": null,
+      "section_metadata": {
+        "id": "01JDQKSECMETA00000001",
+        "icon": "trending-up"
+      },
       "status": "completed",
+      "created_by": null,
       "created_at": "2024-01-01T00:00:00Z",
       "updated_at": "2024-01-01T00:00:00Z"
     }
@@ -117,7 +123,13 @@ None. This endpoint does not support filtering or pagination.
   - `name_ar`: String - Topic name in Arabic
 - `children_count`: Integer - Number of direct child folders
 - `has_metadata`: Boolean - Whether the section has associated metadata
+- `topic_metadata`: Always `null` for sections (topic metadata is only returned for topic nodes)
+- `section_metadata`: Object or `null` - Lightweight section metadata when present
+  - `id`: String (ULID) - Section metadata record ID
+  - `icon`: String - Lucide icon name (e.g. `"trending-up"`, `"home"`) for UI display
+  - If the section has no metadata row, this is `null` (and `has_metadata` is `false`)
 - `status`: String - Section workflow status (always `"completed"` for published sections)
+- `created_by`: Object or `null` - User who created the node (when available)
 - `created_at`: String - ISO 8601 datetime
 - `updated_at`: String - ISO 8601 datetime
 
@@ -282,7 +294,11 @@ fetch(`/api/v1/content/topics/${topicId}/sections/`, {
     if (data.success) {
       console.log("Sections:", data.data);
       data.data.forEach((section) => {
-        console.log(`Section: ${section.name_en} (${section.children_count} folders)`);
+        const icon = section.section_metadata?.icon ?? null;
+        console.log(
+          `Section: ${section.name_en} (${section.children_count} folders)`,
+          icon ? `icon=${icon}` : "",
+        );
       });
     } else {
       console.error("Error:", data.error);
@@ -407,7 +423,7 @@ fetch(`/api/v1/content/topics/${topicId}/sections/${sectionId}/`, {
 
 7. **Versioning**: The system uses versioning for content. Only the latest published version is returned, excluding older archived versions.
 
-8. **Metadata**: Section metadata is included when available. Metadata is optional and may be null.
+8. **Metadata**: Section metadata is included when available. On the **list** endpoint, `section_metadata` contains `{ id, icon }` when metadata exists (use `icon` for Lucide or similar UI). On **retrieve**, the detail serializer returns a fuller `section_metadata` object. Metadata is optional and may be `null`.
 
 9. **Hierarchy**: The `children_hierarchy` field contains nested folders, datasets, and dashboards for the section.
 
