@@ -41,6 +41,9 @@ class AuditModuleChoices(models.TextChoices):
     DATASET_CONFIGURATION = "dataset_configuration", _("Dataset Configuration")
     DASHBOARD = "dashboard", _("Dashboard")
     WORKFLOW_ACTIONS = "workflow_actions", _("Workflow actions")
+    WORKFLOW_STEP_DEADLINE_CONFIG = "workflow_step_deadline_config", _(
+        "Workflow step deadline configuration",
+    )
 
 
 class AuditLog(BaseModel):
