@@ -2063,3 +2063,205 @@ def _publish_request_data_output(application: Any) -> None:
         application=application,
         is_published=False,
     ).update(is_published=True)
+
+
+# ---------------------------------------------------------------------------
+# Reopen application workflow for correction
+# ---------------------------------------------------------------------------
+
+_ALLOWED_REOPEN_CONTENT_TYPES = frozenset(
+    {"researcherapplication", "requestdataapplication"},
+)
+
+
+def _undo_application_approval_side_effects(content_object: Any) -> None:
+    """Reverse side effects applied when an application was approved.
+
+    - ResearcherApplication: delete the RESEARCHER PublicCapability row.
+    - RequestDataApplication: unpublish all outputs.
+    """
+    from applications.models import RequestDataApplication, RequestDataApplicationOutput, ResearcherApplication
+    from identity.models import PublicCapabilitiesChoices, PublicCapability
+
+    if isinstance(content_object, ResearcherApplication):
+        PublicCapability.objects.filter(
+            user=content_object.user,
+            capability_code=PublicCapabilitiesChoices.RESEARCHER,
+        ).delete()
+
+    elif isinstance(content_object, RequestDataApplication):
+        RequestDataApplicationOutput.objects.filter(
+            application=content_object,
+            is_published=True,
+        ).update(is_published=False)
+
+
+@transaction.atomic
+def reopen_application_workflow(
+    workflow_instance: WorkflowInstance,
+    target_step_execution_id: str,
+    user: Any,
+    *,
+    notes: str = "",
+    request: Any | None = None,
+) -> WorkflowInstance:
+    """Reopen a terminal application workflow to a chosen review step.
+
+    Only allowed for researcher / request-data applications whose
+    workflow instance is in a terminal state (COMPLETED or REJECTED).
+    The instance is returned to the review pool (unassigned) with the
+    chosen step set to IN_PROGRESS.
+    """
+    from applications.models import RequestDataApplication, ResearcherApplication
+
+    # --- guard: terminal status only ---
+    if workflow_instance.status not in (
+        WorkflowExecutionStatusChoices.COMPLETED,
+        WorkflowExecutionStatusChoices.REJECTED,
+    ):
+        raise ValidationError(
+            _("Only completed or rejected workflows can be reopened."),
+            code="invalid_status_for_reopen",
+        )
+
+    # --- guard: applications only ---
+    content_object = workflow_instance.content_object
+    if not isinstance(content_object, (ResearcherApplication, RequestDataApplication)):
+        raise ValidationError(
+            _("Reopen is only supported for application workflows."),
+            code="content_type_not_supported",
+        )
+
+    # --- guard: validate target step ---
+    try:
+        target_step = StepExecution.objects.get(
+            id=target_step_execution_id,
+            workflow_instance=workflow_instance,
+        )
+    except StepExecution.DoesNotExist:
+        raise ValidationError(
+            _("Target step execution not found for this workflow instance."),
+            code="target_step_not_found",
+        )
+
+    if target_step.is_submitter_step:
+        raise ValidationError(
+            _("Cannot reopen to the submitter step."),
+            code="submitter_step_not_allowed",
+        )
+
+    previous_status = workflow_instance.status
+
+    # --- undo approval side effects when reopening from COMPLETED ---
+    if previous_status == WorkflowExecutionStatusChoices.COMPLETED:
+        _undo_application_approval_side_effects(content_object)
+        workflow_instance.completed_at = None
+        workflow_instance.published_at = None
+
+    elif previous_status == WorkflowExecutionStatusChoices.REJECTED:
+        workflow_instance.completed_at = None
+
+    # --- reset target step to IN_PROGRESS ---
+    target_step.status = StepExecutionStatusChoices.IN_PROGRESS
+    target_step.started_at = timezone.now()
+    target_step.completed_at = None
+    target_step.assigned_to = None
+    target_step.notes = ""
+    target_step.error_message = ""
+    target_step.save()
+
+    # --- reset downstream steps (higher step_order, non-submitter) to PENDING ---
+    StepExecution.objects.filter(
+        workflow_instance=workflow_instance,
+        step_order__gt=target_step.step_order,
+        is_submitter_step=False,
+    ).update(
+        status=StepExecutionStatusChoices.PENDING,
+        started_at=None,
+        completed_at=None,
+        assigned_to=None,
+        notes="",
+        error_message="",
+    )
+
+    # --- update workflow instance: back in the pool ---
+    workflow_instance.current_step = target_step
+    workflow_instance.status = WorkflowExecutionStatusChoices.ACTIVE
+    workflow_instance.reset_assignment()
+    workflow_instance.save()
+
+    # --- WorkflowAudit ---
+    WorkflowAudit.objects.create(
+        workflow_instance=workflow_instance,
+        action_type=ActionAuditTypeChoices.WORKFLOW_REOPENED,
+        actor=user,
+        target_step=target_step,
+        data_before={"status": previous_status},
+        data_after={"status": WorkflowExecutionStatusChoices.ACTIVE},
+        additional_data={
+            "target_step_execution_id": str(target_step.id),
+            "target_step_name_en": target_step.step_name_en,
+        },
+        notes=notes,
+    )
+
+    # --- Centralized AuditLog ---
+    audit_log(
+        actor=user,
+        action="workflow_reopened",
+        module=_resolve_audit_module(content_object),
+        request=request,
+        content_object=content_object,
+        data_before={"workflow_status": previous_status},
+        data_after={"workflow_status": WorkflowExecutionStatusChoices.ACTIVE},
+        additional_data={
+            "workflow_instance_id": str(workflow_instance.id),
+            "target_step_execution_id": str(target_step.id),
+            "target_step_name_en": target_step.step_name_en,
+            "note": notes,
+        },
+    )
+
+    # --- Notify reviewers with the target step's role ---
+    if target_step.role:
+        users_with_role = User.objects.filter(
+            user_roles__role=target_step.role,
+            is_active=True,
+        ).distinct()
+        _create_workflow_notification(
+            users=list(users_with_role),
+            notification_type=NotificationType.WORKFLOW_REOPENED,
+            workflow_instance=workflow_instance,
+            metadata={
+                "workflow_status": workflow_instance.status,
+                "target_step_name_en": target_step.step_name_en,
+                "note": notes,
+            },
+        )
+
+    # --- Optionally notify the original submitter ---
+    if workflow_instance.submitted_by:
+        _create_workflow_notification(
+            user=workflow_instance.submitted_by,
+            notification_type=NotificationType.WORKFLOW_REOPENED,
+            workflow_instance=workflow_instance,
+            metadata={
+                "workflow_status": workflow_instance.status,
+                "note": notes,
+            },
+        )
+
+    return workflow_instance
+
+
+def get_reopen_target_steps(
+    workflow_instance: WorkflowInstance,
+) -> models.QuerySet[StepExecution]:
+    """Return eligible StepExecution rows an operator can reopen to.
+
+    Excludes the synthetic submitter step.
+    """
+    return StepExecution.objects.filter(
+        workflow_instance=workflow_instance,
+        is_submitter_step=False,
+    ).order_by("step_order")

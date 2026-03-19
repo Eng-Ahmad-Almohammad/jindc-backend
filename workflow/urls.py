@@ -20,6 +20,8 @@ from workflow.views import (
     WorkflowInstanceDetailView,
     WorkflowInstanceListView,
     WorkflowListCreateView,
+    WorkflowReopenTargetsView,
+    WorkflowReopenView,
     WorkflowReviewDetailView,
     WorkflowReviewPoolView,
     WorkflowUnclaimView,
@@ -75,6 +77,17 @@ urlpatterns = [
         "instances/",
         WorkflowInstanceListView.as_view(),
         name="workflow-instance-list",
+    ),
+    # Reopen for correction endpoints (before the catch-all detail view)
+    path(
+        "instances/<str:pk>/reopen-targets/",
+        WorkflowReopenTargetsView.as_view(),
+        name="workflow-instance-reopen-targets",
+    ),
+    path(
+        "instances/<str:pk>/reopen/",
+        WorkflowReopenView.as_view(),
+        name="workflow-instance-reopen",
     ),
     path(
         "instances/<str:pk>/",

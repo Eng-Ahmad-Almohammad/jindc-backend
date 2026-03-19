@@ -47,6 +47,7 @@ from workflow.models import (
 from workflow.serializers import (
     ActionSerializer,
     ContentWorkflowMappingSerializer,
+    ReopenTargetStepSerializer,
     StepSerializer,
     WorkflowActionSerializer,
     WorkflowAssignedDetailSerializer,
@@ -54,6 +55,7 @@ from workflow.serializers import (
     WorkflowAuditLogSerializer,
     WorkflowInstanceListSerializer,
     WorkflowInstanceSerializer,
+    WorkflowReopenSerializer,
     WorkflowReviewDetailSerializer,
     WorkflowSerializer,
     WorkflowStepDeadlineConfigSerializer,
@@ -61,7 +63,9 @@ from workflow.serializers import (
 from workflow.services import (
     claim_workflow_item,
     get_assigned_applications,
+    get_reopen_target_steps,
     get_review_pool,
+    reopen_application_workflow,
     take_workflow_action,
     unclaim_workflow_item,
 )
@@ -484,7 +488,7 @@ class WorkflowAssignedDetailView(RetrieveAPIView):
 
 
 class WorkflowInstanceListView(ListAPIView):
-    """List workflow instances (general, permission-gated).
+    """List application workflow instances (researcher + request-data).
 
     Requires EMPLOYEE context and workflow.workflowinstance.read_workflowinstance.
     Returns same list shape as review-pool (content_type_display, content_name_*, etc.).
@@ -505,12 +509,15 @@ class WorkflowInstanceListView(ListAPIView):
         ]
 
     def get_queryset(self: "WorkflowInstanceListView") -> Any:
-        """Return request-data application workflow instances only."""
-        from applications.models import RequestDataApplication  # Local import to avoid cycles
+        """Return application workflow instances (researcher + request-data)."""
+        from applications.models import RequestDataApplication, ResearcherApplication
 
-        request_data_ct = ContentType.objects.get_for_model(RequestDataApplication)
+        app_cts = ContentType.objects.get_for_models(
+            RequestDataApplication,
+            ResearcherApplication,
+        ).values()
         return (
-            WorkflowInstance.objects.filter(content_type=request_data_ct)
+            WorkflowInstance.objects.filter(content_type__in=app_cts)
             .select_related(
                 "workflow",
                 "current_step",
@@ -522,7 +529,7 @@ class WorkflowInstanceListView(ListAPIView):
 
 
 class WorkflowInstanceDetailView(RetrieveAPIView):
-    """Get workflow instance detail with audit trail (general, permission-gated).
+    """Get application workflow instance detail with audit trail (researcher + request-data).
 
     Same response shape as review-pool detail / assigned detail: content_object_detail,
     workflow info, notes, available_actions, plus audit_logs.
@@ -541,12 +548,15 @@ class WorkflowInstanceDetailView(RetrieveAPIView):
         ]
 
     def get_queryset(self: "WorkflowInstanceDetailView") -> Any:
-        """Return request-data application workflow instances only."""
-        from applications.models import RequestDataApplication  # Local import to avoid cycles
+        """Return application workflow instances (researcher + request-data)."""
+        from applications.models import RequestDataApplication, ResearcherApplication
 
-        request_data_ct = ContentType.objects.get_for_model(RequestDataApplication)
+        app_cts = ContentType.objects.get_for_models(
+            RequestDataApplication,
+            ResearcherApplication,
+        ).values()
         return (
-            WorkflowInstance.objects.filter(content_type=request_data_ct)
+            WorkflowInstance.objects.filter(content_type__in=app_cts)
             .select_related(
                 "workflow",
                 "current_step",
@@ -779,6 +789,40 @@ class StepDeadlineConfigListCreateView(ListCreateAPIView):
         )
 
 
+class WorkflowReopenTargetsView(APIView):
+    """List eligible StepExecution targets for reopening a workflow instance."""
+
+    def get_permissions(self: "WorkflowReopenTargetsView") -> list[BasePermission]:
+        """Require EMPLOYEE and reopen permission."""
+        return [
+            HasPermissionWithContext(
+                "workflow.workflowinstance.reopen_workflowinstance",
+                access_context="EMPLOYEE",
+            ),
+        ]
+
+    def get(
+        self: "WorkflowReopenTargetsView",
+        request: Request,
+        pk: str,
+    ) -> Response:
+        """Return eligible steps to reopen to."""
+        workflow_instance = get_object_or_404(WorkflowInstance, pk=pk)
+
+        if workflow_instance.status not in (
+            WorkflowExecutionStatusChoices.COMPLETED,
+            WorkflowExecutionStatusChoices.REJECTED,
+        ):
+            return Response(
+                {"detail": _("Only completed or rejected workflows can be reopened.")},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        steps = get_reopen_target_steps(workflow_instance)
+        serializer = ReopenTargetStepSerializer(steps, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
 class StepDeadlineConfigDetailView(RetrieveUpdateDestroyAPIView):
     """Retrieve, update, or delete a step deadline configuration.
 
@@ -850,3 +894,39 @@ class StepDeadlineConfigDetailView(RetrieveUpdateDestroyAPIView):
             data_before=snapshot_before,
         )
         return super().destroy(request, *args, **kwargs)
+
+
+class WorkflowReopenView(APIView):
+    """Reopen a terminal application workflow to a chosen review step."""
+
+    def get_permissions(self: "WorkflowReopenView") -> list[BasePermission]:
+        """Require EMPLOYEE and reopen permission."""
+        return [
+            HasPermissionWithContext(
+                "workflow.workflowinstance.reopen_workflowinstance",
+                access_context="EMPLOYEE",
+            ),
+        ]
+
+    def post(
+        self: "WorkflowReopenView",
+        request: Request,
+        pk: str,
+    ) -> Response:
+        """Reopen workflow instance to a chosen step."""
+        workflow_instance = get_object_or_404(WorkflowInstance, pk=pk)
+
+        serializer = WorkflowReopenSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        updated_instance = reopen_application_workflow(
+            workflow_instance,
+            serializer.validated_data["target_step_execution_id"],
+            request.user,
+            notes=serializer.validated_data.get("notes", ""),
+            request=request,
+        )
+        return Response(
+            WorkflowInstanceSerializer(updated_instance).data,
+            status=status.HTTP_200_OK,
+        )

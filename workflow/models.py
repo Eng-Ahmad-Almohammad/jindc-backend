@@ -514,6 +514,7 @@ class ActionAuditTypeChoices(models.TextChoices):
     RELEASED = "released", _("Released")
     NOTE_ADDED = "note_added", _("Note Added")
     RETURN_TO_SUBMITTER = "return_to_submitter", _("Return to Submitter")
+    WORKFLOW_REOPENED = "workflow_reopened", _("Workflow Reopened")
 
 
 class WorkflowAudit(BaseModel):

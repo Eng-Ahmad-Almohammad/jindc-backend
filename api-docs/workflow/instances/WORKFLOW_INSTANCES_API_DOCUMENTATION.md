@@ -1,6 +1,6 @@
-# Workflow Instances (Request Data) API Documentation
+# Workflow Instances (Applications) API Documentation
 
-This document describes the **Workflow Instances** API endpoints used to list and retrieve **Request Data Application** workflow instances, including the **audit trail**.
+This document describes the **Workflow Instances** API endpoints used to list and retrieve **Researcher Application** and **Request Data Application** workflow instances, including the **audit trail**.
 
 ---
 
@@ -66,21 +66,22 @@ Authorization: Bearer <access_token>
 
 ### Scope of Data
 
-These endpoints return **only** workflow instances whose content object is:
+These endpoints return **only** workflow instances whose content object is one of:
 
+- `applications.models.ResearcherApplication`
 - `applications.models.RequestDataApplication`
 
-Any other workflow instance content type is **not included** in the list endpoint and will return **404** on the detail endpoint.
+Any other workflow instance content type (e.g. KPI, Dataset, ContentNode) is **not included** in the list endpoint and will return **404** on the detail endpoint.
 
 ---
 
 ## Endpoints
 
-### 1) List Workflow Instances (Request Data)
+### 1) List Workflow Instances (Applications)
 
 **GET** `/instances/`
 
-Returns a paginated list of workflow instances for **Request Data Applications**, ordered by `-last_activity`.
+Returns a paginated list of workflow instances for **Researcher Applications** and **Request Data Applications**, ordered by `-last_activity`.
 
 #### Query Parameters
 
@@ -96,7 +97,7 @@ Returns a paginated list of workflow instances for **Request Data Applications**
   - Example: `?submitted_by=01JDQKUSR0000000001`
 
 - `search` (String)
-  - Case-insensitive partial match against the underlying Request Data Application:
+  - Case-insensitive partial match against the underlying application (Researcher or Request Data):
     - `application_number`
     - `user.email`
     - `user.full_name`
@@ -137,8 +138,9 @@ Returns a paginated list of workflow instances for **Request Data Applications**
 
 #### Field Notes
 
-- `application_number`: comes from `RequestDataApplication.application_number`
-- `content_name_en` / `content_name_ar`: for Request Data Applications these are typically `null` (the model does not have `name_en/name_ar`)
+- `content_type_display`: either `"researcherapplication"` or `"requestdataapplication"`
+- `application_number`: comes from the application model's `application_number` field
+- `content_name_en` / `content_name_ar`: typically `null` for applications (neither model has `name_en/name_ar`)
 
 #### Error Responses
 
@@ -259,4 +261,4 @@ Each entry in `audit_logs` follows the `WorkflowAuditLogSerializer` shape (see `
 - **403 Forbidden**: user lacks permission `workflow.workflowinstance.read_workflowinstance` or not in EMPLOYEE access context
 - **404 Not Found**:
   - workflow instance does not exist, or
-  - workflow instance exists but is not a Request Data Application instance (filtered out by endpoint scope)
+  - workflow instance exists but is not a Researcher or Request Data Application instance (filtered out by endpoint scope)

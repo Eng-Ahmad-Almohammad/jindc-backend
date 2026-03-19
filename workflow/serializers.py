@@ -12,6 +12,7 @@ from workflow.models import (
     ActionTypeChoices,
     ContentWorkflowMapping,
     Step,
+    StepExecution,
     Workflow,
     WorkflowAudit,
     WorkflowInstance,
@@ -1077,9 +1078,7 @@ class WorkflowStepDeadlineConfigSerializer(serializers.ModelSerializer):
 
         # Enforce at most one config per (workflow, step) at the API level
         if workflow and step:
-            from workflow.models import WorkflowStepDeadlineConfig as WSDC
-
-            qs = WSDC.objects.filter(workflow=workflow, step=step)
+            qs = WorkflowStepDeadlineConfig.objects.filter(workflow=workflow, step=step)
             if self.instance is not None:
                 qs = qs.exclude(pk=self.instance.pk)
             if qs.exists():
@@ -1092,3 +1091,35 @@ class WorkflowStepDeadlineConfigSerializer(serializers.ModelSerializer):
                     code="invalid",
                 )
         return attrs
+
+
+class ReopenTargetStepSerializer(serializers.ModelSerializer):
+    """Read-only serializer for eligible reopen target steps."""
+
+    class Meta:
+        """Meta options."""
+
+        model = StepExecution
+        fields = [
+            "id",
+            "step_name_en",
+            "step_name_ar",
+            "step_order",
+            "is_initial",
+            "status",
+        ]
+        read_only_fields = fields
+
+
+class WorkflowReopenSerializer(serializers.Serializer):
+    """Input serializer for the reopen-for-correction endpoint."""
+
+    target_step_execution_id = serializers.CharField(
+        help_text=_("StepExecution ID to reopen the workflow to."),
+    )
+    notes = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        default="",
+        help_text=_("Correction note visible on the frontend."),
+    )
