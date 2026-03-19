@@ -1,10 +1,46 @@
 """Utility functions for workflow app."""
 
+from datetime import date, datetime, timedelta
+
 from django.contrib.contenttypes.models import ContentType
 from django.db import models
 from django.db.models import Exists, OuterRef, QuerySet
 
 from workflow.models import ContentWorkflowMapping, Workflow, WorkflowExecutionStatusChoices, WorkflowInstance
+
+
+def business_days_between(
+    start: date | datetime,
+    end: date | datetime,
+    exclude_weekdays: tuple[int, ...] = (4, 5),
+) -> int:
+    """Count elapsed business days from *start* to *end* (date-only).
+
+    Counts each calendar day strictly after *start*'s date up to and including *end*'s
+    date that is not in *exclude_weekdays*. Same calendar day as *start* contributes 0.
+
+    Args:
+        start: Start date/datetime (time of day is ignored; only the date matters).
+        end: End date/datetime (inclusive date boundary).
+        exclude_weekdays: Weekday numbers to skip (0=Mon … 6=Sun).
+                          Default (4, 5) excludes Friday and Saturday.
+
+    Returns:
+        Non-negative count of business days elapsed for deadline checks.
+    """
+    start_date = start.date() if isinstance(start, datetime) else start
+    end_date = end.date() if isinstance(end, datetime) else end
+
+    if end_date <= start_date:
+        return 0
+
+    count = 0
+    current = start_date + timedelta(days=1)
+    while current <= end_date:
+        if current.weekday() not in exclude_weekdays:
+            count += 1
+        current += timedelta(days=1)
+    return count
 
 
 def _get_content_type_choice(model_class: type["models.Model"]) -> str | None:

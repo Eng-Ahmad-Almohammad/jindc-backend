@@ -652,3 +652,160 @@ class ContentWorkflowMapping(BaseModel):
         """Return string representation."""
         workflow_name = self.workflow.name_en if self.workflow else "No workflow"
         return f"{self.get_content_type_display()} → {workflow_name}"
+
+
+class WorkflowStepDeadlineConfig(BaseModel):
+    """Per-step deadline configuration (business days)."""
+
+    workflow = models.ForeignKey(
+        Workflow,
+        on_delete=models.CASCADE,
+        related_name="step_deadline_configs",
+    )
+    step = models.ForeignKey(
+        Step,
+        on_delete=models.CASCADE,
+        related_name="deadline_configs",
+    )
+    required_days = models.PositiveIntegerField(
+        help_text=_(
+            "Number of business days allowed for this step (excludes Fri/Sat).",
+        ),
+    )
+
+    class Meta:
+        """Meta options."""
+
+        db_table = "workflow_step_deadline_config"
+        verbose_name = _("Step Deadline Configuration")
+        verbose_name_plural = _("Step Deadline Configurations")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["workflow", "step"],
+                name="unique_deadline_config_per_step",
+            ),
+        ]
+
+    def __str__(self: "WorkflowStepDeadlineConfig") -> str:
+        """Return string representation."""
+        return f"{self.step} – {self.required_days} business days"
+
+
+class StepEscalationEvent(BaseModel):
+    """Immutable snapshot of an escalation event for dashboard analytics."""
+
+    step_execution = models.OneToOneField(
+        StepExecution,
+        on_delete=models.CASCADE,
+        related_name="escalation_event",
+    )
+    workflow_instance = models.ForeignKey(
+        WorkflowInstance,
+        on_delete=models.CASCADE,
+        related_name="escalation_events",
+    )
+    workflow = models.ForeignKey(
+        Workflow,
+        on_delete=models.CASCADE,
+        related_name="escalation_events",
+    )
+    step = models.ForeignKey(
+        Step,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="escalation_events",
+    )
+    role = models.ForeignKey(
+        Role,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="escalation_events",
+    )
+    role_name = models.CharField(
+        max_length=255,
+        help_text=_("Snapshot of role name at escalation time."),
+        null=True,
+        blank=True,
+    )
+    step_started_at = models.DateTimeField(
+        help_text=_("When the step execution started (snapshot)."),
+    )
+    required_days = models.PositiveIntegerField(
+        help_text=_("Configured deadline in business days (snapshot)."),
+    )
+    elapsed_business_days = models.PositiveIntegerField(
+        help_text=_("Business days elapsed at escalation time."),
+    )
+    overdue_by_days = models.PositiveIntegerField(
+        help_text=_("Business days overdue at escalation time."),
+    )
+    escalated_at = models.DateTimeField(
+        help_text=_("Timestamp when the escalation was triggered."),
+    )
+
+    class Meta:
+        """Meta options."""
+
+        db_table = "step_escalation_events"
+        verbose_name = _("Step Escalation Event")
+        verbose_name_plural = _("Step Escalation Events")
+        ordering = ["-escalated_at"]
+        indexes = [
+            models.Index(fields=["workflow", "escalated_at"]),
+            models.Index(fields=["workflow_instance", "escalated_at"]),
+            models.Index(fields=["step", "escalated_at"]),
+        ]
+
+    def __str__(self: "StepEscalationEvent") -> str:
+        """Return string representation."""
+        return (
+            f"Escalation for {self.workflow_instance_id} at step "
+            f"{self.step_id} – overdue by {self.overdue_by_days}d"
+        )
+
+
+class StepEscalationRecipient(BaseModel):
+    """Snapshot of an employee who was notified during an escalation."""
+
+    event = models.ForeignKey(
+        StepEscalationEvent,
+        on_delete=models.CASCADE,
+        related_name="recipients",
+    )
+    user = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="escalation_recipients",
+    )
+    user_email = models.CharField(
+        max_length=255,
+        help_text=_("Snapshot of recipient email at escalation time."),
+    )
+    user_full_name = models.CharField(
+        max_length=255,
+        help_text=_("Snapshot of recipient full name at escalation time."),
+    )
+
+    class Meta:
+        """Meta options."""
+
+        db_table = "step_escalation_recipients"
+        verbose_name = _("Step Escalation Recipient")
+        verbose_name_plural = _("Step Escalation Recipients")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["event", "user"],
+                name="unique_recipient_per_event",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["user", "event"]),
+        ]
+
+    def __str__(self: "StepEscalationRecipient") -> str:
+        """Return string representation."""
+        return f"{self.user_full_name} ({self.user_email}) – event {self.event_id}"

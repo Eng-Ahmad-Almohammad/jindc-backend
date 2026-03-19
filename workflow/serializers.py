@@ -15,6 +15,7 @@ from workflow.models import (
     Workflow,
     WorkflowAudit,
     WorkflowInstance,
+    WorkflowStepDeadlineConfig,
 )
 
 
@@ -1033,3 +1034,44 @@ class WorkflowAuditLogSerializer(serializers.ModelSerializer):
         if workflow_instance.submitted_by and obj.actor:
             return workflow_instance.submitted_by_id == obj.actor_id
         return False
+
+
+class WorkflowStepDeadlineConfigSerializer(serializers.ModelSerializer):
+    """Serializer for step deadline configuration."""
+
+    workflow_name_en = serializers.CharField(source="workflow.name_en", read_only=True)
+    workflow_name_ar = serializers.CharField(source="workflow.name_ar", read_only=True)
+    step_name_en = serializers.CharField(source="step.name_en", read_only=True)
+    step_name_ar = serializers.CharField(source="step.name_ar", read_only=True)
+
+    class Meta:
+        """Meta options."""
+
+        model = WorkflowStepDeadlineConfig
+        fields = [
+            "id",
+            "workflow",
+            "workflow_name_en",
+            "workflow_name_ar",
+            "step",
+            "step_name_en",
+            "step_name_ar",
+            "required_days",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+    def validate(
+        self: "WorkflowStepDeadlineConfigSerializer",
+        attrs: dict,
+    ) -> dict:
+        """Ensure the step belongs to the specified workflow."""
+        workflow = attrs.get("workflow") or getattr(self.instance, "workflow", None)
+        step = attrs.get("step") or getattr(self.instance, "step", None)
+
+        if workflow and step and step.workflow_id != workflow.id:
+            raise serializers.ValidationError(
+                {"step": _("The step must belong to the selected workflow.")},
+            )
+        return attrs

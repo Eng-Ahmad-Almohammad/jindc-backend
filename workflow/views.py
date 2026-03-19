@@ -37,6 +37,7 @@ from workflow.models import (
     WorkflowAudit,
     WorkflowExecutionStatusChoices,
     WorkflowInstance,
+    WorkflowStepDeadlineConfig,
 )
 from workflow.serializers import (
     ActionSerializer,
@@ -50,6 +51,7 @@ from workflow.serializers import (
     WorkflowInstanceSerializer,
     WorkflowReviewDetailSerializer,
     WorkflowSerializer,
+    WorkflowStepDeadlineConfigSerializer,
 )
 from workflow.services import (
     claim_workflow_item,
@@ -89,7 +91,14 @@ class WorkflowListCreateView(ListCreateAPIView):
 
     def get_permissions(self: "WorkflowListCreateView") -> list[BasePermission]:
         """Return permission instances - superuser only."""
-        return [IsSuperUser()]
+        if self.request.method == "POST":
+            return [IsSuperUser()]
+        return [
+            HasPermissionWithContext(
+                "workflow.workflow.read_workflow",
+                access_context="EMPLOYEE",
+            ),
+        ]
 
 
 class WorkflowDetailView(RetrieveUpdateDestroyAPIView):
@@ -105,6 +114,13 @@ class WorkflowDetailView(RetrieveUpdateDestroyAPIView):
 
     def get_permissions(self: "WorkflowDetailView") -> list[BasePermission]:
         """Return permission instances - superuser only."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "workflow.workflow.read_workflow",
+                    access_context="EMPLOYEE",
+                ),
+            ]
         return [IsSuperUser()]
 
     def destroy(
@@ -157,6 +173,13 @@ class StepListCreateView(ListCreateAPIView):
 
     def get_permissions(self: "StepListCreateView") -> list[BasePermission]:
         """Return permission instances - superuser only."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "workflow.workflow.read_workflow",
+                    access_context="EMPLOYEE",
+                ),
+            ]
         return [IsSuperUser()]
 
 
@@ -173,6 +196,13 @@ class StepDetailView(RetrieveUpdateDestroyAPIView):
 
     def get_permissions(self: "StepDetailView") -> list[BasePermission]:
         """Return permission instances - superuser only."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "workflow.workflow.read_workflow",
+                    access_context="EMPLOYEE",
+                ),
+            ]
         return [IsSuperUser()]
 
     def destroy(
@@ -215,6 +245,13 @@ class ActionListCreateView(ListCreateAPIView):
 
     def get_permissions(self: "ActionListCreateView") -> list[BasePermission]:
         """Return permission instances - superuser only."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "workflow.workflow.read_workflow",
+                    access_context="EMPLOYEE",
+                ),
+            ]
         return [IsSuperUser()]
 
 
@@ -231,6 +268,13 @@ class ActionDetailView(RetrieveUpdateDestroyAPIView):
 
     def get_permissions(self: "ActionDetailView") -> list[BasePermission]:
         """Return permission instances - superuser only."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "workflow.workflow.read_workflow",
+                    access_context="EMPLOYEE",
+                ),
+            ]
         return [IsSuperUser()]
 
 
@@ -250,6 +294,13 @@ class ContentWorkflowMappingListCreateView(ListAPIView):
         self: "ContentWorkflowMappingListCreateView",
     ) -> list[BasePermission]:
         """Return permission instances - superuser only."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "workflow.workflow.read_workflow",
+                    access_context="EMPLOYEE",
+                ),
+            ]
         return [IsSuperUser()]
 
 
@@ -267,6 +318,13 @@ class ContentWorkflowMappingDetailView(RetrieveUpdateAPIView):
         self: "ContentWorkflowMappingDetailView",
     ) -> list[BasePermission]:
         """Return permission instances - superuser only."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "workflow.workflow.read_workflow",
+                    access_context="EMPLOYEE",
+                ),
+            ]
         return [IsSuperUser()]
 
 
@@ -667,3 +725,61 @@ class WorkflowAuditLogView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class StepDeadlineConfigListCreateView(ListCreateAPIView):
+    """List and create step deadline configurations.
+
+    - GET  /step-deadline-config/ -> list all deadline configs
+    - POST /step-deadline-config/ -> create a new deadline config
+    """
+
+    serializer_class = WorkflowStepDeadlineConfigSerializer
+    pagination_class = LimitOffsetPagination
+
+    def get_permissions(
+        self: "StepDeadlineConfigListCreateView",
+    ) -> list[BasePermission]:
+        """Require EMPLOYEE + write_workflowstepdeadlineconfig permission."""
+        return [
+            HasPermissionWithContext(
+                "workflow.workflowstepdeadlineconfig.write_workflowstepdeadlineconfig",
+                access_context="EMPLOYEE",
+            ),
+        ]
+
+    def get_queryset(self: "StepDeadlineConfigListCreateView") -> Any:
+        """Return all deadline configs ordered by creation date."""
+        return (
+            WorkflowStepDeadlineConfig.objects.select_related("workflow", "step")
+            .all()
+            .order_by("-created_at")
+        )
+
+
+class StepDeadlineConfigDetailView(RetrieveUpdateDestroyAPIView):
+    """Retrieve, update, or delete a step deadline configuration.
+
+    - GET    /step-deadline-config/<pk>/ -> retrieve config
+    - PUT    /step-deadline-config/<pk>/ -> full update config
+    - PATCH  /step-deadline-config/<pk>/ -> partial update config
+    - DELETE /step-deadline-config/<pk>/ -> delete config
+    """
+
+    serializer_class = WorkflowStepDeadlineConfigSerializer
+
+    def get_permissions(self: "StepDeadlineConfigDetailView") -> list[BasePermission]:
+        """Require EMPLOYEE + write_workflowstepdeadlineconfig permission."""
+        return [
+            HasPermissionWithContext(
+                "workflow.workflowstepdeadlineconfig.write_workflowstepdeadlineconfig",
+                access_context="EMPLOYEE",
+            ),
+        ]
+
+    def get_queryset(self: "StepDeadlineConfigDetailView") -> Any:
+        """Return all deadline configs."""
+        return WorkflowStepDeadlineConfig.objects.select_related(
+            "workflow",
+            "step",
+        ).all()

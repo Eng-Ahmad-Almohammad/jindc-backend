@@ -501,6 +501,37 @@ def build_topic_updated_notification(
     }
 
 
+def build_step_deadline_exceeded_notification(
+    *,
+    workflow_name_en: str,
+    workflow_name_ar: str,
+    step_name_en: str,
+    step_name_ar: str,
+    required_days: int,
+    elapsed_days: int,
+    overdue_by: int,
+    application_number: str | None = None,
+) -> dict[str, str]:
+    """Build notification for a workflow step that has exceeded its deadline."""
+    app_ref_en = f" (#{application_number})" if application_number else ""
+    app_ref_ar = f" (#{application_number})" if application_number else ""
+
+    return {
+        "title_en": "Step deadline exceeded",
+        "title_ar": "تم تجاوز المهلة الزمنية للخطوة",
+        "message_en": (
+            f"Step '{step_name_en}' in workflow '{workflow_name_en}'{app_ref_en} "
+            f"has exceeded its deadline. Allowed: {required_days} business days, "
+            f"elapsed: {elapsed_days}, overdue by: {overdue_by} day(s)."
+        ),
+        "message_ar": (
+            f"خطوة '{step_name_ar}' في سير العمل '{workflow_name_ar}'{app_ref_ar} "
+            f"تجاوزت المهلة المحددة. المسموح: {required_days} أيام عمل، "
+            f"المنقضي: {elapsed_days}، التأخير: {overdue_by} يوم/أيام."
+        ),
+    }
+
+
 def build_calendar_event_reminder_notification(
     event: Any,
     occurrence_date: Any,
@@ -648,6 +679,19 @@ def build_notification_content(  # noqa: C901
             "message_en": "Content in a topic you follow has been updated.",
             "message_ar": "تم تحديث المحتوى في موضوع تتابعه.",
         }
+
+    # Handle step deadline exceeded
+    if notification_type == NotificationType.WORKFLOW_STEP_DEADLINE_EXCEEDED:
+        return build_step_deadline_exceeded_notification(
+            workflow_name_en=context.get("workflow_name_en", ""),
+            workflow_name_ar=context.get("workflow_name_ar", ""),
+            step_name_en=context.get("step_name_en", ""),
+            step_name_ar=context.get("step_name_ar", ""),
+            required_days=context.get("required_days", 0),
+            elapsed_days=context.get("elapsed_days", 0),
+            overdue_by=context.get("overdue_by", 0),
+            application_number=context.get("application_number"),
+        )
 
     # Handle OTP notifications (registration, login, password reset)
     if notification_type in {
