@@ -7,6 +7,10 @@ from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import serializers, status
+
+from audit.diff import build_audit_snapshot, diff_snapshots
+from audit.models import AuditModuleChoices
+from audit.services import log as audit_log
 from rest_framework.generics import (
     ListAPIView,
     ListCreateAPIView,
@@ -756,6 +760,21 @@ class StepDeadlineConfigListCreateView(ListCreateAPIView):
             .order_by("-created_at")
         )
 
+    def perform_create(
+        self: "StepDeadlineConfigListCreateView",
+        serializer: WorkflowStepDeadlineConfigSerializer,
+    ) -> None:
+        """Persist config and write centralized audit entry."""
+        instance = serializer.save()
+        audit_log(
+            actor=self.request.user,
+            action="created",
+            module=AuditModuleChoices.WORKFLOW_STEP_DEADLINE_CONFIG,
+            request=self.request,
+            content_object=instance,
+            data_after=build_audit_snapshot(instance),
+        )
+
 
 class StepDeadlineConfigDetailView(RetrieveUpdateDestroyAPIView):
     """Retrieve, update, or delete a step deadline configuration.
@@ -783,3 +802,48 @@ class StepDeadlineConfigDetailView(RetrieveUpdateDestroyAPIView):
             "workflow",
             "step",
         ).all()
+
+    def update(
+        self: "StepDeadlineConfigDetailView",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Update config and log field-level diff to centralized audit."""
+        instance = self.get_object()
+        snapshot_before = build_audit_snapshot(instance)
+        response = super().update(request, *args, **kwargs)
+        instance.refresh_from_db()
+        data_before, data_after = diff_snapshots(
+            snapshot_before,
+            build_audit_snapshot(instance),
+        )
+        audit_log(
+            actor=request.user,
+            action="updated",
+            module=AuditModuleChoices.WORKFLOW_STEP_DEADLINE_CONFIG,
+            request=request,
+            content_object=instance,
+            data_before=data_before,
+            data_after=data_after,
+        )
+        return response
+
+    def destroy(
+        self: "StepDeadlineConfigDetailView",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Delete config after recording audit snapshot."""
+        instance = self.get_object()
+        snapshot_before = build_audit_snapshot(instance)
+        audit_log(
+            actor=request.user,
+            action="deleted",
+            module=AuditModuleChoices.WORKFLOW_STEP_DEADLINE_CONFIG,
+            request=request,
+            content_object=instance,
+            data_before=snapshot_before,
+        )
+        return super().destroy(request, *args, **kwargs)
