@@ -76,7 +76,11 @@ def sample_notification(user: User) -> Notification:
 @pytest.fixture
 def workflow_role() -> Role:
     """Create a role for workflow steps."""
-    return Role.objects.create(name="Workflow Reviewer", description="Can review")
+    return Role.objects.create(
+        name="Workflow Reviewer",
+        name_ar="مراجع سير العمل",
+        description="Can review",
+    )
 
 
 @pytest.fixture

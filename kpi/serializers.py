@@ -13,7 +13,7 @@ from content.models import ContentNode, Governorate, MainPage
 from content.serializers import GovernorateSerializer
 from identity.models import User
 from kpi.models import KPI, GovernorateKPI, KPIPlacement, KPIRefreshPeriod, KPIWithTrends, KPIWithTrendsPlacement
-from kpi.utils import extract_kpi_value_from_chart
+from kpi.utils import extract_kpi_value_from_chart, extract_trend_data_from_chart, update_kpi_with_trends_cache
 from superset_integration.superset_client import SupersetClientManager
 from workflow.models import WorkflowExecutionStatusChoices
 
@@ -1642,7 +1642,7 @@ class KPIWithTrendsCreateUpdateSerializer(serializers.ModelSerializer):
         self: "KPIWithTrendsCreateUpdateSerializer",
         validated_data: dict,
     ) -> KPIWithTrends:
-        """Create KPI With Trends and its placements atomically."""
+        """Create KPI With Trends, placements, and initialize cache data."""
         # Extract placements data
         placements_data = validated_data.pop("placements", [])
 
@@ -1653,6 +1653,20 @@ class KPIWithTrendsCreateUpdateSerializer(serializers.ModelSerializer):
 
         # Create the KPI With Trends
         kpi_with_trends = KPIWithTrends.objects.create(**validated_data)
+
+        # Initialize cache with fresh trend data from Superset if available.
+        try:
+            trend_data = extract_trend_data_from_chart(
+                kpi_with_trends.superset_chart_id,
+            )
+            if trend_data:
+                update_kpi_with_trends_cache(kpi_with_trends, trend_data)
+        except Exception as exc:
+            logger.warning(
+                "Failed to initialize trend cache for KPI With Trends %s: %s",
+                kpi_with_trends.id,
+                exc,
+            )
 
         # Create all placements
         for placement_data in placements_data:

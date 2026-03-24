@@ -4,6 +4,7 @@
     "pk": "01JDQKROLE000000000002",
     "fields": {
       "name": "admin",
+      "name_ar": "مدير النظام",
       "description": "Administrator role with full system access and content management permissions",
       "is_protected": true,
       "is_active": true,
@@ -16,6 +17,7 @@
     "pk": "01JDQKROLE000000000003",
     "fields": {
       "name": "Directorate Manager",
+      "name_ar": "مدير المديرية",
       "description": "Directorate Manager role with management and oversight permissions",
       "is_protected": true,
       "is_active": true,
@@ -28,6 +30,7 @@
     "pk": "01JDQKROLE000000000004",
     "fields": {
       "name": "Quality Officer",
+      "name_ar": "ضابط الجودة",
       "description": "Quality Officer role with quality assurance and review permissions",
       "is_protected": true,
       "is_active": true,
@@ -40,6 +43,7 @@
     "pk": "01JDQKROLE000000000005",
     "fields": {
       "name": "Technical Assistant",
+      "name_ar": "مساعد فني",
       "description": "Technical Assistant role with technical support and assistance permissions",
       "is_protected": true,
       "is_active": true,
@@ -52,6 +56,7 @@
     "pk": "01JDQKROLE000000000006",
     "fields": {
       "name": "Receptionist Employee",
+      "name_ar": "موظف القبول",
       "description": "موظف القبول - Receptionist Employee role for reviewing and processing service applications",
       "is_protected": true,
       "is_active": true,
@@ -64,6 +69,7 @@
     "pk": "01JDQKROLE000000000007",
     "fields": {
       "name": "Receptionist Manager Employee",
+      "name_ar": "مدير موظفي القبول",
       "description": "مدير القبول - Receptionist Manager Employee role for final review and approval of service applications",
       "is_protected": true,
       "is_active": true,
@@ -76,6 +82,7 @@
     "pk": "01JDQKROLE000000000008",
     "fields": {
       "name": "Public Service",
+      "name_ar": "خدمة الجمهور",
       "description": "خدمة الجمهور - Public Service role (read-only access to workflow instance details and audit trail)",
       "is_protected": true,
       "is_active": true,
@@ -88,6 +95,7 @@
     "pk": "01JDQKROLE000000000009",
     "fields": {
       "name": "Head of Diwan",
+      "name_ar": "رئيس الديوان",
       "description": "رئيس الديوان - Head of Diwan role (read-only access to workflow instance details and audit trail)",
       "is_protected": true,
       "is_active": true,
@@ -100,6 +108,7 @@
     "pk": "01JDQKROLE000000000010",
     "fields": {
       "name": "Head of Public Relations Department",
+      "name_ar": "رئيس قسم العلاقات العامة",
       "description": "رئيس قسم العلاقات العامة - Head of Public Relations Department role (read-only access to workflow instance details and audit trail)",
       "is_protected": true,
       "is_active": true,

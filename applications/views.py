@@ -42,11 +42,16 @@ from workflow.services import submit_content_to_workflow
 # Role.name max_length=500; reserve space for "Directorate Manager of " / "Department Manager of "
 _MANAGER_ROLE_PREFIX_LEN = 24  # "Directorate Manager of "
 _MANAGER_ROLE_NAME_MAX = 500
+_MANAGER_ROLE_PREFIX_AR = "مدير مديرية "
+_MANAGER_ROLE_PREFIX_AR_LEN = 11
 
 # Department manager role: "Department Manager of {dept_name} ({dir_name})" (max 500 chars)
 _DEPT_MANAGER_PREFIX = "Department Manager of "  # 22 chars
 _DEPT_MANAGER_DEPT_NAME_MAX = 240
 _DEPT_MANAGER_DIR_NAME_MAX = 235  # 22 + 240 + " (" (2) + 235 + ")" (1) = 500
+_DEPT_MANAGER_PREFIX_AR = "مدير قسم "
+_DEPT_MANAGER_DEPT_NAME_AR_MAX = 220
+_DEPT_MANAGER_DIR_NAME_AR_MAX = 268  # 8 + 220 + " (" (2) + 268 + ")" (1) = 499
 
 
 def _department_manager_role_name(
@@ -57,6 +62,22 @@ def _department_manager_role_name(
     dept = (department_name_en or "")[:_DEPT_MANAGER_DEPT_NAME_MAX]
     dir_ = (directorate_name_en or "")[:_DEPT_MANAGER_DIR_NAME_MAX]
     return f"{_DEPT_MANAGER_PREFIX}{dept} ({dir_})"
+
+
+def _directorate_manager_role_name_ar(directorate_name_ar: str) -> str:
+    """Build Arabic directorate manager role name (max 500 chars)."""
+    max_ar_len = _MANAGER_ROLE_NAME_MAX - _MANAGER_ROLE_PREFIX_AR_LEN
+    return f"{_MANAGER_ROLE_PREFIX_AR}{(directorate_name_ar or '')[:max_ar_len]}"
+
+
+def _department_manager_role_name_ar(
+    department_name_ar: str,
+    directorate_name_ar: str,
+) -> str:
+    """Build Arabic department manager role name including directorate (max 500 chars)."""
+    dept = (department_name_ar or "")[:_DEPT_MANAGER_DEPT_NAME_AR_MAX]
+    dir_ = (directorate_name_ar or "")[:_DEPT_MANAGER_DIR_NAME_AR_MAX]
+    return f"{_DEPT_MANAGER_PREFIX_AR}{dept} ({dir_})"
 
 
 def _get_application_type_param(request: Request) -> str | None:
@@ -286,16 +307,18 @@ class DirectorateListCreateView(ListCreateAPIView):
         directorate = serializer.save()
         max_en_len = _MANAGER_ROLE_NAME_MAX - _MANAGER_ROLE_PREFIX_LEN
         role_name = f"Directorate Manager of {directorate.name_en[:max_en_len]}"
+        role_name_ar = _directorate_manager_role_name_ar(directorate.name_ar)
         role, _ = Role.objects.get_or_create(
             name=role_name,
             is_protected=True,
             defaults={
+                "name_ar": role_name_ar,
                 "description": f"Manager role for directorate: {directorate.name_en}",
             },
         )
         directorate.roles.add(role)
         audit_log(
-            actor=self.request.user,
+            actor=getattr(self.request, "user", None),
             action="created",
             module=AuditModuleChoices.ORGANIZATION,
             request=self.request,
@@ -366,7 +389,7 @@ class DirectorateDetailView(RetrieveUpdateAPIView):
                     break
         _db, _da = diff_snapshots(_snapshot_before, build_audit_snapshot(instance))
         audit_log(
-            actor=self.request.user,
+            actor=getattr(self.request, "user", None),
             action="updated",
             module=AuditModuleChoices.ORGANIZATION,
             request=self.request,
@@ -408,16 +431,21 @@ class DepartmentListCreateView(ListCreateAPIView):
             department.name_en,
             department.directorate.name_en,
         )
+        role_name_ar = _department_manager_role_name_ar(
+            department.name_ar,
+            department.directorate.name_ar,
+        )
         role, _ = Role.objects.get_or_create(
             name=role_name,
             defaults={
+                "name_ar": role_name_ar,
                 "description": f"Manager role for department: {department.name_en} ({department.directorate.name_en})",
                 "is_protected": True,
             },
         )
         department.roles.add(role)
         audit_log(
-            actor=self.request.user,
+            actor=getattr(self.request, "user", None),
             action="created",
             module=AuditModuleChoices.ORGANIZATION,
             request=self.request,
@@ -466,7 +494,7 @@ class DepartmentDetailView(RetrieveUpdateAPIView):
                 break
         _db, _da = diff_snapshots(_snapshot_before, build_audit_snapshot(instance))
         audit_log(
-            actor=self.request.user,
+            actor=getattr(self.request, "user", None),
             action="updated",
             module=AuditModuleChoices.ORGANIZATION,
             request=self.request,

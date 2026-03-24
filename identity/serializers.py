@@ -709,6 +709,7 @@ class RoleListSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "name",
+            "name_ar",
             "description",
             "is_protected",
             "is_active",
@@ -776,6 +777,7 @@ class RoleDetailSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "name",
+            "name_ar",
             "description",
             "is_protected",
             "is_active",
@@ -859,6 +861,7 @@ class UserWithRolesSerializer(serializers.ModelSerializer):
             {
                 "id": str(role.id),
                 "name": role.name,
+                "name_ar": role.name_ar,
                 "is_active": role.is_active,
                 "permission_count": role.role_permissions.count(),
             }
@@ -918,6 +921,7 @@ class UserPermissionDetailSerializer(serializers.ModelSerializer):
             {
                 "id": str(role.id),
                 "name": role.name,
+                "name_ar": role.name_ar,
                 "is_active": role.is_active,
                 "permission_count": role.role_permissions.count(),
             }
@@ -1280,6 +1284,14 @@ class RoleCloneSerializer(serializers.ModelSerializer):
             "Name for the cloned role. If not provided, defaults to '{original_name} (Copy)'",
         ),
     )
+    name_ar = serializers.CharField(
+        required=False,
+        allow_blank=False,
+        help_text=_(
+            "Arabic name for the cloned role. If not provided, defaults to "
+            "'{original_name_ar} (نسخة)' with a numeric suffix if needed",
+        ),
+    )
     description = serializers.CharField(
         required=False,
         allow_blank=True,
@@ -1293,9 +1305,10 @@ class RoleCloneSerializer(serializers.ModelSerializer):
         """Meta options."""
 
         model = Role
-        fields = ["name", "description"]
+        fields = ["name", "name_ar", "description"]
         extra_kwargs = {
             "name": {"required": False},
+            "name_ar": {"required": False},
             "description": {"required": False, "allow_blank": True, "allow_null": True},
         }
 
@@ -1340,6 +1353,28 @@ class RoleCloneSerializer(serializers.ModelSerializer):
         # Update attrs with the name (in case it was generated)
         attrs["name"] = name
 
+        name_ar = attrs.get("name_ar")
+        if not name_ar:
+            base_name_ar = f"{original_role.name_ar} (نسخة)"
+            name_ar = base_name_ar
+            counter = 2
+            while Role.objects.filter(name_ar=name_ar).exists():
+                name_ar = f"{original_role.name_ar} (نسخة {counter})"
+                counter += 1
+        else:
+            if Role.objects.filter(name_ar=name_ar).exists():
+                raise serializers.ValidationError(
+                    {
+                        "name_ar": [
+                            _("Role with Arabic name '%(name_ar)s' already exists.")
+                            % {"name_ar": name_ar},
+                        ],
+                    },
+                    code="unique",
+                )
+
+        attrs["name_ar"] = name_ar
+
         # Set description if not provided
         if "description" not in attrs:
             attrs["description"] = original_role.description
@@ -1356,6 +1391,7 @@ class RoleCloneSerializer(serializers.ModelSerializer):
         # Create new role
         new_role = Role.objects.create(
             name=validated_data["name"],
+            name_ar=validated_data["name_ar"],
             description=validated_data.get("description"),
             is_protected=False,
             is_active=original_role.is_active,

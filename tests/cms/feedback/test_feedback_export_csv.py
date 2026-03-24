@@ -70,6 +70,7 @@ def test_feedback_admin_export_csv_requires_permission_when_enabled(settings):
     )
     role = Role.objects.create(
         name="Feedback Reader",
+        name_ar="قارئ الملاحظات",
         description="Can read feedback",
         is_active=True,
     )

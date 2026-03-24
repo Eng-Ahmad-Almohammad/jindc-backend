@@ -291,6 +291,7 @@ class RoleAdmin(admin.ModelAdmin):
 
     list_display = (
         "name",
+        "name_ar",
         "description",
         "is_protected",
         "is_active",
@@ -305,6 +306,7 @@ class RoleAdmin(admin.ModelAdmin):
     )
     search_fields = (
         "name",
+        "name_ar",
         "description",
     )
     readonly_fields = (
@@ -317,6 +319,7 @@ class RoleAdmin(admin.ModelAdmin):
             {
                 "fields": (
                     "name",
+                    "name_ar",
                     "description",
                 ),
             },

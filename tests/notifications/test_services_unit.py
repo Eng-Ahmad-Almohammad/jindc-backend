@@ -45,7 +45,8 @@ def test_filter_channels_by_preferences_missing_email(user):
 
 @pytest.mark.django_db
 @patch("notifications.services.send_notification_async.delay")
-def test_create_notification_enqueues_async_send(mock_delay, user):
+@patch("notifications.services.transaction.on_commit")
+def test_create_notification_enqueues_async_send(mock_on_commit, mock_delay, user):
     """create_notification enqueues celery task when at least one channel resolves."""
     notification = create_notification(
         user=user,
@@ -55,6 +56,9 @@ def test_create_notification_enqueues_async_send(mock_delay, user):
 
     assert isinstance(notification, Notification)
     assert notification.channels
+    mock_on_commit.assert_called_once()
+    on_commit_callback = mock_on_commit.call_args.args[0]
+    on_commit_callback()
     mock_delay.assert_called_once_with(str(notification.id))
 
 

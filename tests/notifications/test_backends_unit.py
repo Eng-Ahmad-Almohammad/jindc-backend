@@ -17,14 +17,16 @@ def test_in_app_backend_returns_true(sample_notification):
 
 
 @pytest.mark.django_db
-@patch("notifications.backends.send_mail")
-def test_email_backend_sends_email(mock_send_mail, sample_notification):
-    """Email backend sends using Django's send_mail."""
+@patch("notifications.backends.EmailMultiAlternatives")
+def test_email_backend_sends_email(mock_email_class, sample_notification):
+    """Email backend sends using Django EmailMultiAlternatives."""
     backend = EmailBackend()
     result = backend.send(sample_notification)
 
     assert result is True
-    mock_send_mail.assert_called_once()
+    mock_email_class.assert_called_once()
+    mock_email_class.return_value.attach_alternative.assert_called_once()
+    mock_email_class.return_value.send.assert_called_once_with(fail_silently=False)
 
 
 @pytest.mark.django_db

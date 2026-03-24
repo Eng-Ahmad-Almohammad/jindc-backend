@@ -1,29 +1,23 @@
-"""Custom command to load data as fixture without duplicates."""
+"""Custom command to load fixture data with upsert behavior."""
 
 import json
 import logging
-import os
 from typing import Any
 
 from django.apps import apps
 from django.core.management.commands.loaddata import Command as LoadDataCommand
+from django.db import transaction
 
 logger = logging.getLogger(__name__)
 
 
-def should_add_record(record: dict[str, Any]) -> bool:
-    """Check if the record is in the db."""
-    arr = record["model"].split(".")
-    model_class = apps.get_model(app_label=arr[0], model_name=arr[1])
-    return not model_class.objects.filter(
-        id=record["pk"],
-    ).exists()
-
-
 class Command(LoadDataCommand):
-    """Extend loaddata command to skip records that already exist."""
+    """Extend loaddata command to upsert existing records."""
 
-    help = "Load fixtures while skipping records that already exist in the database (based on primary key)."
+    help = (
+        "Load fixtures with upsert behavior: create missing records and update "
+        "existing ones by primary key."
+    )
 
     def handle(
         self: "Command",
@@ -33,7 +27,7 @@ class Command(LoadDataCommand):
         """Actual implementation for the command."""
         self.stdout.write(
             self.style.SUCCESS(
-                "🔒 Using custom loaddata_safe command (skips duplicates)...",
+                "Using custom loaddata_safe command (upsert mode)...",
             ),
         )
 
@@ -41,58 +35,43 @@ class Command(LoadDataCommand):
             # If no files provided, call parent to show help/error
             return super().handle(*args, **options)
 
-        temp_files = []
+        created_count = 0
+        updated_count = 0
 
-        try:
-            filtered_args = []
-            for file_name in args:
-                # Read the original JSON file
-                with open(file_name, encoding="utf-8") as json_file:
-                    json_list = json.load(json_file)
+        for file_name in args:
+            with open(file_name, encoding="utf-8") as json_file:
+                records = json.load(json_file)
 
-                # Filter out records that already exist
-                json_list_filtered = list(filter(should_add_record, json_list))
+            file_created = 0
+            file_updated = 0
 
-                if not json_list_filtered:
-                    self.stdout.write(
-                        self.style.WARNING(
-                            f"All records in {file_name} already exist. Skipping...",
-                        ),
-                    )
-                    continue
-
-                # Write the updated JSON file
-                file_dir_and_name, file_ext = os.path.splitext(file_name)
-                file_name_temp = f"{file_dir_and_name}_temp{file_ext}"
-
-                with open(file_name_temp, "w", encoding="utf-8") as json_file_temp:
-                    json.dump(
-                        json_list_filtered,
-                        json_file_temp,
-                        indent=2,
-                        ensure_ascii=False,
+            with transaction.atomic():
+                for record in records:
+                    app_label, model_name = record["model"].split(".")
+                    model_class = apps.get_model(
+                        app_label=app_label,
+                        model_name=model_name,
                     )
 
-                temp_files.append(file_name_temp)
-                filtered_args.append(file_name_temp)
+                    _, created = model_class.objects.update_or_create(
+                        pk=record["pk"],
+                        defaults=record.get("fields", {}),
+                    )
+                    if created:
+                        file_created += 1
+                    else:
+                        file_updated += 1
 
-                self.stdout.write(
-                    self.style.SUCCESS(
-                        f"Filtered {file_name}: {len(json_list_filtered)} new records "
-                        f"(skipped {len(json_list) - len(json_list_filtered)} existing).",
-                    ),
-                )
+            created_count += file_created
+            updated_count += file_updated
+            self.stdout.write(
+                self.style.SUCCESS(
+                    f"Processed {file_name}: created {file_created}, updated {file_updated}.",
+                ),
+            )
 
-            if filtered_args:
-                # Call parent loaddata command with filtered files
-                super().handle(*filtered_args, **options)
-            else:
-                self.stdout.write(
-                    self.style.WARNING("No new records to load from any file."),
-                )
-
-        finally:
-            # Clean up temp files
-            for temp_file in temp_files:
-                if os.path.exists(temp_file):
-                    os.remove(temp_file)
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"Done. Total created: {created_count}, total updated: {updated_count}.",
+            ),
+        )

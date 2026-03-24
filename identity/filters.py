@@ -12,7 +12,7 @@ class RoleFilter(django_filters.FilterSet):
     Supported query params:
     - is_active: boolean (optional) - Filter by active status
     - is_protected: boolean (optional) - Filter by protected status
-    - search: string (optional) - Search in name (icontains)
+    - search: string (optional) - Search in name or name_ar (icontains)
     """
 
     is_active = django_filters.BooleanFilter(field_name="is_active")
@@ -31,7 +31,7 @@ class RoleFilter(django_filters.FilterSet):
         name: str,
         value: str,
     ) -> QuerySet[Role]:
-        """Search in role name using icontains."""
+        """Search in role English or Arabic name using icontains."""
         if not value:
             return queryset
 
@@ -39,7 +39,9 @@ class RoleFilter(django_filters.FilterSet):
         if not search_term:
             return queryset
 
-        return queryset.filter(name__icontains=search_term)
+        return queryset.filter(
+            Q(name__icontains=search_term) | Q(name_ar__icontains=search_term),
+        )
 
 
 class PermissionFilter(django_filters.FilterSet):
