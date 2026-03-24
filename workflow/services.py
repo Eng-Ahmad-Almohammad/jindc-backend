@@ -913,11 +913,16 @@ def _apply_request_data_payload(  # noqa: C901
                 application=content_object,
                 defaults={"output_text": output_text},
             )
-            for uploaded_file in output_attachments:
-                RequestDataApplicationOutputAttachment.objects.create(
+            # Keep attachments in sync only when attachments are explicitly provided.
+            if "output_attachments" in payload:
+                RequestDataApplicationOutputAttachment.objects.filter(
                     output=output,
-                    file=uploaded_file,
-                )
+                ).delete()
+                for uploaded_file in output_attachments:
+                    RequestDataApplicationOutputAttachment.objects.create(
+                        output=output,
+                        file=uploaded_file,
+                    )
 
 
 @transaction.atomic

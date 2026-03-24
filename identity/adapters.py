@@ -76,16 +76,24 @@ def _build_full_name(data: dict[str, Any], email: Optional[str]) -> str:
     )
 
 
+def _normalize_email(email: Optional[str]) -> Optional[str]:
+    """Normalize email for case-insensitive identity matching/storage."""
+    if not email:
+        return None
+    return email.strip().lower()
+
+
 def _upsert_user(email: Optional[str], full_name: str) -> User:
+    email = _normalize_email(email)
     if email:
-        user, _created = User.objects.get_or_create(
-            email=email,
-            defaults={
-                "full_name": full_name,
-                "is_active": True,
-                "is_verified": True,  # Keycloak users are auto-verified
-            },
-        )
+        user = User.objects.filter(email__iexact=email).first()
+        if not user:
+            user = User.objects.create(
+                email=email,
+                full_name=full_name,
+                is_active=True,
+                is_verified=True,  # Keycloak users are auto-verified
+            )
     else:
         user = User.objects.create(
             full_name=full_name,

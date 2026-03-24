@@ -27,6 +27,11 @@ from identity.models import (
 logger = logging.getLogger(__name__)
 
 
+def normalize_email_value(value: str) -> str:
+    """Normalize email input to lowercase for consistent matching/storage."""
+    return value.strip().lower()
+
+
 def validate_phone_numbers(value: str) -> str:
     """Validate and format phone number using international format (E.164).
 
@@ -235,11 +240,12 @@ class CitizenRegistrationSerializer(serializers.Serializer):
 
     def validate_email(self: "CitizenRegistrationSerializer", value: str) -> str:
         """Validate that email is unique."""
-        if User.objects.filter(email=value).exists():
+        normalized_email = normalize_email_value(value)
+        if User.objects.filter(email__iexact=normalized_email).exists():
             raise serializers.ValidationError(
                 _("A user with this email already exists."),
             )
-        return value
+        return normalized_email
 
     def validate_birthdate(
         self: "CitizenRegistrationSerializer",
@@ -379,6 +385,10 @@ class VerifyOTPSerializer(serializers.Serializer):
 
         return decrypted_code
 
+    def validate_email(self: "VerifyOTPSerializer", value: str) -> str:
+        """Normalize email for case-insensitive OTP verification lookups."""
+        return normalize_email_value(value)
+
 
 class ResetPasswordSerializer(serializers.Serializer):
     """Serializer for resetting password using a reset token."""
@@ -428,6 +438,10 @@ class ResendOTPSerializer(serializers.Serializer):
         required=True,
         help_text=_("Purpose of the OTP (REGISTRATION, LOGIN, or PASSWORD_RESET)"),
     )
+
+    def validate_email(self: "ResendOTPSerializer", value: str) -> str:
+        """Normalize email for case-insensitive OTP resend lookups."""
+        return normalize_email_value(value)
 
 
 class UserSerializer(serializers.ModelSerializer):
