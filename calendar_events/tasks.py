@@ -62,7 +62,6 @@ def send_calendar_event_reminders() -> None:
     sent_count = 0
     for reminder in reminders:
         event = reminder.calendar_event
-        print(event.name_en, reminder.reminder_offset)
         if reminder.reminder_offset == ReminderOffsetChoices.ONE_DAY_BEFORE:
             target_date = now + timedelta(days=1)
         else:
@@ -70,12 +69,8 @@ def send_calendar_event_reminders() -> None:
 
         from_date = target_date
         to_date = target_date + timedelta(days=1)
-        print("from_date", from_date)
-        print("to_date", to_date)
         occurrences = generate_occurrences(event, from_date=from_date, to_date=to_date)
-        print("occurrences", occurrences)
         for occ in occurrences:
-            print(occ["occurrence_date"])
             create_notification(
                 user=reminder.user,
                 notification_type=NotificationType.CALENDAR_EVENT_REMINDER,

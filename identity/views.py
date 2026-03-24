@@ -129,7 +129,7 @@ class TokenObtainPairView(BaseTokenObtainPairView):
         # Allow unverified users to proceed with OTP verification
         if not authenticated_user:
             try:
-                user = User.objects.get(email=username, is_active=True)
+                user = User.objects.get(email__iexact=username, is_active=True)
                 if user.check_password(decrypted_password):
                     local_identity = IdentityProviderAccount.objects.filter(
                         user=user,
@@ -861,7 +861,11 @@ class VerifyOTPView(APIView):
         if purpose == OTPVerificationPurposeChoices.REGISTRATION:
             # Registration: user must be unverified
             try:
-                user = User.objects.get(email=email, is_active=True, is_verified=False)
+                user = User.objects.get(
+                    email__iexact=email,
+                    is_active=True,
+                    is_verified=False,
+                )
                 return user, None
             except User.DoesNotExist:
                 return None, Response(
@@ -881,7 +885,7 @@ class VerifyOTPView(APIView):
         if purpose == OTPVerificationPurposeChoices.LOGIN:
             # Login: allow both verified and unverified users (unverified can verify via login OTP)
             try:
-                user = User.objects.get(email=email, is_active=True)
+                user = User.objects.get(email__iexact=email, is_active=True)
             except User.DoesNotExist:
                 return None, Response(
                     {
@@ -923,7 +927,7 @@ class VerifyOTPView(APIView):
 
         # PASSWORD_RESET or other purposes
         try:
-            user = User.objects.get(email=email, is_active=True)
+            user = User.objects.get(email__iexact=email, is_active=True)
             return user, None
         except User.DoesNotExist:
             return None, Response(
@@ -1123,7 +1127,11 @@ class ResendOTPView(APIView):
     ) -> tuple[User | None, Response | None]:
         """Get user for REGISTRATION purpose (must be unverified)."""
         try:
-            user = User.objects.get(email=email, is_active=True, is_verified=False)
+            user = User.objects.get(
+                email__iexact=email,
+                is_active=True,
+                is_verified=False,
+            )
             return user, None
         except User.DoesNotExist:
             return None, Response(
@@ -1148,7 +1156,7 @@ class ResendOTPView(APIView):
         from identity.models import IdentityProviderAccount
 
         try:
-            user = User.objects.get(email=email, is_active=True)
+            user = User.objects.get(email__iexact=email, is_active=True)
         except User.DoesNotExist:
             return None, Response(
                 {
@@ -1200,7 +1208,7 @@ class ResendOTPView(APIView):
         from identity.models import IdentityProviderAccount
 
         try:
-            user = User.objects.get(email=email, is_active=True)
+            user = User.objects.get(email__iexact=email, is_active=True)
         except User.DoesNotExist:
             return None, None
 
@@ -1234,7 +1242,7 @@ class ResendOTPView(APIView):
 
         # Other purposes - default: require active user
         try:
-            user = User.objects.get(email=email, is_active=True)
+            user = User.objects.get(email__iexact=email, is_active=True)
             return user, None
         except User.DoesNotExist:
             return None, Response(

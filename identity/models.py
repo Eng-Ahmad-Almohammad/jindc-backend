@@ -25,7 +25,7 @@ class UserManager(BaseUserManager):
     ) -> "User":
         """Create and save a regular user with the given email and password."""
         if email:
-            email = self.normalize_email(email)
+            email = self.normalize_email(email.strip()).lower()
         user = self.model(email=email, **extra_fields)
         if password:
             user.set_password(password)
@@ -139,6 +139,12 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel):
     def get_full_name(self: "User") -> str:
         """Return the full name."""
         return self.full_name
+
+    def save(self: "User", *args: object, **kwargs: object) -> None:
+        """Persist user with normalized lowercase email."""
+        if self.email:
+            self.email = self.email.strip().lower()
+        super().save(*args, **kwargs)
 
 
 class ProvidersChoices(models.TextChoices):

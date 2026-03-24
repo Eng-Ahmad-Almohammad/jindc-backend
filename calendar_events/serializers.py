@@ -235,3 +235,27 @@ class CalendarEventReminderSerializer(serializers.ModelSerializer):
                 code="past_event",
             )
         return value
+
+    def validate(self: "CalendarEventReminderSerializer", attrs: dict) -> dict:
+        """Prevent duplicate reminders per (user, calendar_event)."""
+        attrs = super().validate(attrs)
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        event = attrs.get("calendar_event")
+
+        # On create, enforce uniqueness at serializer level to avoid DB IntegrityError.
+        if self.instance is None and user and user.is_authenticated and event:
+            exists = CalendarEventReminder.objects.filter(
+                user=user,
+                calendar_event=event,
+            ).exists()
+            if exists:
+                raise serializers.ValidationError(
+                    {
+                        "calendar_event": [
+                            _("You already created a reminder for this event."),
+                        ],
+                    },
+                    code="unique",
+                )
+        return attrs

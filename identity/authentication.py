@@ -36,21 +36,22 @@ class LocalAuthenticationBackend(ModelBackend):
             username = kwargs.get("email")
         if username is None or password is None:
             return None
+        normalized_username = username.strip().lower()
 
         try:
             # User must be active AND verified (both email and phone verified)
             user = User.objects.get(
-                email=username,
+                email__iexact=normalized_username,
                 is_active=True,
                 is_verified=True,
             )
         except User.DoesNotExist:
-            logger.warning("User not found or not verified: %s", username)
+            logger.warning("User not found or not verified: %s", normalized_username)
             return None
 
         # Check password
         if not user.check_password(password):
-            logger.warning("Invalid password for user: %s", username)
+            logger.warning("Invalid password for user: %s", normalized_username)
             return None
 
         # Validate that user has an active LOCAL identity account
@@ -65,7 +66,7 @@ class LocalAuthenticationBackend(ModelBackend):
             logger.warning(
                 "User %s does not have an active LOCAL identity account. "
                 "Email/password login requires a LOCAL identity account created during registration.",
-                username,
+                normalized_username,
             )
             return None
 
