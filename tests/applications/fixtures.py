@@ -131,6 +131,7 @@ def user_with_directorate_department_permissions():
     )
     role = Role.objects.create(
         name="Directorate Department Manager",
+        name_ar="مدير المديريات والأقسام",
         description="Can manage directorates and departments",
         is_active=True,
     )

@@ -24,6 +24,7 @@ def user_with_audit_read_permission(db) -> User:
     )
     role = Role.objects.create(
         name="Audit Reader Role",
+        name_ar="دور قارئ التدقيق",
         description="Can read audit logs",
         is_active=True,
     )

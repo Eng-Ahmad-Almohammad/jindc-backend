@@ -48,7 +48,7 @@ class RoleListCreateView(ListCreateAPIView):
     filter_backends = [DjangoFilterBackend]
     filterset_class = RoleFilter
     pagination_class = LimitOffsetPagination
-    ordering_fields = ["name", "created_at", "updated_at"]
+    ordering_fields = ["name", "name_ar", "created_at", "updated_at"]
     ordering = ["name"]
 
     def get_permissions(self: "RoleListCreateView") -> list[BasePermission]:

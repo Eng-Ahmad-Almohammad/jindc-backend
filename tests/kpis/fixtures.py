@@ -219,6 +219,7 @@ def user_with_kpi_permissions():
     # Create role and permissions
     role = Role.objects.create(
         name="KPI Manager",
+        name_ar="مدير مؤشرات الأداء",
         description="Can manage KPIs",
         is_active=True,
     )

@@ -4,6 +4,7 @@ from typing import Any
 
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 from applications.models import (
     Department,
@@ -554,6 +555,23 @@ class DirectorateListSerializer(serializers.ModelSerializer):
 class DirectorateSerializer(serializers.ModelSerializer):
     """Serializer for Directorate model (admin CRUD)."""
 
+    name_ar = serializers.CharField(
+        validators=[
+            UniqueValidator(
+                queryset=Directorate.objects.all(),
+                message=_("A directorate with this Arabic name already exists."),
+            ),
+        ],
+    )
+    name_en = serializers.CharField(
+        validators=[
+            UniqueValidator(
+                queryset=Directorate.objects.all(),
+                message=_("A directorate with this English name already exists."),
+            ),
+        ],
+    )
+
     class Meta:
         """Meta options."""
 
@@ -598,6 +616,9 @@ class DepartmentSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
+        # Disable DRF auto-generated UniqueTogetherValidator so we can control
+        # uniqueness error messages in validate().
+        validators = []
 
     def validate_directorate(
         self: "DepartmentSerializer",
@@ -620,7 +641,8 @@ class DepartmentSerializer(serializers.ModelSerializer):
         """Validate the department data.
 
         Ensure the department's directorate is active; do not allow activating a department when
-        its directorate is inactive.
+        its directorate is inactive. Also enforce unique department names per directorate
+        with controlled error messages.
         """
         instance = getattr(self, "instance", None)
         directorate = (
@@ -648,4 +670,32 @@ class DepartmentSerializer(serializers.ModelSerializer):
                 },
                 code="directorate_inactive",
             )
+
+        name_en = (
+            attrs.get("name_en")
+            if instance is None
+            else attrs.get("name_en", instance.name_en)
+        )
+        name_ar = (
+            attrs.get("name_ar")
+            if instance is None
+            else attrs.get("name_ar", instance.name_ar)
+        )
+
+        existing_departments = Department.objects.filter(directorate=directorate)
+        if instance is not None:
+            existing_departments = existing_departments.exclude(pk=instance.pk)
+
+        errors: dict[str, str] = {}
+        if name_en and existing_departments.filter(name_en=name_en).exists():
+            errors["name_en"] = _(
+                "A department with this English name already exists in the selected directorate.",
+            )
+        if name_ar and existing_departments.filter(name_ar=name_ar).exists():
+            errors["name_ar"] = _(
+                "A department with this Arabic name already exists in the selected directorate.",
+            )
+        if errors:
+            raise serializers.ValidationError(errors, code="unique")
+
         return attrs

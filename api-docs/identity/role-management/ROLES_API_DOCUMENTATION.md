@@ -73,10 +73,10 @@ Retrieve a paginated list of roles with filtering, searching, and ordering capab
   - Example: `?is_active=true`
 - `is_protected` (boolean, optional) - Filter by protected status
   - Example: `?is_protected=false`
-- `search` (string, optional) - Search in role name (case-insensitive)
+- `search` (string, optional) - Search in role English or Arabic name (case-insensitive)
   - Example: `?search=admin`
 - `ordering` (string, optional) - Order results by field
-  - Allowed values: `name`, `created_at`, `updated_at`
+  - Allowed values: `name`, `name_ar`, `created_at`, `updated_at`
   - Prefix with `-` for descending order
   - Example: `?ordering=-created_at` or `?ordering=name`
   - Default: `name` (ascending)
@@ -100,6 +100,7 @@ Retrieve a paginated list of roles with filtering, searching, and ordering capab
       {
         "id": "01JDQKROLE0000000001",
         "name": "Administrator",
+        "name_ar": "مدير النظام",
         "description": "Full system access",
         "is_protected": true,
         "is_active": true,
@@ -112,6 +113,7 @@ Retrieve a paginated list of roles with filtering, searching, and ordering capab
       {
         "id": "01JDQKROLE0000000002",
         "name": "Content Manager",
+        "name_ar": "مدير المحتوى",
         "description": "Manage content and topics",
         "is_protected": false,
         "is_active": true,
@@ -135,7 +137,8 @@ Retrieve a paginated list of roles with filtering, searching, and ordering capab
 **Field Descriptions:**
 
 - `id`: String (ULID) - Unique identifier for the role
-- `name`: String - Role name (unique, max 100 characters)
+- `name`: String - Role English name (unique, max 500 characters)
+- `name_ar`: String - Role Arabic display name (unique, max 500 characters)
 - `description`: String - Role description (optional)
 - `is_protected`: Boolean - Whether the role is protected from deletion (default: false)
 - `is_active`: Boolean - Whether the role is active (default: true)
@@ -154,6 +157,7 @@ Create a new role.
 ```json
 {
   "name": "Content Editor",
+  "name_ar": "محرر المحتوى",
   "description": "Edit and manage content",
   "is_protected": false,
   "is_active": true,
@@ -167,12 +171,21 @@ Create a new role.
 
 - `name` (String)
   - Required
-  - Maximum length: 100 characters
-  - Must be unique
+  - Maximum length: 500 characters
+  - Must be unique among English role names
   - Error codes:
     - `required`: "This field is required."
-    - `max_length`: "Ensure this field has no more than 100 characters."
+    - `max_length`: "Ensure this field has no more than 500 characters."
     - `unique`: "role with this name already exists."
+
+- `name_ar` (String)
+  - Required
+  - Maximum length: 500 characters
+  - Must be unique among Arabic role names
+  - Error codes:
+    - `required`: "This field is required."
+    - `max_length`: "Ensure this field has no more than 500 characters."
+    - `unique`: "role with this name ar already exists."
 
 #### Optional Fields:
 
@@ -220,6 +233,7 @@ Create a new role.
   "data": {
     "id": "01JDQKROLE0000000003",
     "name": "Content Editor",
+    "name_ar": "محرر المحتوى",
     "description": "Edit and manage content",
     "is_protected": false,
     "is_active": true,
@@ -293,8 +307,8 @@ Get detailed information about a specific role, including all assigned permissio
   "success": true,
   "data": {
     "id": "01JDQKROLE0000000001",
-    "id": "01JDQKROLE0000000001",
     "name": "Administrator",
+    "name_ar": "مدير النظام",
     "description": "Full system access",
     "is_protected": true,
     "is_active": true,
@@ -355,6 +369,7 @@ Update a role. Use PUT for full update or PATCH for partial update.
 ```json
 {
   "name": "Administrator",
+  "name_ar": "مدير النظام",
   "description": "Full system access with additional privileges",
   "is_protected": true,
   "is_active": true,
@@ -388,6 +403,7 @@ Same as Create Role endpoint, with the following additional validation for `one_
   "data": {
     "id": "01JDQKROLE0000000001",
     "name": "Administrator",
+    "name_ar": "مدير النظام",
     "description": "Full system access with additional privileges",
     "is_protected": true,
     "is_active": true,
@@ -512,13 +528,14 @@ Empty response body on successful deletion.
 
 **Permission:** `identity.role.write_role` with `EMPLOYEE` access context
 
-Create a copy of an existing role with all its permissions. The cloned role will have a new name (defaults to `"{original_name} (Copy)"`) and can optionally have a new description.
+Create a copy of an existing role with all its permissions. The cloned role will have a new English name (defaults to `"{original_name} (Copy)"`), a new Arabic name (defaults to `"{original_name_ar} (نسخة)"` with numeric suffix if needed), and can optionally have a new description.
 
 **Request Body:**
 
 ```json
 {
   "name": "Content Manager (Copy)",
+  "name_ar": "مدير المحتوى (نسخة)",
   "description": "Cloned role for testing"
 }
 ```
@@ -535,11 +552,24 @@ Create a copy of an existing role with all its permissions. The cloned role will
     - Third clone: `"{original_role_name} (Copy 3)"`
     - And so on, incrementing until a unique name is found
   - If provided, must be unique (validation error if name already exists)
-  - Maximum length: 100 characters
+  - Maximum length: 500 characters
   - Cannot be blank
   - Error codes:
-    - `max_length`: "Ensure this field has no more than 100 characters."
+    - `max_length`: "Ensure this field has no more than 500 characters."
     - `unique`: "Role with name '{name}' already exists." (when name is provided and exists)
+    - `blank`: "This field may not be blank."
+
+- `name_ar` (String)
+  - Optional
+  - If not provided, automatically generates a unique Arabic name:
+    - First clone: `"{original_name_ar} (نسخة)"`
+    - Further collisions: `"{original_name_ar} (نسخة 2)"`, `"{original_name_ar} (نسخة 3)"`, etc.
+  - If provided, must be unique (validation error if it already exists)
+  - Maximum length: 500 characters
+  - Cannot be blank
+  - Error codes:
+    - `max_length`: "Ensure this field has no more than 500 characters."
+    - `unique`: "Role with Arabic name '{name_ar}' already exists." (when provided and exists)
     - `blank`: "This field may not be blank."
 
 - `description` (String)
@@ -557,9 +587,11 @@ Create a copy of an existing role with all its permissions. The cloned role will
   "data": {
     "id": "01JDQKROLE0000000004",
     "name": "Content Manager (Copy)",
+    "name_ar": "مدير المحتوى (نسخة)",
     "description": "Cloned role for testing",
     "is_protected": false,
     "is_active": true,
+    "one_user_only": false,
     "permissions": [
       {
         "id": "01JDQKPERM0000000001",
@@ -699,6 +731,7 @@ fetch("/api/v1/auth/roles/?search=admin", {
 ```javascript
 const roleData = {
   name: "Content Editor",
+  name_ar: "محرر المحتوى",
   description: "Edit and manage content",
   is_protected: false,
   is_active: true,
@@ -755,6 +788,7 @@ fetch(`/api/v1/auth/roles/${roleId}/`, {
 const roleId = "01JDQKROLE0000000001";
 const updatedRoleData = {
   name: "Content Editor",
+  name_ar: "محرر المحتوى",
   description: "Updated description",
   is_protected: false,
   is_active: true,
@@ -841,6 +875,7 @@ fetch(`/api/v1/auth/roles/${roleId}/`, {
 const originalRoleId = "01JDQKROLE0000000001";
 const cloneData = {
   name: "Content Manager (Copy)",
+  name_ar: "مدير المحتوى (نسخة)",
   description: "Cloned role for testing",
 };
 
@@ -871,10 +906,9 @@ fetch(`/api/v1/auth/roles/${originalRoleId}/clone/`, {
 const originalRoleId = "01JDQKROLE0000000001";
 const token = "your-jwt-token";
 
-// Clone without providing name - will auto-generate unique name
-// First clone: "Role Name (Copy)"
-// Second clone: "Role Name (Copy 2)"
-// Third clone: "Role Name (Copy 3)"
+// Clone without providing name/name_ar - will auto-generate unique English and Arabic names
+// English: "Role Name (Copy)", "Role Name (Copy 2)", ...
+// Arabic: "Arabic Name (نسخة)", "Arabic Name (نسخة 2)", ...
 fetch(`/api/v1/auth/roles/${originalRoleId}/clone/`, {
   method: "POST",
   headers: {
@@ -926,18 +960,27 @@ for (let i = 0; i < 3; i++) {
 
 ## Validation Details
 
-### Role Name Validation
+### Role name (`name`) validation
 
-- **Format**: String, maximum 100 characters
-- **Uniqueness**: Must be unique across all roles
-- **Required**: Yes (for create/update operations)
+- **Format**: String, maximum 500 characters (English display name)
+- **Uniqueness**: Must be unique across all roles (English name column)
+- **Required**: Yes (for create and full PUT update)
 - **Valid examples**:
   - `"Administrator"`
   - `"Content Manager"`
   - `"User"`
 - **Invalid examples**:
   - `""` (empty string - not allowed)
-  - Duplicate names (must be unique)
+  - Duplicate English names (must be unique)
+
+### Role Arabic name (`name_ar`) validation
+
+- **Format**: String, maximum 500 characters
+- **Uniqueness**: Must be unique across all roles (separate from `name`)
+- **Required**: Yes (for create and full PUT update)
+- **Invalid examples**:
+  - `""` (empty string - not allowed)
+  - Duplicate Arabic names (must be unique)
 
 ### Protected Roles
 
@@ -956,18 +999,21 @@ for (let i = 0; i < 3; i++) {
 
 ### Role Cloning
 
-- **Auto-generated names**: If name is not provided, the system automatically generates unique names:
+- **Auto-generated English names**: If `name` is not provided, the system automatically generates unique values:
   - First clone: `"{original_name} (Copy)"`
   - Second clone: `"{original_name} (Copy 2)"`
   - Third clone: `"{original_name} (Copy 3)"`
   - The system increments the number until a unique name is found
-- **Manual name validation**: If a name is provided, it must be unique. If it already exists, a validation error is returned with code `unique` and message `"Role with name '{name}' already exists."`
+- **Auto-generated Arabic names**: If `name_ar` is not provided, the system automatically generates unique values:
+  - First clone: `"{original_name_ar} (نسخة)"`
+  - Further collisions: `"{original_name_ar} (نسخة 2)"`, etc.
+- **Manual name validation**: If `name` or `name_ar` is provided, each must be unique. If it already exists, a validation error is returned with code `unique`.
 - **Default description**: If description is not provided, uses the original role's description
 - **Protection**: Cloned roles always have `is_protected: false`
 - **Active status**: Cloned roles inherit the `is_active` status from the original role
 - **Permissions**: All permissions from the original role are copied to the cloned role
 - **Users**: No users are assigned to the cloned role initially
-- **Multiple clones**: You can clone the same role multiple times without providing names - each clone will get a unique auto-generated name
+- **Multiple clones**: You can clone the same role multiple times without providing `name`/`name_ar` - each clone will get unique auto-generated English and Arabic names
 
 ---
 
@@ -980,13 +1026,13 @@ for (let i = 0; i < 3; i++) {
 3. **Role IDs**: Role IDs are ULIDs (Universally Unique Lexicographically Sortable Identifiers)
 4. **Protected Roles**: Protected roles cannot be deleted to prevent accidental removal of system-critical roles
 5. **Cloning**: When cloning a role, all permissions are copied, but no users are assigned to the new role
-6. **Filtering**: The list endpoint supports filtering by `is_active`, `is_protected`, and searching by name
-7. **Ordering**: Results can be ordered by `name`, `created_at`, or `updated_at` (default: `name` ascending)
+6. **Filtering**: The list endpoint supports filtering by `is_active`, `is_protected`, and searching by English or Arabic name (`search`)
+7. **Ordering**: Results can be ordered by `name`, `name_ar`, `created_at`, or `updated_at` (default: `name` ascending)
 8. **Pagination**: List endpoint supports limit/offset pagination:
    - Use `limit` query parameter to specify number of results per page (default: 20)
    - Use `offset` query parameter to specify number of results to skip (default: 0)
    - Response includes `count`, `next`, `previous`, and `results` fields
-9. **Cloning with auto-generated names**: When cloning without providing a name, the system automatically generates unique names by appending "(Copy)", "(Copy 2)", "(Copy 3)", etc. until a unique name is found
+9. **Cloning with auto-generated names**: When cloning without providing `name`/`name_ar`, the system generates unique English names with "(Copy)" suffixes and Arabic names with "(نسخة)" suffixes until both are unique
 10. **Response Format**: All responses are wrapped by middleware:
    - Success responses: `{success: true, data: ...}`
    - Error responses: `{success: false, error: ...}`

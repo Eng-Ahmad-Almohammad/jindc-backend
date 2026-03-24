@@ -40,7 +40,11 @@ from workflow.views import WorkflowReopenTargetsView, WorkflowReopenView
 @pytest.fixture()
 def reviewer_role(db) -> Role:
     """A role representing a generic reviewer."""
-    return Role.objects.create(name="Reviewer", is_active=True)
+    return Role.objects.create(
+        name="Reviewer",
+        name_ar="المراجع",
+        is_active=True,
+    )
 
 
 @pytest.fixture()
@@ -66,7 +70,11 @@ def admin_user(db, reviewer_role, reopen_permission) -> User:
         is_active=True,
         is_verified=True,
     )
-    role = Role.objects.create(name="Reopen Admin Role", is_active=True)
+    role = Role.objects.create(
+        name="Reopen Admin Role",
+        name_ar="دور مسؤول إعادة الفتح",
+        is_active=True,
+    )
     RolePermission.objects.create(role=role, permission=reopen_permission)
     UserRole.objects.create(user=user, role=role)
     UserRole.objects.create(user=user, role=reviewer_role)

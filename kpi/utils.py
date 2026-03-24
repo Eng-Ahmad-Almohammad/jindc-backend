@@ -140,11 +140,11 @@ def find_value_key(point: Dict[str, Any], date_key: Optional[str]) -> Optional[s
 def convert_timestamp_to_seconds(timestamp: float) -> float:
     """Convert Unix timestamp to seconds, handling milliseconds.
 
-    If timestamp > 1e10, assumes it's in milliseconds and converts to seconds.
+    If absolute timestamp > 1e10, assumes it's in milliseconds and converts to seconds.
     Unix timestamp in seconds for year 2000 is ~946M, year 2100 is ~4.1B.
-    Timestamps > 1e10 (10 billion) are likely milliseconds.
+    Timestamps with absolute value > 1e10 (10 billion) are likely milliseconds.
     """
-    if timestamp > 1e10:
+    if abs(timestamp) > 1e10:
         return timestamp / 1000.0
     return timestamp
 

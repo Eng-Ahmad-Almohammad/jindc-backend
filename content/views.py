@@ -3,7 +3,7 @@
 from typing import Any
 
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import QuerySet
+from django.db.models import Prefetch, QuerySet
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
@@ -73,11 +73,24 @@ class TopicViewSet(viewsets.ModelViewSet):
         # Filter for only published content
         queryset = get_latest_published_versions(ContentNode, queryset)
         if self.action == "retrieve":
+            latest_published_folders = get_latest_published_versions(
+                ContentNode,
+                ContentNode.objects.filter(type="folder", is_archived=False),
+            ).prefetch_related("datasets")
+            latest_published_sections = (
+                get_latest_published_versions(
+                    ContentNode,
+                    ContentNode.objects.filter(type="section", is_archived=False),
+                )
+                .select_related("section_meta")
+                .prefetch_related(
+                    Prefetch("children", queryset=latest_published_folders),
+                )
+            )
             # Prefetch children hierarchy for detail view
             # Note: Topics don't have parents, so no need to prefetch parent metadata
             queryset = queryset.prefetch_related(
-                "children__children__datasets",
-                "children__section_meta",
+                Prefetch("children", queryset=latest_published_sections),
             )
         return queryset
 
@@ -172,9 +185,13 @@ class SectionViewSet(viewsets.ModelViewSet):
         # Filter for only published content
         queryset = get_latest_published_versions(ContentNode, queryset)
         if self.action == "retrieve":
+            latest_published_folders = get_latest_published_versions(
+                ContentNode,
+                ContentNode.objects.filter(type="folder", is_archived=False),
+            ).prefetch_related("datasets")
             # Prefetch children hierarchy for detail view
             queryset = queryset.prefetch_related(
-                "children__datasets",
+                Prefetch("children", queryset=latest_published_folders),
             )
         return queryset
 
@@ -270,8 +287,14 @@ class FolderViewSet(viewsets.ModelViewSet):
         # Filter for only published content
         queryset = get_latest_published_versions(ContentNode, queryset)
         if self.action == "retrieve":
+            latest_published_datasets = get_latest_published_versions(
+                Dataset,
+                Dataset.objects.filter(node__isnull=False),
+            )
             # Prefetch datasets for detail view
-            queryset = queryset.prefetch_related("datasets")
+            queryset = queryset.prefetch_related(
+                Prefetch("datasets", queryset=latest_published_datasets),
+            )
         return queryset
 
     def get_serializer_class(self: "FolderViewSet") -> serializers.ModelSerializer:

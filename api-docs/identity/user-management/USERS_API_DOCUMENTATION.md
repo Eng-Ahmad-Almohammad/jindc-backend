@@ -108,12 +108,14 @@ Retrieve a paginated list of users with filtering, searching, and ordering capab
           {
             "id": "01JDQKROLE0000000001",
             "name": "Administrator",
+            "name_ar": "مدير النظام",
             "is_active": true,
             "permission_count": 25
           },
           {
             "id": "01JDQKROLE0000000002",
             "name": "Content Manager",
+            "name_ar": "مدير المحتوى",
             "is_active": true,
             "permission_count": 12
           }
@@ -133,6 +135,7 @@ Retrieve a paginated list of users with filtering, searching, and ordering capab
           {
             "id": "01JDQKROLE0000000003",
             "name": "Editor",
+            "name_ar": "محرر",
             "is_active": true,
             "permission_count": 8
           }
@@ -163,7 +166,8 @@ Retrieve a paginated list of users with filtering, searching, and ordering capab
 - `is_active`: Boolean - Whether the user is active
 - `roles`: Array - List of roles assigned to the user
   - `id`: String (ULID) - Role ID
-  - `name`: String - Role name
+  - `name`: String - Role English name
+  - `name_ar`: String - Role Arabic display name
   - `is_active`: Boolean - Whether the role is active
   - `permission_count`: Integer - Number of permissions in this role
 - `role_count`: Integer - Total number of roles assigned to the user (read-only)
@@ -232,12 +236,14 @@ Retrieve detailed information about a specific user, including all roles and eff
       {
         "id": "01JDQKROLE0000000001",
         "name": "Administrator",
+        "name_ar": "مدير النظام",
         "is_active": true,
         "permission_count": 25
       },
       {
         "id": "01JDQKROLE0000000002",
         "name": "Content Manager",
+        "name_ar": "مدير المحتوى",
         "is_active": true,
         "permission_count": 12
       }
@@ -289,7 +295,8 @@ Retrieve detailed information about a specific user, including all roles and eff
 - `full_name`: String - User's full name
 - `roles`: Array - List of active roles assigned to the user
   - `id`: String (ULID) - Role ID
-  - `name`: String - Role name
+  - `name`: String - Role English name
+  - `name_ar`: String - Role Arabic display name
   - `is_active`: Boolean - Whether the role is active
   - `permission_count`: Integer - Number of permissions in this role
 - `effective_permissions`: Array - All effective permissions for the user
