@@ -14,6 +14,21 @@ from notifications.models import Notification, NotificationChannel, Notification
 from notifications.tasks import send_notification_async, send_notification_batch_async
 from notifications.templates import build_notification_content
 
+_EMAIL_METADATA_WHITELIST = {"otp_code"}
+
+
+def _merge_email_metadata(
+    metadata: dict[str, Any] | None,
+    template_context: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Merge whitelisted keys from template_context into metadata for email rendering."""
+    merged = dict(metadata) if metadata else {}
+    if template_context:
+        for key in _EMAIL_METADATA_WHITELIST:
+            if key in template_context:
+                merged[key] = template_context[key]
+    return merged
+
 
 def get_user_preferences(user: User) -> NotificationPreference:
     """Return user notification preferences, creating defaults when missing."""
@@ -107,6 +122,7 @@ def create_notification(
         notification_type,
         template_context=template_context,
     )
+    merged_metadata = _merge_email_metadata(metadata, template_context)
     notification = Notification.objects.create(
         user=user,
         notification_type=notification_type,
@@ -116,7 +132,7 @@ def create_notification(
         message_ar=message_ar or content["message_ar"],
         channels=resolved_channels,
         related_object=related_object,
-        metadata=metadata or {},
+        metadata=merged_metadata,
     )
 
     if resolved_channels:
@@ -202,6 +218,7 @@ def create_bulk_notifications(
         notification_type,
         template_context=template_context,
     )
+    merged_metadata = _merge_email_metadata(metadata, template_context)
 
     for user in users:
         preferences = preferences_map[str(user.id)]
@@ -220,7 +237,7 @@ def create_bulk_notifications(
                 message_ar=content["message_ar"],
                 channels=channels,
                 related_object=related_object,
-                metadata=metadata or {},
+                metadata=merged_metadata,
             ),
         )
 
