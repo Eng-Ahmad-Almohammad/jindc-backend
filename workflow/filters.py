@@ -420,7 +420,7 @@ class WorkflowInstanceListFilter(django_filters.FilterSet):
         ra_ct = ContentType.objects.get_for_model(ResearcherApplication)
 
         user_q = Q(user__email__icontains=search_term) | Q(
-            user__full_name__icontains=search_term
+            user__full_name__icontains=search_term,
         )
         rda_ids = RequestDataApplication.objects.filter(
             Q(application_number__icontains=search_term)

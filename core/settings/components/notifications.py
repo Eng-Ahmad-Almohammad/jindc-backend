@@ -14,6 +14,7 @@ env = environ.Env(
     NOTIFICATION_PUSH_ENABLED=(bool, False),
     NOTIFICATION_PREFERENCES_CACHE_TIMEOUT=(int, 300),
     NOTIFICATION_BATCH_SIZE=(int, 10),
+    NOTIFICATION_EMAIL_BRAND_CHIP=(str, "JINDC"),
 )
 
 NOTIFICATION_EMAIL_ENABLED = env("NOTIFICATION_EMAIL_ENABLED")
@@ -22,6 +23,33 @@ NOTIFICATION_SMS_ENABLED = env("NOTIFICATION_SMS_ENABLED")
 NOTIFICATION_PUSH_ENABLED = env("NOTIFICATION_PUSH_ENABLED")
 NOTIFICATION_PREFERENCES_CACHE_TIMEOUT = env("NOTIFICATION_PREFERENCES_CACHE_TIMEOUT")
 NOTIFICATION_BATCH_SIZE = env("NOTIFICATION_BATCH_SIZE")
+
+NOTIFICATION_EMAIL_BRAND_CHIP = env("NOTIFICATION_EMAIL_BRAND_CHIP")
+
+# Email theme aligned with frontend :root tokens. Use solid colors + tables +
+# inline styles so Outlook (Word engine) renders reliably (no CSS gradients).
+NOTIFICATION_EMAIL_THEME = {
+    "page_bg": "#eef1f0",  # --color-gray-4
+    "card_bg": "#ffffff",
+    "card_border": "#d2d6db",  # --color-gray-12
+    "header_bg": "#236962",  # --color-green-1
+    "header_text": "#f3f4f6",  # --color-gray-10 (off-white, not #fff)
+    "header_subtitle": "#e3f6f4",  # --color-gray-6
+    "brand_chip_bg": "#3aafa4",  # --color-green-2
+    "brand_chip_text": "#061210",  # --color-black-1 (readable on teal chip)
+    "brand_chip_border": "#7ecbc4",  # --color-green-3
+    "text_body": "#4c5756",  # --color-gray-7 (neutral body, not black)
+    "text_muted": "#7f8a89",  # --color-gray-3
+    "divider": "#e5e7eb",  # --color-gray-9
+    "otp_bg": "#e3f6f4",  # --color-gray-6
+    "otp_border": "#3aafa4",  # --color-green-2
+    "otp_label": "#697170",  # --color-gray-2
+    "otp_code": "#236962",  # --color-green-1
+    "note_bg": "#f3f4f6",  # --color-gray-10
+    "note_border": "#3aafa4",  # --color-green-2
+    "note_text": "#394140",  # --color-gray-1
+    "accent": "#c56a5a",  # --color-orange-1 (optional CTAs)
+}
 
 NOTIFICATION_DEFAULT_CHANNELS = {
     "workflow_submitted": ["in_app", "email"],

@@ -5,8 +5,9 @@ from __future__ import annotations
 import logging
 
 from django.conf import settings
-from django.core.mail import send_mail
+from django.core.mail import EmailMultiAlternatives
 
+from notifications.email_rendering import DISCLAIMER_AR, DISCLAIMER_EN, render_notification_email_html
 from notifications.models import Notification
 
 logger = logging.getLogger(__name__)
@@ -32,7 +33,10 @@ class InAppBackend(NotificationBackend):
 
 
 class EmailBackend(NotificationBackend):
-    """Email notification backend using Django email settings."""
+    """Email notification backend using Django email settings.
+
+    Sends a multipart email with a plain-text fallback and a styled HTML body.
+    """
 
     def send(self: EmailBackend, notification: Notification) -> bool:
         """Send notification email to user."""
@@ -45,38 +49,27 @@ class EmailBackend(NotificationBackend):
             return False
 
         from_email = getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@example.com")
-        # Use English title for subject (or could use bilingual)
         subject = f"{notification.title_en} - {notification.title_ar}"
 
-        # Disclaimer in both languages
-        disclaimer_en = (
-            "If you received this message by mistake and you are not the intended "
-            "recipient, please ignore it and do not use its content, and we apologize "
-            "for any inconvenience that may have occurred."
-        )
-        disclaimer_ar = (
-            "في حال وصلتك هذه الرسالة عن طريق الخطأ ولم تكن أنت المقصود بها، "
-            "نرجو التكرم بتجاهلها وعدم استخدام محتواها، ونعتذر عن أي إزعاج قد يكون حصل"
-        )
-
-        # Combine both languages in the email body
-        # Format: English first, then Arabic, with clear separation
-        body = (
+        plain_body = (
             f"{notification.message_en}\n\n"
             f"---\n\n"
             f"{notification.message_ar}\n\n"
             f"---\n\n"
-            f"{disclaimer_en}\n\n"
-            f"{disclaimer_ar}"
+            f"{DISCLAIMER_EN}\n\n"
+            f"{DISCLAIMER_AR}"
         )
 
-        send_mail(
+        html_body = render_notification_email_html(notification)
+
+        msg = EmailMultiAlternatives(
             subject=subject,
-            message=body,
+            body=plain_body,
             from_email=from_email,
-            recipient_list=[user_email],
-            fail_silently=False,
+            to=[user_email],
         )
+        msg.attach_alternative(html_body, "text/html")
+        msg.send(fail_silently=False)
         return True
 
 

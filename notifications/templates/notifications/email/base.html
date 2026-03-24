@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <title>{{ title }}</title>
+    <!--[if mso]>
+    <noscript>
+        <xml>
+            <o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings>
+        </xml>
+    </noscript>
+    <![endif]-->
+    <style type="text/css">
+        /* Progressive enhancement only — Outlook ignores most of this */
+        @media only screen and (max-width: 620px) {
+            .email-container { width: 100% !important; }
+            .mobile-padding { padding-left: 16px !important; padding-right: 16px !important; }
+        }
+    </style>
+</head>
+<body style="margin:0;padding:0;background-color:{{ theme.page_bg }};">
+    <!--[if mso]>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:{{ theme.page_bg }};"><tr><td>
+    <![endif]-->
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:{{ theme.page_bg }};mso-line-height-rule:exactly;">
+        <tr>
+            <td align="center" style="padding:32px 16px;background-color:{{ theme.page_bg }};">
+                <table role="presentation" class="email-container" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%;max-width:600px;border-collapse:collapse;background-color:{{ theme.card_bg }};border:1px solid {{ theme.card_border }};">
+                    {# Header — solid fill (Outlook-safe) #}
+                    <tr>
+                        <td bgcolor="{{ theme.header_bg }}" style="background-color:{{ theme.header_bg }};padding:28px 28px 24px 28px;" class="mobile-padding">
+                            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                                <tr>
+                                    <td style="padding-bottom:14px;">
+                                        <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                                            <tr>
+                                                <td bgcolor="{{ theme.brand_chip_bg }}" style="background-color:{{ theme.brand_chip_bg }};border:1px solid {{ theme.brand_chip_border }};padding:6px 14px;font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:{{ theme.brand_chip_text }};">
+                                                    {{ brand_chip }}
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td style="font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:26px;font-weight:700;line-height:1.35;color:{{ theme.header_text }};">
+                                        {{ heading_en }}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td dir="rtl" style="font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:20px;font-weight:600;line-height:1.4;color:{{ theme.header_subtitle }};text-align:right;padding-top:8px;">
+                                        {{ heading_ar }}
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    {# Body #}
+                    <tr>
+                        <td style="padding:28px 28px 8px 28px;background-color:{{ theme.card_bg }};" class="mobile-padding">
+                            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                                <tr>
+                                    <td dir="ltr" style="font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.75;color:{{ theme.text_body }};text-align:left;">
+                                        {{ body_en|safe }}
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    {% if otp_code %}
+                    <tr>
+                        <td style="padding:8px 28px 20px 28px;background-color:{{ theme.card_bg }};" class="mobile-padding">
+                            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                                <tr>
+                                    <td align="center" bgcolor="{{ theme.otp_bg }}" style="background-color:{{ theme.otp_bg }};border:1px solid {{ theme.otp_border }};padding:20px 16px;">
+                                        <span style="display:block;font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:{{ theme.otp_label }};margin-bottom:10px;">Verification Code · رمز التحقق</span>
+                                        <span style="font-family:Consolas,Segoe UI,Helvetica,Arial,sans-serif;font-size:32px;font-weight:800;letter-spacing:0.22em;color:{{ theme.otp_code }};">{{ otp_code }}</span>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    {% endif %}
+                    <tr>
+                        <td style="padding:12px 28px;background-color:{{ theme.card_bg }};" class="mobile-padding">
+                            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                                <tr>
+                                    <td style="border-top:1px solid {{ theme.divider }};font-size:1px;line-height:1px;">&nbsp;</td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:8px 28px 20px 28px;background-color:{{ theme.card_bg }};" class="mobile-padding">
+                            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                                <tr>
+                                    <td dir="rtl" style="font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.75;color:{{ theme.text_body }};text-align:right;">
+                                        {{ body_ar|safe }}
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    {% if note_en %}
+                    <tr>
+                        <td style="padding:0 28px 12px 28px;background-color:{{ theme.card_bg }};" class="mobile-padding">
+                            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                                <tr>
+                                    <td dir="ltr" style="border-left:4px solid {{ theme.note_border }};background-color:{{ theme.note_bg }};padding:14px 16px;font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.65;color:{{ theme.note_text }};text-align:left;">
+                                        {{ note_en }}
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {% if note_ar %}
+                    <tr>
+                        <td style="padding:0 28px 20px 28px;background-color:{{ theme.card_bg }};" class="mobile-padding">
+                            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                                <tr>
+                                    <td dir="rtl" style="border-right:4px solid {{ theme.note_border }};background-color:{{ theme.note_bg }};padding:14px 16px;font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.65;color:{{ theme.note_text }};text-align:right;">
+                                        {{ note_ar }}
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    {% endif %}
+                    {# Footer #}
+                    <tr>
+                        <td style="padding:8px 28px 0 28px;background-color:{{ theme.card_bg }};" class="mobile-padding">
+                            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                                <tr>
+                                    <td style="border-top:1px solid {{ theme.divider }};font-size:1px;line-height:1px;">&nbsp;</td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:20px 28px 28px 28px;background-color:{{ theme.card_bg }};" class="mobile-padding">
+                            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+                                <tr>
+                                    <td style="font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.65;color:{{ theme.text_muted }};text-align:center;padding-bottom:10px;">
+                                        {{ disclaimer_en }}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td dir="rtl" style="font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.65;color:{{ theme.text_muted }};text-align:center;">
+                                        {{ disclaimer_ar }}
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+    <!--[if mso]>
+    </td></tr></table>
+    <![endif]-->
+</body>
+</html>
