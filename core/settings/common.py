@@ -83,6 +83,7 @@ INSTALLED_APPS = [
     "notifications",
     "applications",
     "audit",
+    "rest_captcha",
 ]
 
 # Add storages only when MinIO is enabled (production/dev)

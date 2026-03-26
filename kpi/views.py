@@ -1583,12 +1583,20 @@ class KPIWithTrendsAdminAvailablePlacementsView(APIView):
         topic_ids: list[str],
         mainpage_ct: ContentType,
         gov_ct: ContentType,
+        gov_code: str | None = None,
     ) -> None:
         """Process governorates when filtered."""
+        governorates_qs = Governorate.objects.all()
+        if gov_code:
+            governorates_qs = governorates_qs.filter(code=gov_code)
+
         all_governorates = list(
-            Governorate.objects.all()
-            .order_by("name_en")
-            .only("id", "name_en", "name_ar"),
+            governorates_qs.order_by("name_en").only(
+                "id",
+                "name_en",
+                "name_ar",
+                "code",
+            ),
         )
 
         if all_governorates:
@@ -1629,6 +1637,7 @@ class KPIWithTrendsAdminAvailablePlacementsView(APIView):
 
         Query parameters:
         - place_type: Filter by place type - "main" (default), "gov", "topic", or "all"
+        - gov_code: Governorate code to filter when `place_type=gov` (optional)
 
         Response structure:
         - main: Topics available for Main Page
@@ -1637,6 +1646,9 @@ class KPIWithTrendsAdminAvailablePlacementsView(APIView):
         """
         # Get filter parameter - default to "main" for better performance
         place_type = request.query_params.get("place_type", "main").lower()
+        gov_code = request.query_params.get("gov_code")
+        if gov_code:
+            gov_code = gov_code.strip()
 
         result = {}
 
@@ -1680,6 +1692,7 @@ class KPIWithTrendsAdminAvailablePlacementsView(APIView):
                 topic_ids,
                 mainpage_ct,
                 gov_ct,
+                gov_code=gov_code,
             )
 
         if place_type in ("all", "topic"):

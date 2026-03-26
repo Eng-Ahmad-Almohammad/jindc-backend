@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import django_filters
+from django.db.models import Q, QuerySet
 from django.utils.translation import gettext_lazy as _
 
 from audit.models import AuditLog, AuditModuleChoices
@@ -50,6 +51,10 @@ class AuditLogFilter(django_filters.FilterSet):
         lookup_expr="lte",
         label=_("Timestamp Before"),
     )
+    search = django_filters.CharFilter(
+        method="filter_search",
+        label=_("Search"),
+    )
 
     class Meta:
         """Meta options."""
@@ -64,4 +69,18 @@ class AuditLogFilter(django_filters.FilterSet):
             "content_type_id",
             "timestamp_after",
             "timestamp_before",
+            "search",
         ]
+
+    def filter_search(
+        self: "AuditLogFilter",
+        queryset: QuerySet[AuditLog],
+        name: str,
+        value: str,
+    ) -> QuerySet[AuditLog]:
+        """Search by actor full name or source IP address."""
+        if not value:
+            return queryset
+        return queryset.filter(
+            Q(actor__full_name__icontains=value) | Q(source_ip__icontains=value),
+        )

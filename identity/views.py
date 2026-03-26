@@ -801,7 +801,8 @@ class CitizenRegistrationView(APIView):
             "phone_number": "+962791234567",
             "birthdate": "1990-01-01",  # Required, must be at least 18 years old
             "accept_policy": true,  # Required, must accept registration policy
-            "captcha_token": "<google-recaptcha-v2-token-from-frontend>",  # Required
+            "captcha_key": "<captcha-key-from-captcha-endpoint>",  # Required
+            "captcha_value": "<captcha-typed-answer-from-user>",  # Required
             "identity_number": "123456789"  # optional
         }
 

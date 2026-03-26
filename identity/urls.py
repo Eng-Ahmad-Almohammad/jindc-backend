@@ -36,6 +36,8 @@ from identity.views import (
 urlpatterns = [
     # Public registration endpoints
     path("register/", CitizenRegistrationView.as_view(), name="citizen_registration"),
+    # Traditional text captcha endpoints (drf-captcha)
+    path("captcha/", include("rest_captcha.urls")),
     # JWT endpoints
     path("login/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
     path("refresh/", TokenRefreshView.as_view(), name="token_refresh"),

@@ -27,3 +27,4 @@ django-allauth[socialaccount]==65.14.0
 phonenumbers==9.0.25
 cryptography==46.0.5
 icalendar==7.0.3
+drf-captcha==0.2.1

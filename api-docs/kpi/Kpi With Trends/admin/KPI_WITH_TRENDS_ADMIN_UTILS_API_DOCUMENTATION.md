@@ -84,6 +84,9 @@ Authorization: Bearer <access_token>
   - If `place_type=topic`, returns only topics with available sections
   - If `place_type=all`, returns all places (main, governorates, and topics)
 
+- `gov_code` (String, optional)
+  - When `place_type=gov`, filter governorates by this `gov_code` (Governorate.code).
+
 Returns places (main page, governorates, and topics) with their available topics or sections for KPI With Trends placement. A topic/section is available for a place if the (place, topic/section) combination has less than 8 KPI With Trends.
 
 **Business Rules:**

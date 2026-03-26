@@ -13,13 +13,13 @@ logger = logging.getLogger(__name__)
 
 
 def send_feedback_reply_email(feedback: "Feedback") -> bool:
-    """Send email notification to feedback submitter when a reply is added.
+    """Notify feedback submitter when a reply is added.
 
     Args:
         feedback: The Feedback instance with a reply
 
     Returns:
-        True if email was sent successfully, False otherwise
+        True if a notification/email was successfully queued or sent, False otherwise.
     """
     if not feedback.reply or not feedback.email:
         logger.warning(
@@ -29,6 +29,39 @@ def send_feedback_reply_email(feedback: "Feedback") -> bool:
         return False
 
     try:
+        # Prefer the notification system when the submitter is a registered identity user.
+        # Feedback is public/anonymous, but we may still find a User by matching email.
+        from identity.models import User
+        from notifications.models import NotificationChannel, NotificationType
+        from notifications.services import create_notification
+
+        recipient_user = User.objects.filter(
+            email__iexact=feedback.email,
+            is_active=True,
+        ).first()
+        if recipient_user:
+            create_notification(
+                user=recipient_user,
+                notification_type=NotificationType.FEEDBACK_REPLIED,
+                channels=[NotificationChannel.EMAIL],
+                related_object=feedback,
+                template_context={"feedback": feedback},
+                metadata={
+                    "feedback_id": str(feedback.id),
+                    "reference_number": feedback.reference_number,
+                    "subject": feedback.subject,
+                    "category": (
+                        feedback.category.name_en if feedback.category else None
+                    ),
+                },
+            )
+            logger.info(
+                "Queued feedback reply notification to user %s for feedback %s",
+                recipient_user.id,
+                feedback.reference_number,
+            )
+            return True
+
         # Email subject - simple format that works for both languages
         subject = f"Re: {feedback.reference_number} - {feedback.subject}"
 

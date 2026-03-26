@@ -3,6 +3,7 @@
 from typing import Any
 
 from django.contrib.contenttypes.models import ContentType
+from django.db.models import Q, Subquery
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
@@ -508,15 +509,28 @@ class WorkflowInstanceListView(ListAPIView):
         ]
 
     def get_queryset(self: "WorkflowInstanceListView") -> Any:
-        """Return application workflow instances (researcher + request-data)."""
+        """Return application workflow instances (researcher + request-data) that still exist."""
         from applications.models import RequestDataApplication, ResearcherApplication
 
-        app_cts = ContentType.objects.get_for_models(
-            RequestDataApplication,
-            ResearcherApplication,
-        ).values()
+        rda_ct = ContentType.objects.get_for_model(RequestDataApplication)
+        ra_ct = ContentType.objects.get_for_model(ResearcherApplication)
+
+        # Exclude dangling WorkflowInstance rows after hard-deleting applications.
         return (
-            WorkflowInstance.objects.filter(content_type__in=app_cts)
+            WorkflowInstance.objects.filter(
+                Q(
+                    content_type=rda_ct,
+                    object_id__in=Subquery(
+                        RequestDataApplication.objects.values("id"),
+                    ),
+                )
+                | Q(
+                    content_type=ra_ct,
+                    object_id__in=Subquery(
+                        ResearcherApplication.objects.values("id"),
+                    ),
+                ),
+            )
             .select_related(
                 "workflow",
                 "current_step",
@@ -547,15 +561,28 @@ class WorkflowInstanceDetailView(RetrieveAPIView):
         ]
 
     def get_queryset(self: "WorkflowInstanceDetailView") -> Any:
-        """Return application workflow instances (researcher + request-data)."""
+        """Return application workflow instances (researcher + request-data) that still exist."""
         from applications.models import RequestDataApplication, ResearcherApplication
 
-        app_cts = ContentType.objects.get_for_models(
-            RequestDataApplication,
-            ResearcherApplication,
-        ).values()
+        rda_ct = ContentType.objects.get_for_model(RequestDataApplication)
+        ra_ct = ContentType.objects.get_for_model(ResearcherApplication)
+
+        # Exclude dangling WorkflowInstance rows after hard-deleting applications.
         return (
-            WorkflowInstance.objects.filter(content_type__in=app_cts)
+            WorkflowInstance.objects.filter(
+                Q(
+                    content_type=rda_ct,
+                    object_id__in=Subquery(
+                        RequestDataApplication.objects.values("id"),
+                    ),
+                )
+                | Q(
+                    content_type=ra_ct,
+                    object_id__in=Subquery(
+                        ResearcherApplication.objects.values("id"),
+                    ),
+                ),
+            )
             .select_related(
                 "workflow",
                 "current_step",
@@ -808,6 +835,23 @@ class WorkflowReopenTargetsView(APIView):
         """Return eligible steps to reopen to."""
         workflow_instance = get_object_or_404(WorkflowInstance, pk=pk)
 
+        # Guard against dangling WorkflowInstance rows after hard-deleting applications.
+        from applications.models import RequestDataApplication, ResearcherApplication
+
+        content_object = workflow_instance.content_object
+        if not isinstance(
+            content_object,
+            (ResearcherApplication, RequestDataApplication),
+        ):
+            return Response(
+                {
+                    "detail": _(
+                        "Cannot reopen because the underlying application no longer exists.",
+                    ),
+                },
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
         if workflow_instance.status not in (
             WorkflowExecutionStatusChoices.COMPLETED,
             WorkflowExecutionStatusChoices.REJECTED,
@@ -915,9 +959,25 @@ class WorkflowReopenView(APIView):
         """Reopen workflow instance to a chosen step."""
         workflow_instance = get_object_or_404(WorkflowInstance, pk=pk)
 
+        # Guard against dangling WorkflowInstance rows after hard-deleting applications.
+        from applications.models import RequestDataApplication, ResearcherApplication
+
+        content_object = workflow_instance.content_object
+        if not isinstance(
+            content_object,
+            (ResearcherApplication, RequestDataApplication),
+        ):
+            return Response(
+                {
+                    "detail": _(
+                        "Cannot reopen because the underlying application no longer exists.",
+                    ),
+                },
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
         serializer = WorkflowReopenSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-
         updated_instance = reopen_application_workflow(
             workflow_instance,
             serializer.validated_data["target_step_execution_id"],

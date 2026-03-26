@@ -109,6 +109,43 @@ def test_audit_list_filter_by_module(settings, user_with_audit_read_permission):
 
 
 @pytest.mark.django_db
+def test_audit_list_search_actor_name_and_ip(settings, user_with_audit_read_permission):
+    """Searching should match actor full_name and source_ip."""
+    settings.ENABLE_PERMISSIONS = True
+
+    actor = User.objects.create_user(
+        email="actor.search@example.com",
+        password="testpass123",
+        full_name="John Doe",
+        is_active=True,
+        is_verified=True,
+    )
+
+    entry = AuditLog.objects.create(
+        action="created",
+        module="kpi",
+        actor=actor,
+        source_ip="192.168.1.100",
+    )
+
+    resp = _call_audit_list(
+        user_with_audit_read_permission,
+        {"search": "john"},
+    )
+    assert resp.status_code == status.HTTP_200_OK
+    results = _extract_list(resp.data)
+    assert any(item["id"] == str(entry.id) for item in results)
+
+    resp_ip = _call_audit_list(
+        user_with_audit_read_permission,
+        {"search": "192.168"},
+    )
+    assert resp_ip.status_code == status.HTTP_200_OK
+    results_ip = _extract_list(resp_ip.data)
+    assert any(item["id"] == str(entry.id) for item in results_ip)
+
+
+@pytest.mark.django_db
 def test_audit_detail_returns_diffs(settings, user_with_audit_read_permission):
     """Audit detail should expose data_before/data_after."""
     settings.ENABLE_PERMISSIONS = True

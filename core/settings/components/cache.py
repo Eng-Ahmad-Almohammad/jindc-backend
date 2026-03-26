@@ -61,6 +61,7 @@ if use_redis:
             },
             "KEY_PREFIX": "jindc",
             "TIMEOUT": 300,  # Default timeout (5 minutes)
+            "MAX_ENTRIES": 10000,
         },
     }
 else:

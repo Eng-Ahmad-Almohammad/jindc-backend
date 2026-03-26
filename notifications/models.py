@@ -62,6 +62,7 @@ class NotificationType(models.TextChoices):
     WORKFLOW_STEP_DEADLINE_EXCEEDED = "workflow_step_deadline_exceeded", _(
         "Workflow Step Deadline Exceeded",
     )
+    FEEDBACK_REPLIED = "feedback_replied", _("Feedback Replied")
 
 
 class Notification(BaseModel):

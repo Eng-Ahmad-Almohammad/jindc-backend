@@ -288,6 +288,88 @@ def build_feedback_received_notification(feedback: Any) -> dict[str, str]:
     }
 
 
+def build_feedback_replied_notification(feedback: Any) -> dict[str, str]:
+    """Build notification content for when an existing feedback is replied to."""
+    from django.utils import timezone
+
+    reference_number = getattr(feedback, "reference_number", "")
+    subject = getattr(feedback, "subject", "")
+    submitter_name = getattr(feedback, "name", "")
+    reply = getattr(feedback, "reply", "") or ""
+    category = getattr(feedback, "category", None)
+
+    category_en = getattr(category, "name_en", "") if category else ""
+    category_ar = getattr(category, "name_ar", "") if category else ""
+
+    created_at = getattr(feedback, "created_at", None)
+    if created_at:
+        if timezone.is_aware(created_at):
+            created_at = timezone.localtime(created_at)
+        date_str = created_at.strftime("%Y-%m-%d %H:%M")
+    else:
+        date_str = ""
+
+    # Truncate subject to keep emails concise
+    if subject and len(subject) > 20:
+        subject = subject[:20] + "..."
+
+    header = f"Replied to your feedback (Reference: {reference_number})."
+    if category_en:
+        header += f" Category: {category_en}."
+    if date_str:
+        header += f" Submitted: {date_str}."
+
+    header_ar = "تم الرد على ملاحظتك. "
+    if reference_number:
+        header_ar += f"(الرقم المرجعي: {reference_number}). "
+    if category_ar:
+        header_ar += f"الفئة: {category_ar}. "
+    if date_str:
+        header_ar += f"تاريخ الإرسال: {date_str}."
+
+    greeting_en = f"Dear {submitter_name}," if submitter_name else "Dear Customer,"
+    greeting_ar = (
+        f"عزيزي/عزيزتي {submitter_name}," if submitter_name else "عزيزي/عزيزتي العميل,"
+    )
+
+    message_en = (
+        f"{greeting_en}\n\n"
+        f"{header}\n"
+        f"Subject: {subject}\n\n"
+        f"Reply:\n{reply}\n\n"
+        f"---\n"
+        f"Reference: {reference_number}\n"
+        f"Subject: {subject}\n"
+        f"Category: {category_en}\n"
+        f"Submitted: {date_str}\n"
+        f"\n"
+        f"Best regards,\n"
+        f"Support Team"
+    )
+
+    message_ar = (
+        f"{greeting_ar}\n\n"
+        f"{header_ar}\n"
+        f"الموضوع: {subject}\n\n"
+        f"نص الرد:\n{reply}\n\n"
+        f"---\n"
+        f"الرقم المرجعي: {reference_number}\n"
+        f"الموضوع: {subject}\n"
+        f"الفئة: {category_ar}\n"
+        f"تاريخ الإرسال: {date_str}\n"
+        f"\n"
+        f"مع خالص التحية،\n"
+        f"فريق الدعم"
+    )
+
+    return {
+        "title_en": "Feedback replied",
+        "title_ar": "تم الرد على ملاحظتك",
+        "message_en": message_en,
+        "message_ar": message_ar,
+    }
+
+
 def _build_workflow_notification(
     notification_type: str,
     workflow_instance: Any,
@@ -720,6 +802,8 @@ def build_notification_content(  # noqa: C901
     # Handle feedback notifications
     if notification_type == NotificationType.FEEDBACK_RECEIVED:
         return build_feedback_received_notification(feedback)
+    if notification_type == NotificationType.FEEDBACK_REPLIED:
+        return build_feedback_replied_notification(feedback)
     # Handle workflow notifications
     if not workflow_instance:
         return {

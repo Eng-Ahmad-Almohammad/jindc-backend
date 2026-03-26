@@ -46,6 +46,7 @@ The error format follows the DRF Standardized Errors handler structure.
 These endpoints require authentication with JWT token and **`EMPLOYEE`** access context.
 
 **Permission Required:**
+
 - `audit.auditlog.read_auditlog` with `EMPLOYEE` access context
 
 ---
@@ -122,6 +123,14 @@ Returns audit log entries ordered by `timestamp` descending (newest first).
   - Filter entries where `timestamp <= timestamp_before`
   - Example: `?timestamp_before=2026-12-31T23:59:59Z`
 
+- `search` (string, optional)
+  - Case-insensitive partial match (icontains) on:
+    - `actor.full_name`
+    - `source_ip`
+  - Examples:
+    - `?search=john`
+    - `?search=192.168`
+
 #### Pagination
 
 This endpoint uses limit/offset pagination.
@@ -130,6 +139,7 @@ This endpoint uses limit/offset pagination.
 - `offset` (integer, optional)
 
 **Note:** Depending on your global pagination configuration, the response `data` can be:
+
 - A paginated object: `{count, next, previous, results}`
 - Or a raw array of items (if pagination is not applied)
 

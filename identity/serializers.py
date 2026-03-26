@@ -4,11 +4,10 @@ import logging
 from datetime import date
 
 import phonenumbers
-import requests
-from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
+from rest_captcha.serializers import RestCaptchaSerializer
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
@@ -107,7 +106,7 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         return token
 
 
-class CitizenRegistrationSerializer(serializers.Serializer):
+class CitizenRegistrationSerializer(RestCaptchaSerializer):
     """Serializer for citizen registration.
 
     Creates a User and IdentityProviderAccount with LOCAL provider
@@ -170,74 +169,6 @@ class CitizenRegistrationSerializer(serializers.Serializer):
             )
         return value
 
-    def validate_captcha_token(
-        self: "CitizenRegistrationSerializer",
-        value: str,
-    ) -> str:
-        """Validate captcha token against Google reCAPTCHA v2 siteverify endpoint."""
-        if not value:
-            raise serializers.ValidationError(
-                _("Captcha verification failed."),
-                code="captcha_invalid",
-            )
-
-        recaptcha_secret = getattr(settings, "RECAPTCHA_SECRET", "")
-        recaptcha_siteverify_url = getattr(
-            settings,
-            "RECAPTCHA_SITEVERIFY_URL",
-            "https://www.google.com/recaptcha/api/siteverify",
-        )
-
-        if not recaptcha_secret:
-            logger.error("RECAPTCHA_SECRET is not configured")
-            raise serializers.ValidationError(
-                _("Captcha verification is unavailable."),
-                code="captcha_unavailable",
-            )
-
-        payload = {
-            "secret": recaptcha_secret,
-            "response": value,
-        }
-
-        request = self.context.get("request")
-        remote_ip = None
-        if request:
-            remote_ip = request.META.get("HTTP_X_FORWARDED_FOR") or request.META.get(
-                "REMOTE_ADDR",
-            )
-            if remote_ip and "," in remote_ip:
-                remote_ip = remote_ip.split(",")[0].strip()
-        if remote_ip:
-            payload["remoteip"] = remote_ip
-
-        try:
-            response = requests.post(
-                recaptcha_siteverify_url,
-                data=payload,
-                timeout=5,
-            )
-            response.raise_for_status()
-            result = response.json()
-        except (requests.RequestException, ValueError) as exc:
-            logger.warning("Google reCAPTCHA verification request failed: %s", str(exc))
-            raise serializers.ValidationError(
-                _("Captcha verification failed."),
-                code="captcha_unreachable",
-            )
-
-        if not result.get("success", False):
-            logger.info(
-                "Google reCAPTCHA verification rejected token. errors=%s",
-                result.get("error-codes", []),
-            )
-            raise serializers.ValidationError(
-                _("Captcha verification failed."),
-                code="captcha_invalid",
-            )
-
-        return value
-
     def validate_email(self: "CitizenRegistrationSerializer", value: str) -> str:
         """Validate that email is unique."""
         normalized_email = normalize_email_value(value)
@@ -297,6 +228,8 @@ class CitizenRegistrationSerializer(serializers.Serializer):
         # Remove non-model fields
         validated_data.pop("accept_policy", None)
         validated_data.pop("captcha_token", None)
+        validated_data.pop("captcha_key", None)
+        validated_data.pop("captcha_value", None)
 
         # Create User (active but unverified)
         user = User.objects.create_user(
