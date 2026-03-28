@@ -9,6 +9,7 @@ from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from rest_captcha.serializers import RestCaptchaSerializer
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from identity.models import (
@@ -134,7 +135,13 @@ class CitizenRegistrationSerializer(RestCaptchaSerializer):
         required=True,
         max_length=20,
         help_text=_("Phone number in international format (e.g., +9627XXXXXXXX)"),
-        validators=[validate_phone_numbers],
+        validators=[
+            validate_phone_numbers,
+            UniqueValidator(
+                queryset=User.objects.all(),
+                message=_("A user with this phone number already exists."),
+            ),
+        ],
     )
     birthdate = serializers.DateField(
         required=True,

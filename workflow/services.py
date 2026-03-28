@@ -1617,6 +1617,7 @@ def _clone_content_node_metadata(
         SectionMetadata.objects.update_or_create(
             node=target,
             defaults={
+                "section_role": source.section_meta.section_role,
                 "icon": source.section_meta.icon,
             },
         )

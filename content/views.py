@@ -36,8 +36,8 @@ from workflow.utils import (
     has_newer_unarchived_version_in_chain,
 )
 
-from .filters import ContentNodeAdminFilter, GovernorateFilter
-from .models import ContentNode, Governorate, SectionMetadata, TopicFollow, TopicMetadata
+from .filters import ContentNodeAdminFilter, GovernorateFilter, SectionListFilter
+from .models import ContentNode, Governorate, SectionMetadata, SectionRole, TopicFollow, TopicMetadata
 from .serializers import (
     ContentNodeCreateSerializer,
     ContentNodeDetailSerializer,
@@ -169,6 +169,8 @@ class SectionViewSet(viewsets.ModelViewSet):
 
     serializer_class = ContentNodeListSerializer
     permission_classes = [AllowAny]
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = SectionListFilter
 
     def get_queryset(self: "SectionViewSet") -> QuerySet[ContentNode]:
         """Get sections for a specific topic."""
@@ -265,6 +267,48 @@ class SectionViewSet(viewsets.ModelViewSet):
             {"detail": _("Delete operation is not allowed for sections.")},
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
         )
+
+
+class MinistryPlanningIndicatorsSectionView(APIView):
+    """Public single-object endpoint for the Ministry Planning Indicators section.
+
+    Avoids requiring a topic id from clients; returns the same payload shape as
+    ``GET .../topics/<topic_id>/sections/<section_id>/`` for the MPI section only.
+    """
+
+    permission_classes = [AllowAny]
+
+    def get(
+        self: "MinistryPlanningIndicatorsSectionView",
+        request: Request,
+    ) -> Response:
+        """Return the published MPI section, or 404 if none."""
+        queryset = ContentNode.objects.filter(
+            type="section",
+            section_meta__section_role=SectionRole.MINISTRY_PLANNING_INDICATORS,
+        ).select_related("parent", "parent__topic_meta")
+
+        queryset = get_latest_published_versions(ContentNode, queryset)
+
+        latest_published_folders = get_latest_published_versions(
+            ContentNode,
+            ContentNode.objects.filter(type="folder", is_archived=False),
+        ).prefetch_related("datasets")
+
+        queryset = queryset.prefetch_related(
+            Prefetch("children", queryset=latest_published_folders),
+            "section_meta",
+        )
+
+        section = queryset.first()
+        if not section:
+            return Response(
+                {"detail": _("Ministry Planning Indicators section is not available.")},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        serializer = ContentNodeDetailSerializer(section)
+        return Response(serializer.data)
 
 
 class FolderViewSet(viewsets.ModelViewSet):

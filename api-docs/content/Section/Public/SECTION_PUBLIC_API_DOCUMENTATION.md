@@ -71,7 +71,15 @@ List all published sections for a specific published topic. Returns only the lat
 
 **Query Parameters:**
 
-None. This endpoint does not support filtering or pagination.
+- `section_role` (String, optional)
+  - Exact match on the section’s metadata role (`SectionMetadata.section_role`)
+  - Valid values:
+    - `standard` — default role for normal sections
+    - `ministry_planning_indicators` — the single Ministry Planning Indicators section (system-wide)
+  - Example: `?section_role=ministry_planning_indicators` returns only that section when it exists under this topic and is published
+  - Invalid values are rejected by the filter (validation error)
+
+**Note:** Listing still requires a `topic_id` in the path. To fetch the MPI section **without** knowing the topic id, use **GET** `/sections/ministry-planning-indicators/` (see below).
 
 **Response (200 OK):**
 
@@ -97,6 +105,7 @@ None. This endpoint does not support filtering or pagination.
       "topic_metadata": null,
       "section_metadata": {
         "id": "01JDQKSECMETA00000001",
+        "section_role": "standard",
         "icon": "trending-up"
       },
       "status": "completed",
@@ -126,6 +135,7 @@ None. This endpoint does not support filtering or pagination.
 - `topic_metadata`: Always `null` for sections (topic metadata is only returned for topic nodes)
 - `section_metadata`: Object or `null` - Lightweight section metadata when present
   - `id`: String (ULID) - Section metadata record ID
+  - `section_role`: String - `standard` or `ministry_planning_indicators` (only one section in the system may use the latter)
   - `icon`: String - Lucide icon name (e.g. `"trending-up"`, `"home"`) for UI display
   - If the section has no metadata row, this is `null` (and `has_metadata` is `false`)
 - `status`: String - Section workflow status (always `"completed"` for published sections)
@@ -166,7 +176,47 @@ If the topic has no published sections, an empty array is returned:
 
 ---
 
-### 2. Retrieve Section
+### 2. Ministry Planning Indicators Section (global)
+
+**GET** `/sections/ministry-planning-indicators/`
+
+**Authentication:** Not required (public endpoint)
+
+**Permission:** None (public access)
+
+Returns the **published** section whose metadata has `section_role=ministry_planning_indicators`. Same response shape as **Retrieve Section** (`ContentNode` detail with folder hierarchy). No `topic_id` or `section_id` required.
+
+**Path Parameters:** None.
+
+**Query Parameters:** None.
+
+**Response (200 OK):**
+
+Same structure as **Retrieve Section** (single object in `data`). The section’s `parent` is the topic; `section_metadata` includes `section_role`, `icon`, and timestamps as in the detail serializer.
+
+**Error Responses:**
+
+#### 404 Not Found — No published MPI section configured:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [
+      {
+        "attr": null,
+        "code": "not_found",
+        "detail": "Ministry Planning Indicators section is not available."
+      }
+    ]
+  }
+}
+```
+
+---
+
+### 3. Retrieve Section
 
 **GET** `/topics/<topic_id>/sections/<section_id>/`
 
@@ -207,8 +257,11 @@ Retrieve a specific published section for a topic. Returns the section with its 
     "children_count": 3,
     "folder_count": 3,
     "dataset_count": 0,
+    "topic_metadata": null,
     "section_metadata": {
       "id": "01JDQKSECMETA00000001",
+      "node": "01JDQKSECTION0000000001",
+      "section_role": "standard",
       "icon": "trending-up",
       "created_at": "2024-01-01T00:00:00Z",
       "updated_at": "2024-01-01T00:00:00Z"
@@ -251,7 +304,8 @@ Retrieve a specific published section for a topic. Returns the section with its 
 - `children_count`: Integer - Number of direct child folders
 - `folder_count`: Integer - Number of folders (same as `children_count`)
 - `dataset_count`: Integer - Always 0 for sections (datasets are under folders)
-- `section_metadata`: Object (nullable) - Section metadata object if exists
+- `topic_metadata`: Always `null` on section detail responses
+- `section_metadata`: Object (nullable) - Full metadata row when present: `id`, `node` (section id), `section_role`, `icon`, `created_at`, `updated_at`
 - `children_hierarchy`: Array (nullable) - Nested structure of folders, datasets, and dashboards
   - Only published content is included
 - `status`: String - Section workflow status (always `"completed"` for published sections)
@@ -306,7 +360,40 @@ fetch(`/api/v1/content/topics/${topicId}/sections/`, {
   });
 ```
 
-### 2. Retrieve a Specific Section
+### 2. Ministry Planning Indicators Section (no topic id)
+
+```javascript
+fetch("/api/v1/content/sections/ministry-planning-indicators/", {
+  method: "GET",
+})
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("MPI section:", data.data);
+      console.log("Topic id:", data.data.parent?.id);
+    } else {
+      console.error("Error:", data.error);
+    }
+  });
+```
+
+### 3. List sections filtered by role (under a known topic)
+
+```javascript
+const topicId = "01JDQKTOPIC00000000001";
+fetch(
+  `/api/v1/content/topics/${topicId}/sections/?section_role=ministry_planning_indicators`,
+  { method: "GET" },
+)
+  .then((response) => response.json())
+  .then((data) => {
+    if (data.success) {
+      console.log("Matching sections:", data.data);
+    }
+  });
+```
+
+### 4. Retrieve a Specific Section
 
 ```javascript
 const topicId = "01JDQKTOPIC00000000001";
@@ -326,7 +413,7 @@ fetch(`/api/v1/content/topics/${topicId}/sections/${sectionId}/`, {
   });
 ```
 
-### 3. Display Topic with All Sections
+### 5. Display Topic with All Sections
 
 ```javascript
 async function getTopicWithSections(topicId) {
@@ -370,7 +457,7 @@ getTopicWithSections(topicId)
   });
 ```
 
-### 4. Get Section with Folders
+### 6. Get Section with Folders
 
 ```javascript
 const topicId = "01JDQKTOPIC00000000001";
@@ -408,12 +495,12 @@ fetch(`/api/v1/content/topics/${topicId}/sections/${sectionId}/`, {
 
 3. **Read-Only**: All endpoints are read-only. No create, update, or delete operations are available.
 
-4. **Nested Structure**: Sections are nested under topics in the URL structure. The topic must be published for its sections to be accessible.
+4. **Nested Structure**: Sections are usually nested under topics (`/topics/<topic_id>/sections/`). The topic must be published for those lists and retrieves to work. The **Ministry Planning Indicators** shortcut (`/sections/ministry-planning-indicators/`) does not require a topic id.
 
 5. **Parent Topic Requirement**: 
-   - Sections are always accessed via their parent topic
-   - The topic must exist and be published
-   - If the topic is not published, sections are not accessible
+   - Nested list/retrieve: the topic must exist and be published, and the section must belong to that topic
+   - The MPI shortcut returns the section together with its `parent` topic object
+   - If the topic is not published, nested routes do not expose its sections
 
 6. **Content Filtering**:
    - Only published Sections are returned
@@ -423,7 +510,7 @@ fetch(`/api/v1/content/topics/${topicId}/sections/${sectionId}/`, {
 
 7. **Versioning**: The system uses versioning for content. Only the latest published version is returned, excluding older archived versions.
 
-8. **Metadata**: Section metadata is included when available. On the **list** endpoint, `section_metadata` contains `{ id, icon }` when metadata exists (use `icon` for Lucide or similar UI). On **retrieve**, the detail serializer returns a fuller `section_metadata` object. Metadata is optional and may be `null`.
+8. **Metadata**: Section metadata is included when available. On the **list** endpoint, `section_metadata` contains `{ id, section_role, icon }` when metadata exists (use `icon` for Lucide or similar UI). On **retrieve** (and the MPI shortcut endpoint), the detail serializer returns a fuller `section_metadata` object including `section_role`. Metadata is optional and may be `null`.
 
 9. **Hierarchy**: The `children_hierarchy` field contains nested folders, datasets, and dashboards for the section.
 
@@ -437,8 +524,10 @@ fetch(`/api/v1/content/topics/${topicId}/sections/${sectionId}/`, {
 
 13. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
 
-14. **No Pagination**: List endpoints do not support pagination. All matching results are returned in a single response.
+14. **List filtering**: The sections list supports optional `section_role`. There is no other pagination or search on the public sections list.
 
-15. **Ordering**: Results are ordered by `created_at` in ascending order (oldest first)
+15. **No Pagination**: List endpoints do not support pagination. All matching results are returned in a single response.
 
-16. **Status Field**: The `status` field always returns `"completed"` for published sections, as only published content is returned through public endpoints.
+16. **Ordering**: Results are ordered by `created_at` in ascending order (oldest first)
+
+17. **Status Field**: The `status` field always returns `"completed"` for published sections, as only published content is returned through public endpoints.

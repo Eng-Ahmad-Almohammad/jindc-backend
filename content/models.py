@@ -184,6 +184,15 @@ class TopicMetadata(BaseModel):
         return f"Metadata for {self.node.name_en}"
 
 
+class SectionRole(models.TextChoices):
+    """Well-known roles for section metadata (still `ContentNode.type == "section"`)."""
+
+    STANDARD = "standard", _("Standard section")
+    MINISTRY_PLANNING_INDICATORS = "ministry_planning_indicators", _(
+        "Ministry Planning Indicators",
+    )
+
+
 class SectionMetadata(BaseModel):
     """Additional metadata specific to Section nodes."""
 
@@ -192,6 +201,16 @@ class SectionMetadata(BaseModel):
         on_delete=models.CASCADE,
         related_name="section_meta",
         limit_choices_to={"type": "section"},
+    )
+    section_role = models.CharField(
+        _("Section role"),
+        max_length=64,
+        choices=SectionRole.choices,
+        default=SectionRole.STANDARD,
+        db_index=True,
+        help_text=_(
+            "Use Ministry Planning Indicators for the single system-wide MPI section.",
+        ),
     )
     icon = models.CharField(
         _("Icon"),
@@ -206,6 +225,15 @@ class SectionMetadata(BaseModel):
 
         verbose_name = _("Section Metadata")
         verbose_name_plural = _("Section Metadata")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["section_role"],
+                condition=models.Q(
+                    section_role=SectionRole.MINISTRY_PLANNING_INDICATORS,
+                ),
+                name="content_sectionmeta_unique_mpi_section_role",
+            ),
+        ]
 
     def __str__(self: "SectionMetadata") -> str:
         """Return string representation."""

@@ -90,8 +90,8 @@ class TopicMetadataAdmin(admin.ModelAdmin):
 class SectionMetadataAdmin(admin.ModelAdmin):
     """Admin interface for SectionMetadata."""
 
-    list_display = ["node", "icon", "created_at"]
-    list_filter = ["created_at"]
+    list_display = ["node", "section_role", "icon", "created_at"]
+    list_filter = ["section_role", "created_at"]
     search_fields = [
         "node__name_en",
         "node__name_ar",
@@ -108,7 +108,7 @@ class SectionMetadataAdmin(admin.ModelAdmin):
         (
             _("Metadata"),
             {
-                "fields": ["icon"],
+                "fields": ["section_role", "icon"],
             },
         ),
         (

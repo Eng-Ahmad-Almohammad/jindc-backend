@@ -5,7 +5,7 @@ from django.db.models import Q, QuerySet
 
 from workflow.utils import filter_queryset_by_workflow_status
 
-from .models import ContentNode, Governorate
+from .models import ContentNode, Governorate, SectionRole
 
 
 class GovernorateFilter(django_filters.FilterSet):
@@ -28,6 +28,10 @@ class ContentNodeAdminFilter(django_filters.FilterSet):
     """Admin filters for ContentNode endpoints."""
 
     search = django_filters.CharFilter(method="filter_search")
+    section_role = django_filters.ChoiceFilter(
+        field_name="section_meta__section_role",
+        choices=SectionRole.choices,
+    )
     workflow_status = django_filters.ChoiceFilter(
         method="filter_by_workflow_status",
         choices=[
@@ -52,6 +56,7 @@ class ContentNodeAdminFilter(django_filters.FilterSet):
             "workflow_status",
             "type",
             "parent_id",
+            "section_role",
         ]
 
     def filter_search(
@@ -78,3 +83,21 @@ class ContentNodeAdminFilter(django_filters.FilterSet):
     ) -> QuerySet[ContentNode]:
         """Filter ContentNodes by workflow status."""
         return filter_queryset_by_workflow_status(ContentNode, queryset, value)
+
+
+class SectionListFilter(django_filters.FilterSet):
+    """Query params for public section listings under a topic.
+
+    - section_role: exact match on `SectionMetadata.section_role` (e.g. ministry_planning_indicators)
+    """
+
+    section_role = django_filters.ChoiceFilter(
+        field_name="section_meta__section_role",
+        choices=SectionRole.choices,
+    )
+
+    class Meta:
+        """Meta options."""
+
+        model = ContentNode
+        fields = ["section_role"]
