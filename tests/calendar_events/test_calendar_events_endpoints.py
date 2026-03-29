@@ -73,6 +73,7 @@ def non_recurring_event(topic):
         place_en="Location",
         place_ar="الموقع",
         recurrence=RecurrenceChoices.NO_REPEAT,
+        event_color="#10b981",
         image=image,
     )
 
@@ -94,6 +95,7 @@ def yearly_event(topic):
         place_en="Location",
         place_ar="الموقع",
         recurrence=RecurrenceChoices.YEARLY,
+        event_color="#10b981",
         image=image,
     )
 
@@ -115,6 +117,7 @@ def quarterly_event(topic):
         place_en="Location",
         place_ar="الموقع",
         recurrence=RecurrenceChoices.QUARTERLY,
+        event_color="#10b981",
         image=image,
     )
 
@@ -136,6 +139,7 @@ def monthly_event(topic):
         place_en="Location",
         place_ar="الموقع",
         recurrence=RecurrenceChoices.MONTHLY,
+        event_color="#10b981",
         image=image,
     )
 
@@ -250,6 +254,7 @@ class TestCalendarEventListView:
             place_en="Location",
             place_ar="الموقع",
             recurrence=RecurrenceChoices.YEARLY,
+            event_color="#10b981",
             image=image,
         )
 
@@ -290,6 +295,35 @@ class TestCalendarEventListView:
         # Should have multiple quarterly occurrences
         assert len(data) >= 1
         assert all(item["id"] == str(quarterly_event.id) for item in data)
+
+    def test_list_quarterly_march_anchor_no_false_april_occurrence(
+        self, api_client, topic
+    ):
+        """Quarterly anchored Mar 1: Apr–May window must not show a bogus monthly-style date."""
+        event_date = datetime(2026, 3, 1, 12, 0, 0, tzinfo=dt_timezone.utc)
+        image = ContentFile(b"fake image content", name="test.jpg")
+        event = CalendarEvent.objects.create(
+            event_date=event_date,
+            name_en="Q Event",
+            name_ar="حدث",
+            topic=topic,
+            description_en="Quarterly from March",
+            description_ar="ربع سنوي",
+            place_en="Here",
+            place_ar="هنا",
+            recurrence=RecurrenceChoices.QUARTERLY,
+            event_color="#10b981",
+            image=image,
+        )
+        from_date = "2026-04-01T00:00:00.000Z"
+        to_date = "2026-05-01T23:59:59.999Z"
+        resp = api_client.get(
+            f"/api/v1/calendar/events/?from_date={quote(from_date)}&to_date={quote(to_date)}",
+        )
+        assert resp.status_code == status.HTTP_200_OK
+        data = resp.json()["data"]
+        matching = [item for item in data if item["id"] == str(event.id)]
+        assert matching == []
 
     def test_list_monthly_recurring_multiple_occurrences(
         self, api_client, monthly_event
@@ -360,6 +394,7 @@ class TestCalendarEventListView:
             place_en="Location",
             place_ar="الموقع",
             recurrence=RecurrenceChoices.NO_REPEAT,
+            event_color="#10b981",
             image=image,
         )
 
@@ -397,6 +432,7 @@ class TestCalendarEventListView:
             place_en="Location",
             place_ar="الموقع",
             recurrence=RecurrenceChoices.NO_REPEAT,
+            event_color="#10b981",
             image=image,
         )
 
@@ -448,6 +484,7 @@ class TestCalendarEventListView:
                 place_en="Location",
                 place_ar="الموقع",
                 recurrence=RecurrenceChoices.NO_REPEAT,
+                event_color="#10b981",
                 image=image,
             )
 

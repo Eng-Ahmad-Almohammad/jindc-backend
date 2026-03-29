@@ -133,6 +133,14 @@ List all sections with pagination, filtering, and search capabilities.
   - Example: `?parent_id=01JDQKTOPIC00000000001`
   - No error codes (optional field)
 
+- `section_role` (String)
+
+  - Filter sections by linked **`SectionMetadata.section_role`**
+  - Optional
+  - Valid values: `standard`, `ministry_planning_indicators`
+  - Example: `?section_role=ministry_planning_indicators` returns the MPI section row(s) in the admin list (typically one), without needing other filters
+  - No error codes (optional field; invalid choice may return empty results depending on filter behavior)
+
 **Validation Rules:**
 
 #### Query Parameter Validation:
@@ -151,6 +159,7 @@ List all sections with pagination, filtering, and search capabilities.
 3. **Filter Validation**:
    - `workflow_status`: Must be one of: `"published"`, `"draft"`, `"submitted"`, `"under_review"`, `"rejected"` (if provided)
    - `parent_id`: Must be a valid ContentNode ID (ULID format) if provided
+  - `section_role`: Must be `standard` or `ministry_planning_indicators` if provided
 
 #### Business Rules:
 
@@ -174,6 +183,10 @@ List all sections with pagination, filtering, and search capabilities.
 4. **Parent Filtering**:
    - `parent_id`: Filters sections by their parent ContentNode ID
    - Useful for getting all sections under a specific topic
+
+5. **Section role filtering**:
+   - `section_role`: Restricts results to sections whose metadata has the given role
+   - Sections without metadata are excluded when this filter is used
 
 **Response (200 OK):**
 
@@ -200,6 +213,12 @@ List all sections with pagination, filtering, and search capabilities.
         },
         "children_count": 3,
         "has_metadata": true,
+        "topic_metadata": null,
+        "section_metadata": {
+          "id": "01JDQKSECMETA00000001",
+          "section_role": "standard",
+          "icon": "trending-up"
+        },
         "status": "draft",
         "created_at": "2024-01-01T00:00:00Z",
         "updated_at": "2024-01-01T00:00:00Z"
@@ -228,6 +247,8 @@ List all sections with pagination, filtering, and search capabilities.
     - `name_ar`: String - Topic name in Arabic
   - `children_count`: Integer - Number of direct child folders
   - `has_metadata`: Boolean - Whether the section has associated metadata
+  - `topic_metadata`: Always `null` for sections
+  - `section_metadata`: Object or `null` — `{ id, section_role, icon }` when metadata exists
   - `status`: String - Section workflow status:
     - `"draft"` when Section has no workflow instance or was returned to submitter
     - `"submitted"` when waiting for claim
@@ -508,7 +529,21 @@ fetch("/api/v1/content/admin/sections/?workflow_status=draft", {
   });
 ```
 
-### 4. Filter by Parent Topic
+### 4. Filter by Section Role (e.g. MPI)
+
+```javascript
+fetch("/api/v1/content/admin/sections/?section_role=ministry_planning_indicators", {
+  headers: {
+    Authorization: "Bearer <access_token>",
+  },
+})
+  .then((response) => response.json())
+  .then((data) => {
+    console.log("MPI section(s):", data.data.results);
+  });
+```
+
+### 5. Filter by Parent Topic
 
 ```javascript
 const topicId = "01JDQKTOPIC00000000001";
@@ -523,7 +558,7 @@ fetch(`/api/v1/content/admin/sections/?parent_id=${topicId}`, {
   });
 ```
 
-### 5. Combined Filters and Search
+### 6. Combined Filters and Search
 
 ```javascript
 fetch(
@@ -540,7 +575,7 @@ fetch(
   });
 ```
 
-### 6. Create a Section
+### 7. Create a Section
 
 ```javascript
 const sectionData = {

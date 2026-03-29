@@ -90,6 +90,7 @@ List metadata for a specific section. Returns an array (typically one item since
     {
       "id": "01JDQKSECMETA00000001",
       "node": "01JDQKSECTION0000000001",
+      "section_role": "standard",
       "icon": "trending-up",
       "created_at": "2024-01-01T00:00:00Z",
       "updated_at": "2024-01-01T00:00:00Z"
@@ -102,6 +103,7 @@ List metadata for a specific section. Returns an array (typically one item since
 
 - `id`: String (ULID) - Unique identifier for the metadata
 - `node`: String (ULID) - Section ID this metadata belongs to (read-only)
+- `section_role`: String - `standard` (default) or `ministry_planning_indicators`; at most **one** metadata row system-wide may use `ministry_planning_indicators`
 - `icon`: String - Lucide icon name (e.g., "trending-up", "home", "settings")
 - `created_at`: String - ISO 8601 datetime (read-only)
 - `updated_at`: String - ISO 8601 datetime (read-only)
@@ -161,11 +163,18 @@ Create metadata for a specific section. Each section can have only one metadata 
 
 ```json
 {
+  "section_role": "standard",
   "icon": "trending-up"
 }
 ```
 
 **Field Descriptions:**
+
+- `section_role` (String, optional on create)
+  - Defaults to `standard` if omitted
+  - Set to `ministry_planning_indicators` only for the designated Ministry Planning Indicators section
+  - Error codes:
+    - `invalid`: "Only one Ministry Planning Indicators section is allowed in the system." (when another section already has this role)
 
 - `icon` (String, required)
   - Lucide icon name
@@ -188,6 +197,7 @@ Create metadata for a specific section. Each section can have only one metadata 
   "data": {
     "id": "01JDQKSECMETA00000001",
     "node": "01JDQKSECTION0000000001",
+    "section_role": "standard",
     "icon": "trending-up",
     "created_at": "2024-01-01T00:00:00Z",
     "updated_at": "2024-01-01T00:00:00Z"
@@ -227,6 +237,24 @@ Create metadata for a specific section. Each section can have only one metadata 
         "attr": "node",
         "code": "invalid",
         "detail": "Metadata already exists for this section."
+      }
+    ]
+  }
+}
+```
+
+#### 400 Bad Request - Second Ministry Planning Indicators section:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": "section_role",
+        "code": "invalid",
+        "detail": "Only one Ministry Planning Indicators section is allowed in the system."
       }
     ]
   }
@@ -280,6 +308,7 @@ Retrieve a specific section metadata record by its ID.
   "data": {
     "id": "01JDQKSECMETA00000001",
     "node": "01JDQKSECTION0000000001",
+    "section_role": "standard",
     "icon": "trending-up",
     "created_at": "2024-01-01T00:00:00Z",
     "updated_at": "2024-01-01T00:00:00Z"
@@ -328,6 +357,7 @@ Update a section metadata record. This is a full update (all fields must be prov
 
 ```json
 {
+  "section_role": "standard",
   "icon": "home"
 }
 ```
@@ -344,6 +374,7 @@ Same as create endpoint.
   "data": {
     "id": "01JDQKSECMETA00000001",
     "node": "01JDQKSECTION0000000001",
+    "section_role": "standard",
     "icon": "home",
     "created_at": "2024-01-01T00:00:00Z",
     "updated_at": "2024-01-01T00:00:00Z"
@@ -376,6 +407,7 @@ Partially update a section metadata record. Only provided fields will be updated
 
 ```json
 {
+  "section_role": "standard",
   "icon": "settings"
 }
 ```
@@ -392,6 +424,7 @@ Same as create endpoint. All fields are optional for partial update.
   "data": {
     "id": "01JDQKSECMETA00000001",
     "node": "01JDQKSECTION0000000001",
+    "section_role": "standard",
     "icon": "settings",
     "created_at": "2024-01-01T00:00:00Z",
     "updated_at": "2024-01-01T00:00:00Z"
@@ -472,6 +505,7 @@ fetch(`/api/v1/content/admin/sections/${sectionId}/metadata/`, {
   },
   body: JSON.stringify({
     icon: "trending-up",
+    section_role: "standard",
   }),
 })
   .then((response) => response.json())
@@ -523,6 +557,7 @@ fetch(
     },
     body: JSON.stringify({
       icon: "home",
+      section_role: "standard",
     }),
   },
 )
@@ -551,6 +586,7 @@ fetch(
     },
     body: JSON.stringify({
       icon: "settings",
+      section_role: "standard",
     }),
   },
 )
@@ -582,26 +618,31 @@ fetch(
    - Metadata can only be created for nodes with `type="section"`
    - The section must exist before creating metadata
 
-5. **Read-Only Fields**: 
+5. **Section role (MPI)**:
+   - Only one metadata record in the database may have `section_role=ministry_planning_indicators`
+   - Enforced in the database and in serializer validation
+   - Assign this role on the canonical MPI section after creating metadata (or include it on create)
+
+6. **Read-Only Fields**: 
    - `id`: Auto-generated ULID
    - `node`: Set automatically from path parameter
    - `created_at`: Set automatically on creation
    - `updated_at`: Updated automatically on modification
 
-6. **Authentication**: All endpoints require JWT authentication with `EMPLOYEE` access context.
+7. **Authentication**: All endpoints require JWT authentication with `EMPLOYEE` access context.
 
-7. **Permissions**: 
+8. **Permissions**: 
    - GET requests require `content.contentnode.read_contentnode` permission
    - POST/PUT/PATCH requests require `content.contentnode.write_contentnode` permission
 
-8. All datetime fields are in ISO 8601 format (UTC)
+9. All datetime fields are in ISO 8601 format (UTC)
 
-9. Metadata IDs are ULIDs (Universally Unique Lexicographically Sortable Identifiers)
+10. Metadata IDs are ULIDs (Universally Unique Lexicographically Sortable Identifiers)
 
-10. All responses are wrapped by middleware:
+11. All responses are wrapped by middleware:
     - Success responses: `{success: true, data: ...}`
     - Error responses: `{success: false, error: ...}`
 
-11. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
+12. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
 
-12. **List Endpoint Behavior**: The list endpoint returns an array, but since metadata is OneToOne with sections, it typically contains zero or one item.
+13. **List Endpoint Behavior**: The list endpoint returns an array, but since metadata is OneToOne with sections, it typically contains zero or one item.

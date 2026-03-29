@@ -8,6 +8,7 @@ from workflow.views import (
     ContentWorkflowMappingDetailView,
     ContentWorkflowMappingListCreateView,
     StepDeadlineConfigDetailView,
+    StepDeadlineConfigExportCsvView,
     StepDeadlineConfigListCreateView,
     StepDetailView,
     StepListCreateView,
@@ -131,6 +132,11 @@ urlpatterns = [
         name="workflow-assigned-detail",
     ),
     # Step deadline configuration endpoints
+    path(
+        "step-deadline-config/export/csv/",
+        StepDeadlineConfigExportCsvView.as_view(),
+        name="step-deadline-config-export-csv",
+    ),
     path(
         "step-deadline-config/",
         StepDeadlineConfigListCreateView.as_view(),

@@ -71,6 +71,7 @@ class FeedbackPublicCreateView(CreateAPIView):
 
         # Notify all users with create_feedback permission
         try:
+            from identity.models import Role, UserRole
             from identity.permissions import get_users_with_permission
             from notifications.models import NotificationType
             from notifications.services import create_bulk_notifications
@@ -78,9 +79,26 @@ class FeedbackPublicCreateView(CreateAPIView):
             users_with_permission = get_users_with_permission(
                 "cms.feedback.write_feedback",
             )
-            if users_with_permission:
+            seen_ids = {u.id for u in users_with_permission}
+            recipients = list(users_with_permission)
+
+            try:
+                admin_role = Role.objects.get(name__iexact="admin", is_active=True)
+                for user_role in UserRole.objects.filter(
+                    role=admin_role,
+                ).select_related(
+                    "user",
+                ):
+                    user = user_role.user
+                    if user and user.is_active and user.id not in seen_ids:
+                        seen_ids.add(user.id)
+                        recipients.append(user)
+            except Role.DoesNotExist:
+                pass
+
+            if recipients:
                 create_bulk_notifications(
-                    users=users_with_permission,
+                    users=recipients,
                     notification_type=NotificationType.FEEDBACK_RECEIVED,
                     related_object=feedback,
                     metadata={

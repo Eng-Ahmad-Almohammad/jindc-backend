@@ -84,6 +84,7 @@ Get metadata for a specific published section. Returns an array (typically one i
     {
       "id": "01JDQKSECMETA00000001",
       "node": "01JDQKSECTION0000000001",
+      "section_role": "standard",
       "icon": "trending-up",
       "created_at": "2024-01-01T00:00:00Z",
       "updated_at": "2024-01-01T00:00:00Z"
@@ -96,6 +97,7 @@ Get metadata for a specific published section. Returns an array (typically one i
 
 - `id`: String (ULID) - Unique identifier for the metadata
 - `node`: String (ULID) - Section ID this metadata belongs to
+- `section_role`: String - `standard` or `ministry_planning_indicators` (only one section in the entire system may use `ministry_planning_indicators`; the content node remains `type: "section"`)
 - `icon`: String - Lucide icon name (e.g., "trending-up", "home", "settings")
 - `created_at`: String - ISO 8601 datetime
 - `updated_at`: String - ISO 8601 datetime
@@ -313,27 +315,29 @@ getTopicSectionsWithMetadata(topicId)
 
 7. **Versioning**: The system uses versioning for sections. Only metadata for the latest published version of a section is returned.
 
-8. **Icon Field**: The `icon` field contains a Lucide icon name that can be used to display icons in the frontend.
+8. **Section role**: The Ministry Planning Indicators (MPI) section is identified by `section_role=ministry_planning_indicators`. Public clients can resolve it without a topic id via **GET** `/api/v1/content/sections/ministry-planning-indicators/` (see Section Public API documentation).
 
-9. **Parent Topic Requirement**: 
+9. **Icon Field**: The `icon` field contains a Lucide icon name that can be used to display icons in the frontend.
+
+10. **Parent Topic Requirement**: 
    - Sections are always accessed via their parent topic
    - The topic must exist and be published
    - If the topic is not published, section metadata is not accessible
 
-10. All datetime fields are in ISO 8601 format (UTC)
+11. All datetime fields are in ISO 8601 format (UTC)
 
-11. Metadata IDs are ULIDs (Universally Unique Lexicographically Sortable Identifiers)
+12. Metadata IDs are ULIDs (Universally Unique Lexicographically Sortable Identifiers)
 
-12. All responses are wrapped by middleware:
+13. All responses are wrapped by middleware:
     - Success responses: `{success: true, data: [...]}`
     - Error responses: `{success: false, error: ...}`
 
-13. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
+14. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
 
-14. **No Pagination**: This endpoint does not support pagination. Since metadata is OneToOne with sections, the response typically contains zero or one item.
+15. **No Pagination**: This endpoint does not support pagination. Since metadata is OneToOne with sections, the response typically contains zero or one item.
 
-15. **404 vs Empty Array**: 
+16. **404 vs Empty Array**: 
     - If the topic or section does not exist or is not published, the endpoint returns an empty array (not a 404 error)
     - This allows frontend to gracefully handle cases where metadata doesn't exist
 
-16. **Nested URL Structure**: The endpoint follows the nested structure `/topics/<topic_id>/sections/<section_id>/metadata/` to maintain consistency with the content hierarchy.
+17. **Nested URL Structure**: The endpoint follows the nested structure `/topics/<topic_id>/sections/<section_id>/metadata/` to maintain consistency with the content hierarchy.

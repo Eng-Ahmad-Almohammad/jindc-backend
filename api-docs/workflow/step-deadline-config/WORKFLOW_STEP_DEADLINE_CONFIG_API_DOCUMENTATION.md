@@ -6,7 +6,7 @@ Use this as a reference for frontend validation and integration.
 
 ## Base URL
 
-All endpoints are under `/api/v1/workflow/step-deadline-config/` (exact base path may vary based on your Django URL configuration).
+Primary CRUD endpoints are under `/api/v1/workflow/step-deadline-config/`. The CSV export lives at **`/api/v1/workflow/step-deadline-config/export/csv/`** (exact base path may vary based on your Django URL configuration).
 
 ## Response Format
 
@@ -49,7 +49,9 @@ This API uses **JWT (JSON Web Tokens)** for authentication. All endpoints requir
 
 - **Access Token**: Short-lived token used for API requests
 - **Access Context**: Must be **`EMPLOYEE`**
-- **Permission**: `workflow.workflowstepdeadlineconfig.write_workflowstepdeadlineconfig`
+- **Permissions**:
+  - **List / create / retrieve / update / delete**: `workflow.workflowstepdeadlineconfig.write_workflowstepdeadlineconfig`
+  - **CSV export**: `workflow.workflowstepdeadlineconfig.export_workflowstepdeadlineconfig` (separate from write, same pattern as `cms.feedback.export_feedback`)
 
 ### Authentication Header
 
@@ -62,7 +64,7 @@ Authorization: Bearer <access_token>
 ### Security Model
 
 - Endpoints are **not** open to citizens; **employee context** is required.
-- Users without the permission above receive **403 Forbidden**.
+- Users without the required permission for the route receive **403 Forbidden**.
 
 ---
 
@@ -300,6 +302,30 @@ If `workflow` and/or `step` are included, the combination must still satisfy `st
 
 ---
 
+### 7. Export step deadline configuration (CSV)
+
+**GET** `/step-deadline-config/export/csv/`
+
+**Authentication:** Required (JWT token)
+
+**Access:** `EMPLOYEE` + permission `workflow.workflowstepdeadlineconfig.export_workflowstepdeadlineconfig`
+
+Returns a **CSV** file (UTF-8 with BOM) with one row per deadline configuration:
+
+| Column | Source |
+|--------|--------|
+| `service_name_en` | Workflow `name_en` |
+| `service_name_ar` | Workflow `name_ar` |
+| `role_name_en` | Step role `name` (English) |
+| `role_name_ar` | Step role `name_ar` |
+| `required_days` | Configured business days |
+
+**Response (200 OK):** `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="workflow_step_deadline_configs.csv"`. Body is **not** JSON-wrapped (raw file download).
+
+**Response (403 Forbidden):** Missing export permission or not `EMPLOYEE`.
+
+---
+
 ## Typical Workflows to Configure
 
 Use **`GET /api/v1/workflow/steps/?workflow=<workflow_id>`** (superuser-only in default setup) or your admin tools to discover `step` IDs.
@@ -316,7 +342,7 @@ Example workflow IDs from backfill (reference only; confirm in your environment)
 | Status | Scenario |
 |--------|----------|
 | 401 | Missing or invalid JWT |
-| 403 | Not `EMPLOYEE` or missing `workflow.workflowstepdeadlineconfig.write_workflowstepdeadlineconfig` |
+| 403 | Not `EMPLOYEE`, or missing `write_workflowstepdeadlineconfig` (CRUD), or missing `export_workflowstepdeadlineconfig` (export only) |
 | 404 | Unknown `<pk>` on detail routes |
 | 400 | Validation errors (e.g. step not in workflow, invalid `required_days`, duplicate `(workflow, step)`) |
 

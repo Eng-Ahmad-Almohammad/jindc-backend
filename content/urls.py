@@ -11,6 +11,7 @@ from .views import (
     FolderSubmitToWorkflowView,
     FolderViewSet,
     GovernorateViewSet,
+    MinistryPlanningIndicatorsSectionView,
     SectionAdminListCreateView,
     SectionAdminRetrieveUpdateDestroyView,
     SectionMetadataAdminViewSet,
@@ -123,6 +124,12 @@ urlpatterns = [
             {"get": "retrieve", "put": "update", "patch": "partial_update"},
         ),
         name="admin-section-metadata-detail",
+    ),
+    # Published MPI section (no topic id required)
+    path(
+        "sections/ministry-planning-indicators/",
+        MinistryPlanningIndicatorsSectionView.as_view(),
+        name="ministry-planning-indicators-section",
     ),
     # Nested routers (now public-only)
     path("", include(router.urls)),

@@ -71,6 +71,7 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel):
         max_length=20,
         null=True,
         blank=True,
+        unique=True,
     )
     full_name = models.CharField(_("Full name"), max_length=255)
     birthdate = models.DateField(

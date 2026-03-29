@@ -9,7 +9,7 @@ from rest_framework import serializers
 
 from workflow.utils import get_latest_published_versions
 
-from .models import ContentNode, District, Governorate, Region, SectionMetadata, TopicFollow, TopicMetadata
+from .models import ContentNode, District, Governorate, Region, SectionMetadata, SectionRole, TopicFollow, TopicMetadata
 
 
 def _get_published_dashboards_queryset(queryset: Any) -> Any:
@@ -62,9 +62,10 @@ class SectionMetadataListSerializer(serializers.ModelSerializer):
         model = SectionMetadata
         fields = [
             "id",
+            "section_role",
             "icon",
         ]
-        read_only_fields = ["id", "icon"]
+        read_only_fields = ["id", "section_role", "icon"]
 
 
 class ContentNodeParentSerializer(serializers.ModelSerializer):
@@ -203,6 +204,7 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
     folder_count = serializers.SerializerMethodField()
     dataset_count = serializers.SerializerMethodField()
     topic_metadata = serializers.SerializerMethodField()
+    section_metadata = serializers.SerializerMethodField()
     children_hierarchy = serializers.SerializerMethodField()
     status = serializers.SerializerMethodField()
     created_by = serializers.SerializerMethodField()
@@ -225,6 +227,7 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
             "folder_count",
             "dataset_count",
             "topic_metadata",
+            "section_metadata",
             "children_hierarchy",
             "created_at",
             "updated_at",
@@ -289,6 +292,15 @@ class ContentNodeDetailSerializer(serializers.ModelSerializer):
         """Get topic metadata if node is a topic."""
         if obj.type == "topic" and hasattr(obj, "topic_meta"):
             return TopicMetadataListSerializer(obj.topic_meta).data
+        return None
+
+    def get_section_metadata(
+        self: "ContentNodeDetailSerializer",
+        obj: ContentNode,
+    ) -> dict | None:
+        """Get section metadata if node is a section."""
+        if obj.type == "section" and hasattr(obj, "section_meta"):
+            return SectionMetadataSerializer(obj.section_meta).data
         return None
 
     def get_children_hierarchy(
@@ -835,6 +847,7 @@ class SectionMetadataSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "node",
+            "section_role",
             "icon",
             "created_at",
             "updated_at",
@@ -900,6 +913,27 @@ class SectionMetadataSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"node": [_("Metadata already exists for this section.")]},
             )
+
+        section_role = attrs.get("section_role")
+        if self.instance and section_role is None:
+            section_role = self.instance.section_role
+        if section_role == SectionRole.MINISTRY_PLANNING_INDICATORS:
+            qs = SectionMetadata.objects.filter(
+                section_role=SectionRole.MINISTRY_PLANNING_INDICATORS,
+            )
+            if self.instance:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError(
+                    {
+                        "section_role": [
+                            _(
+                                "Only one Ministry Planning Indicators section "
+                                "is allowed in the system.",
+                            ),
+                        ],
+                    },
+                )
 
         return attrs
 
