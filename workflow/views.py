@@ -1,9 +1,11 @@
 """Views for workflow app."""
 
+import csv
 from typing import Any
 
 from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q, Subquery
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
 from django_filters.rest_framework import DjangoFilterBackend
@@ -813,6 +815,67 @@ class StepDeadlineConfigListCreateView(ListCreateAPIView):
             content_object=instance,
             data_after=build_audit_snapshot(instance),
         )
+
+
+class StepDeadlineConfigExportCsvView(APIView):
+    """Download step deadline settings as CSV (workflow/service + step role + days)."""
+
+    def get_permissions(
+        self: "StepDeadlineConfigExportCsvView",
+    ) -> list[BasePermission]:
+        """Require EMPLOYEE + dedicated export permission (separate from write)."""
+        return [
+            HasPermissionWithContext(
+                "workflow.workflowstepdeadlineconfig.export_workflowstepdeadlineconfig",
+                access_context="EMPLOYEE",
+            ),
+        ]
+
+    def get(self: "StepDeadlineConfigExportCsvView", request: Request) -> HttpResponse:
+        """Return CSV: service (workflow) names, step role names, required business days."""
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = (
+            'attachment; filename="workflow_step_deadline_configs.csv"'
+        )
+        response.write("\ufeff")
+
+        writer = csv.writer(response)
+        writer.writerow(
+            [
+                "service_name_en",
+                "service_name_ar",
+                "role_name_en",
+                "role_name_ar",
+                "required_days",
+            ],
+        )
+
+        configs = WorkflowStepDeadlineConfig.objects.select_related(
+            "workflow",
+            "step",
+            "step__role",
+        ).order_by(
+            "workflow__name_en",
+            "workflow__name_ar",
+            "workflow__id",
+            "step__is_initial",
+            "step__id",
+        )
+
+        for cfg in configs:
+            workflow = cfg.workflow
+            role = cfg.step.role
+            writer.writerow(
+                [
+                    workflow.name_en or "",
+                    workflow.name_ar or "",
+                    role.name or "",
+                    role.name_ar or "",
+                    cfg.required_days,
+                ],
+            )
+
+        return response
 
 
 class WorkflowReopenTargetsView(APIView):

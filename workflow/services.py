@@ -961,7 +961,7 @@ def take_workflow_action(  # noqa: C901
             workflow=workflow_instance,
             step=workflow_instance.current_step,
         )
-        .select_related("next_step")
+        .select_related("next_step", "next_step__role")
         .first()
     )
 
@@ -1003,6 +1003,20 @@ def take_workflow_action(  # noqa: C901
         workflow_instance.status = WorkflowExecutionStatusChoices.ACTIVE
         workflow_instance.reset_assignment()
         workflow_instance.save()
+
+        # Same as submit_workflow / resubmit: tell everyone with the next step's
+        # role that an item is waiting in the review pool.
+        if next_execution.role_id and not next_execution.is_submitter_step:
+            users_with_role = User.objects.filter(
+                user_roles__role_id=next_execution.role_id,
+                is_active=True,
+            ).distinct()
+            _create_workflow_notification(
+                users=list(users_with_role),
+                notification_type=NotificationType.WORKFLOW_READY_FOR_REVIEW,
+                workflow_instance=workflow_instance,
+                metadata={"workflow_status": workflow_instance.status},
+            )
 
     elif action_execution.action_type == ActionTypeChoices.RETURN_TO_SUBMITTER:
         _handle_return_to_submitter(workflow_instance, current_execution, user, notes)

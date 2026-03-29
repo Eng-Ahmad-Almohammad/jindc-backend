@@ -96,16 +96,17 @@ def _skip_to_first_occurrence_in_range(
         return occurrence_in_from_year + relativedelta(years=1)
 
     if recurrence == RecurrenceChoices.QUARTERLY:
-        # Calculate months difference
-        months_diff = (from_date.year - event_date.year) * 12 + (
-            from_date.month - event_date.month
-        )
-        # Calculate the occurrence in the same month as from_date (or closest)
-        occurrence_in_from_month = event_date + relativedelta(months=months_diff)
-        # If it's on or after from_date, use it; otherwise add one more quarter
-        if occurrence_in_from_month >= from_date:
-            return occurrence_in_from_month
-        return occurrence_in_from_month + relativedelta(months=3)
+        # Occurrences are every 3 months from the anchor (event_date), not "same
+        # calendar month as from_date" (that incorrectly behaved like monthly).
+        current = event_date
+        if current >= from_date:
+            return current
+        max_steps = 400  # ~100 years of quarters
+        for _ in range(max_steps):
+            current = current + relativedelta(months=3)
+            if current >= from_date:
+                return current
+        return current
 
     if recurrence == RecurrenceChoices.MONTHLY:
         # Calculate months difference
