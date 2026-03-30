@@ -9,7 +9,18 @@ from rest_framework import serializers
 
 from workflow.utils import get_latest_published_versions
 
-from .models import ContentNode, District, Governorate, Region, SectionMetadata, SectionRole, TopicFollow, TopicMetadata
+from .models import (
+    ContentNode,
+    District,
+    Governorate,
+    Region,
+    SectionMetadata,
+    SectionRole,
+    TableMetadata,
+    TableMetadataRelatedConcept,
+    TopicFollow,
+    TopicMetadata,
+)
 
 
 def _get_published_dashboards_queryset(queryset: Any) -> Any:
@@ -936,6 +947,148 @@ class SectionMetadataSerializer(serializers.ModelSerializer):
                 )
 
         return attrs
+
+
+def _sync_table_metadata_related_concepts(
+    instance: TableMetadata,
+    rows: list[dict],
+) -> None:
+    """Replace related concept rows for a table metadata instance."""
+    instance.related_concepts.all().delete()
+    for idx, row in enumerate(rows):
+        TableMetadataRelatedConcept.objects.create(
+            table_metadata=instance,
+            term_ar=row.get("term_ar") or "",
+            definition_ar=row.get("definition_ar") or "",
+            term_en=row.get("term_en") or "",
+            definition_en=row.get("definition_en") or "",
+            sort_order=row.get("sort_order", idx),
+        )
+
+
+class TableMetadataRelatedConceptSerializer(serializers.ModelSerializer):
+    """Serializer for related concept rows on table metadata."""
+
+    class Meta:
+        """Meta options."""
+
+        model = TableMetadataRelatedConcept
+        fields = [
+            "id",
+            "term_ar",
+            "definition_ar",
+            "term_en",
+            "definition_en",
+            "sort_order",
+        ]
+        read_only_fields = ["id"]
+
+
+TABLE_METADATA_FIELDS = [
+    "id",
+    "table_name_ar",
+    "table_name_en",
+    "table_definition_ar",
+    "table_definition_en",
+    "data_collecting_org_ar",
+    "data_collecting_org_en",
+    "indicator_calculating_org_ar",
+    "indicator_calculating_org_en",
+    "indicator_publishing_org_ar",
+    "indicator_publishing_org_en",
+    "search_keywords_ar",
+    "search_keywords_en",
+    "table_objectives_ar",
+    "table_objectives_en",
+    "table_properties_ar",
+    "table_properties_en",
+    "methodology_name_ar",
+    "methodology_name_en",
+    "indicator_calculation_method_ar",
+    "indicator_calculation_method_en",
+    "periodicity_ar",
+    "periodicity_en",
+    "data_source_type_ar",
+    "data_source_type_en",
+    "data_source_name_ar",
+    "data_source_name_en",
+    "subject_name_ar",
+    "subject_name_en",
+    "base_year_ar",
+    "base_year_en",
+    "classifications_used_ar",
+    "classifications_used_en",
+    "contact_person_ar",
+    "contact_person_en",
+    "margin_of_error_ar",
+    "margin_of_error_en",
+    "notes_ar",
+    "notes_en",
+    "created_at",
+    "updated_at",
+]
+
+
+class TableMetadataSerializer(serializers.ModelSerializer):
+    """Full serializer for table metadata: one folder (ContentNode) + nested concepts."""
+
+    folder = serializers.PrimaryKeyRelatedField(
+        queryset=ContentNode.objects.filter(type="folder"),
+        required=False,
+    )
+    related_concepts = TableMetadataRelatedConceptSerializer(
+        many=True,
+        required=False,
+        allow_empty=True,
+    )
+
+    class Meta:
+        """Meta options."""
+
+        model = TableMetadata
+        fields = TABLE_METADATA_FIELDS + ["folder", "related_concepts"]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+    def validate(self: "TableMetadataSerializer", attrs: dict) -> dict:
+        """Require folder on create; enforce at most one metadata row per folder."""
+        folder = attrs.get("folder")
+        if not self.instance and folder is None:
+            raise serializers.ValidationError(
+                {"folder": [_("This field is required.")]},
+            )
+        effective_folder = folder
+        if self.instance and folder is None:
+            effective_folder = self.instance.folder
+        if effective_folder is not None:
+            qs = TableMetadata.objects.filter(folder=effective_folder)
+            if self.instance:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError(
+                    {"folder": [_("Table metadata already exists for this folder.")]},
+                )
+        return attrs
+
+    def create(self: "TableMetadataSerializer", validated_data: dict) -> TableMetadata:
+        """Create table metadata and nested rows."""
+        concepts = validated_data.pop("related_concepts", []) or []
+        instance = TableMetadata.objects.create(**validated_data)
+        _sync_table_metadata_related_concepts(instance, concepts)
+        return instance
+
+    def update(
+        self: "TableMetadataSerializer",
+        instance: TableMetadata,
+        validated_data: dict,
+    ) -> TableMetadata:
+        """Update table metadata; replace related concepts when provided."""
+        concepts = validated_data.pop("related_concepts", serializers.empty)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        if concepts is not serializers.empty:
+            _sync_table_metadata_related_concepts(instance, concepts or [])
+        return instance
 
 
 class ContentTreeSerializer(serializers.ModelSerializer):

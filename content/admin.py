@@ -3,7 +3,17 @@
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 
-from .models import ContentNode, District, Governorate, MainPage, Region, SectionMetadata, TopicMetadata
+from .models import (
+    ContentNode,
+    District,
+    Governorate,
+    MainPage,
+    Region,
+    SectionMetadata,
+    TableMetadata,
+    TableMetadataRelatedConcept,
+    TopicMetadata,
+)
 
 
 @admin.register(ContentNode)
@@ -119,6 +129,40 @@ class SectionMetadataAdmin(admin.ModelAdmin):
             },
         ),
     ]
+
+
+class TableMetadataRelatedConceptInline(admin.TabularInline):
+    """Related concepts (term/definition) for table metadata."""
+
+    model = TableMetadataRelatedConcept
+    extra = 0
+    fields = [
+        "sort_order",
+        "term_ar",
+        "definition_ar",
+        "term_en",
+        "definition_en",
+    ]
+    ordering = ["sort_order", "id"]
+
+
+@admin.register(TableMetadata)
+class TableMetadataAdmin(admin.ModelAdmin):
+    """Admin interface for folder-linked table metadata."""
+
+    list_display = ["table_name_en", "table_name_ar", "folder", "id", "created_at"]
+    search_fields = [
+        "table_name_en",
+        "table_name_ar",
+        "subject_name_en",
+        "subject_name_ar",
+        "folder__name_en",
+        "folder__name_ar",
+    ]
+    list_select_related = ["folder"]
+    autocomplete_fields = ["folder"]
+    readonly_fields = ["id", "created_at", "updated_at"]
+    inlines = [TableMetadataRelatedConceptInline]
 
 
 @admin.register(Region)

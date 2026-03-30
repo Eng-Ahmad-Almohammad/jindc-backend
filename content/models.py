@@ -240,6 +240,241 @@ class SectionMetadata(BaseModel):
         return f"Metadata for {self.node.name_en}"
 
 
+class TableMetadata(BaseModel):
+    """Structured metadata for indicator/table documentation linked to folder nodes."""
+
+    table_name_ar = models.CharField(
+        _("Table name (Arabic)"),
+        max_length=500,
+    )
+    table_name_en = models.CharField(
+        _("Table name (English)"),
+        max_length=500,
+    )
+    table_definition_ar = models.CharField(
+        _("Table definition (Arabic)"),
+        max_length=500,
+        blank=True,
+    )
+    table_definition_en = models.CharField(
+        _("Table definition (English)"),
+        max_length=500,
+        blank=True,
+    )
+    data_collecting_org_ar = models.CharField(
+        _("Data collecting organization (Arabic)"),
+        max_length=500,
+        blank=True,
+    )
+    data_collecting_org_en = models.CharField(
+        _("Data collecting organization (English)"),
+        max_length=500,
+        blank=True,
+    )
+    indicator_calculating_org_ar = models.CharField(
+        _("Indicator calculating organization (Arabic)"),
+        max_length=500,
+        blank=True,
+    )
+    indicator_calculating_org_en = models.CharField(
+        _("Indicator calculating organization (English)"),
+        max_length=500,
+        blank=True,
+    )
+    indicator_publishing_org_ar = models.CharField(
+        _("Indicator publishing organization (Arabic)"),
+        max_length=500,
+        blank=True,
+    )
+    indicator_publishing_org_en = models.CharField(
+        _("Indicator publishing organization (English)"),
+        max_length=500,
+        blank=True,
+    )
+    search_keywords_ar = models.CharField(
+        _("Search keywords (Arabic)"),
+        max_length=500,
+        blank=True,
+    )
+    search_keywords_en = models.CharField(
+        _("Search keywords (English)"),
+        max_length=500,
+        blank=True,
+    )
+    table_objectives_ar = models.CharField(
+        _("Table objectives (Arabic)"),
+        max_length=500,
+        blank=True,
+    )
+    table_objectives_en = models.CharField(
+        _("Table objectives (English)"),
+        max_length=500,
+        blank=True,
+    )
+    table_properties_ar = models.CharField(
+        _("Table properties (Arabic)"),
+        max_length=500,
+    )
+    table_properties_en = models.CharField(
+        _("Table properties (English)"),
+        max_length=500,
+    )
+    methodology_name_ar = models.CharField(
+        _("Methodology name (Arabic)"),
+        max_length=500,
+        blank=True,
+    )
+    methodology_name_en = models.CharField(
+        _("Methodology name (English)"),
+        max_length=500,
+        blank=True,
+    )
+    indicator_calculation_method_ar = models.CharField(
+        _("Indicator calculation method (Arabic)"),
+        max_length=500,
+        blank=True,
+    )
+    indicator_calculation_method_en = models.CharField(
+        _("Indicator calculation method (English)"),
+        max_length=500,
+        blank=True,
+    )
+    periodicity_ar = models.CharField(
+        _("Periodicity (Arabic)"),
+        max_length=500,
+        blank=True,
+    )
+    periodicity_en = models.CharField(
+        _("Periodicity (English)"),
+        max_length=500,
+        blank=True,
+    )
+    data_source_type_ar = models.CharField(
+        _("Data source type (Arabic)"),
+        max_length=500,
+    )
+    data_source_type_en = models.CharField(
+        _("Data source type (English)"),
+        max_length=500,
+    )
+    data_source_name_ar = models.CharField(
+        _("Data source name (Arabic)"),
+        max_length=500,
+        blank=True,
+    )
+    data_source_name_en = models.CharField(
+        _("Data source name (English)"),
+        max_length=500,
+        blank=True,
+    )
+    subject_name_ar = models.CharField(
+        _("Subject name (Arabic)"),
+        max_length=500,
+    )
+    subject_name_en = models.CharField(
+        _("Subject name (English)"),
+        max_length=500,
+    )
+    base_year_ar = models.CharField(
+        _("Base year (Arabic)"),
+        max_length=500,
+        blank=True,
+    )
+    base_year_en = models.CharField(
+        _("Base year (English)"),
+        max_length=500,
+        blank=True,
+    )
+    classifications_used_ar = models.CharField(
+        _("Classifications used (Arabic)"),
+        max_length=500,
+        blank=True,
+    )
+    classifications_used_en = models.CharField(
+        _("Classifications used (English)"),
+        max_length=500,
+        blank=True,
+    )
+    contact_person_ar = models.CharField(
+        _("Contact person (Arabic)"),
+        max_length=500,
+        blank=True,
+    )
+    contact_person_en = models.CharField(
+        _("Contact person (English)"),
+        max_length=500,
+        blank=True,
+    )
+    margin_of_error_ar = models.CharField(
+        _("Margin of error (Arabic)"),
+        max_length=500,
+        blank=True,
+    )
+    margin_of_error_en = models.CharField(
+        _("Margin of error (English)"),
+        max_length=500,
+        blank=True,
+    )
+    notes_ar = models.CharField(
+        _("Notes (Arabic)"),
+        max_length=500,
+        blank=True,
+    )
+    notes_en = models.CharField(
+        _("Notes (English)"),
+        max_length=500,
+        blank=True,
+    )
+
+    folder = models.OneToOneField(
+        ContentNode,
+        on_delete=models.CASCADE,
+        related_name="table_metadata",
+        limit_choices_to={"type": "folder"},
+        verbose_name=_("Folder"),
+    )
+
+    class Meta:
+        """Meta options."""
+
+        verbose_name = _("Table metadata")
+        verbose_name_plural = _("Table metadata")
+
+    def __str__(self: "TableMetadata") -> str:
+        """Return string representation."""
+        return self.table_name_en
+
+
+class TableMetadataRelatedConcept(BaseModel):
+    """Term/definition rows linked to table metadata (related concepts)."""
+
+    table_metadata = models.ForeignKey(
+        TableMetadata,
+        on_delete=models.CASCADE,
+        related_name="related_concepts",
+    )
+    term_ar = models.CharField(_("Term (Arabic)"), max_length=500, blank=True)
+    definition_ar = models.CharField(
+        _("Definition (Arabic)"), max_length=500, blank=True,
+    )
+    term_en = models.CharField(_("Term (English)"), max_length=500, blank=True)
+    definition_en = models.CharField(
+        _("Definition (English)"), max_length=500, blank=True,
+    )
+    sort_order = models.PositiveIntegerField(_("Sort order"), default=0)
+
+    class Meta:
+        """Meta options."""
+
+        verbose_name = _("Table metadata related concept")
+        verbose_name_plural = _("Table metadata related concepts")
+        ordering = ["sort_order", "id"]
+
+    def __str__(self: "TableMetadataRelatedConcept") -> str:
+        """Return string representation."""
+        return f"{self.term_en or self.term_ar or self.id}"
+
+
 class TopicFollow(BaseModel):
     """Track which users follow which topics for change notifications."""
 
