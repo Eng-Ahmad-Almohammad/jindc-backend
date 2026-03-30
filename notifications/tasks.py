@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from notifications.backends import EmailBackend, InAppBackend, SMSBackend
 from notifications.models import Notification, NotificationChannel
+from notifications.push import PushBackend
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +20,7 @@ def get_channel_backends() -> dict[str, object]:
         NotificationChannel.IN_APP: InAppBackend(),
         NotificationChannel.EMAIL: EmailBackend(),
         NotificationChannel.SMS: SMSBackend(),
+        NotificationChannel.PUSH: PushBackend(),
     }
 
 
@@ -36,7 +38,6 @@ def send_notification_async(self: object, notification_id: str) -> None:
     backends = get_channel_backends()
     sent_channels: list[str] = list(notification.sent_channels or [])
     failed_channels: list[str] = list(notification.failed_channels or [])
-
     for channel in list(notification.channels or []):
         try:
             backend = backends.get(channel)

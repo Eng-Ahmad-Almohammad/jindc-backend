@@ -479,7 +479,6 @@ class KPICreateUpdateSerializer(serializers.ModelSerializer):
     ) -> dict[str, list[str]]:
         """Validate year/quarter fields based on refresh_period."""
         errors: dict[str, list[str]] = {}
-
         if refresh_period == KPIRefreshPeriod.YEAR:
             if current_year is None:
                 errors["current_year"] = [
@@ -487,19 +486,12 @@ class KPICreateUpdateSerializer(serializers.ModelSerializer):
                         f"This field is required when refresh_period is set to '{KPIRefreshPeriod.YEAR}'.",
                     ),
                 ]
-        elif refresh_period == KPIRefreshPeriod.QUARTER:
-            if current_year is None:
-                errors["current_year"] = [
-                    _(
-                        f"This field is required when refresh_period is set to '{KPIRefreshPeriod.QUARTER}'.",
-                    ),
-                ]
-            if current_quarter is None:
-                errors["current_quarter"] = [
-                    _(
-                        f"This field is required when refresh_period is set to '{KPIRefreshPeriod.QUARTER}'.",
-                    ),
-                ]
+        elif refresh_period == KPIRefreshPeriod.QUARTER and current_quarter is None:
+            errors["current_quarter"] = [
+                _(
+                    f"This field is required when refresh_period is set to '{KPIRefreshPeriod.QUARTER}'.",
+                ),
+            ]
 
         return errors
 
@@ -532,8 +524,6 @@ class KPICreateUpdateSerializer(serializers.ModelSerializer):
         if refresh_period == KPIRefreshPeriod.YEAR:
             # For yearly refresh, remove current_quarter (set to None)
             attrs["current_quarter"] = None
-        elif refresh_period == KPIRefreshPeriod.QUARTER:
-            attrs["current_year"] = None
 
         return attrs
 

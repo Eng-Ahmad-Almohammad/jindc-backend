@@ -560,6 +560,7 @@ def update_user_profile(request: Request) -> Response:
     serializer = UpdatePhoneNumberSerializer(
         data=request.data,
         partial=request.method == "PATCH",
+        context={"request": request},
     )
     serializer.is_valid(raise_exception=True)
 

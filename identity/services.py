@@ -8,7 +8,7 @@ from django.utils.translation import gettext_lazy as _
 
 from identity.models import OTPVerification, OTPVerificationPurposeChoices, PasswordResetToken, User
 from notifications.models import NotificationChannel, NotificationType
-from notifications.services import create_notification
+from notifications.services import create_notification, get_user_preferences
 
 logger = logging.getLogger(__name__)
 
@@ -29,17 +29,40 @@ def _is_master_otp(code: str) -> bool:
     return str(code).strip() == master_value
 
 
+def _resolve_otp_channels(user: User) -> list[str]:
+    """Channels allowed for OTP delivery from identity (email and/or SMS)."""
+    prefs = get_user_preferences(user)
+    channels: list[str] = []
+    if (
+        user.email
+        and getattr(settings, "NOTIFICATION_EMAIL_ENABLED", True)
+        and prefs.email_enabled
+    ):
+        channels.append(NotificationChannel.EMAIL)
+    if (
+        user.phone_number
+        and getattr(settings, "NOTIFICATION_SMS_ENABLED", False)
+        and prefs.sms_enabled
+    ):
+        channels.append(NotificationChannel.SMS)
+    return channels
+
+
 def send_registration_otp(user: User) -> bool:
-    """Send OTP code via email for registration verification.
+    """Send OTP for registration verification (email and/or SMS per preferences).
 
     Args:
         user: User to send OTP code to
 
     Returns:
-        True if email was sent successfully, False otherwise
+        True if at least one channel was requested and the notification was created, False otherwise
     """
-    if not user.email:
-        logger.warning("Cannot send OTP: user %s has no email", user.id)
+    channels = _resolve_otp_channels(user)
+    if not channels:
+        logger.warning(
+            "Cannot send registration OTP: user %s has no eligible channel (email/SMS)",
+            user.id,
+        )
         return False
 
     # Generate and store OTP
@@ -49,18 +72,21 @@ def send_registration_otp(user: User) -> bool:
         expires_in_minutes=settings.OTP_EXPIRES_IN_MINUTES,
     )
 
-    # Send email OTP using template
     try:
         create_notification(
             user=user,
             notification_type=NotificationType.REGISTRATION_OTP,
-            channels=[NotificationChannel.EMAIL],
+            channels=channels,
             template_context={"otp_code": code},
         )
-        logger.info("Registration OTP email sent to %s", user.email)
+        logger.info(
+            "Registration OTP notification created for user %s channels=%s",
+            user.id,
+            channels,
+        )
         return True
     except Exception as e:
-        logger.error("Failed to send registration OTP email: %s", str(e))
+        logger.error("Failed to send registration OTP: %s", str(e))
         return False
 
 
@@ -142,37 +168,43 @@ def verify_registration_otp(user: User, code: str) -> tuple[bool, str]:
 
 
 def send_login_otp(user: User) -> bool:
-    """Send OTP code via email for login verification.
+    """Send OTP for login verification (email and/or SMS per preferences).
 
     Args:
         user: User to send OTP code to
 
     Returns:
-        True if email was sent successfully, False otherwise
+        True if at least one channel was requested and the notification was created, False otherwise
     """
-    if not user.email:
-        logger.warning("Cannot send login OTP: user %s has no email", user.id)
+    channels = _resolve_otp_channels(user)
+    if not channels:
+        logger.warning(
+            "Cannot send login OTP: user %s has no eligible channel (email/SMS)",
+            user.id,
+        )
         return False
 
-    # Generate and store OTP
     otp, code = OTPVerification.create_otp(
         user=user,
         purpose=OTPVerificationPurposeChoices.LOGIN,
         expires_in_minutes=settings.OTP_EXPIRES_IN_MINUTES,
     )
 
-    # Send email OTP using template
     try:
         create_notification(
             user=user,
             notification_type=NotificationType.LOGIN_OTP,
-            channels=[NotificationChannel.EMAIL],
+            channels=channels,
             template_context={"otp_code": code},
         )
-        logger.info("Login OTP email sent to %s", user.email)
+        logger.info(
+            "Login OTP notification created for user %s channels=%s",
+            user.id,
+            channels,
+        )
         return True
     except Exception as e:
-        logger.error("Failed to send login OTP email: %s", str(e))
+        logger.error("Failed to send login OTP: %s", str(e))
         return False
 
 
@@ -238,7 +270,7 @@ def resend_otp(user: User, purpose: str) -> tuple[bool, str]:
     if has_valid_otp(user, purpose):
         return False, _(
             "A valid OTP code has already been sent. "
-            "Please check your email or wait for it to expire before requesting a new one.",
+            "Please check your messages or wait for it to expire before requesting a new one.",
         )
 
     # Send OTP based on purpose
@@ -253,7 +285,7 @@ def resend_otp(user: User, purpose: str) -> tuple[bool, str]:
         return False, f"{_('OTP resend for {purpose} is not implemented.')}"
 
     message = (
-        _("OTP sent successfully to your email.")
+        _("OTP sent successfully.")
         if sent
         else _("Failed to send OTP. Please try again later.")
     )
@@ -261,12 +293,15 @@ def resend_otp(user: User, purpose: str) -> tuple[bool, str]:
 
 
 def send_password_reset_otp(user: User) -> bool:
-    """Send OTP code via email for password reset."""
-    if not user.email:
-        logger.warning("Cannot send password reset OTP: user %s has no email", user.id)
+    """Send OTP for password reset (email and/or SMS per preferences)."""
+    channels = _resolve_otp_channels(user)
+    if not channels:
+        logger.warning(
+            "Cannot send password reset OTP: user %s has no eligible channel (email/SMS)",
+            user.id,
+        )
         return False
 
-    # Generate and store OTP
     otp, code = OTPVerification.create_otp(
         user=user,
         purpose=OTPVerificationPurposeChoices.PASSWORD_RESET,
@@ -277,13 +312,17 @@ def send_password_reset_otp(user: User) -> bool:
         create_notification(
             user=user,
             notification_type=NotificationType.PASSWORD_RESET_OTP,
-            channels=[NotificationChannel.EMAIL],
+            channels=channels,
             template_context={"otp_code": code},
         )
-        logger.info("Password reset OTP email sent to %s", user.email)
+        logger.info(
+            "Password reset OTP notification created for user %s channels=%s",
+            user.id,
+            channels,
+        )
         return True
     except Exception as e:
-        logger.error("Failed to send password reset OTP email: %s", str(e))
+        logger.error("Failed to send password reset OTP: %s", str(e))
         return False
 
 

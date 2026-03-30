@@ -10,21 +10,27 @@ from django.db import transaction
 from django.utils import timezone
 
 from identity.models import User
-from notifications.models import Notification, NotificationChannel, NotificationPreference, preferences_cache_key
+from notifications.models import (
+    DeviceToken,
+    Notification,
+    NotificationChannel,
+    NotificationPreference,
+    preferences_cache_key,
+)
 from notifications.tasks import send_notification_async, send_notification_batch_async
 from notifications.templates import build_notification_content
 
-_EMAIL_METADATA_WHITELIST = {"otp_code"}
+_TEMPLATE_METADATA_WHITELIST = {"otp_code", "sms_body"}
 
 
 def _merge_email_metadata(
     metadata: dict[str, Any] | None,
     template_context: dict[str, Any] | None,
 ) -> dict[str, Any]:
-    """Merge whitelisted keys from template_context into metadata for email rendering."""
+    """Merge whitelisted keys from template_context into metadata for email/SMS rendering."""
     merged = dict(metadata) if metadata else {}
     if template_context:
-        for key in _EMAIL_METADATA_WHITELIST:
+        for key in _TEMPLATE_METADATA_WHITELIST:
             if key in template_context:
                 merged[key] = template_context[key]
     return merged
@@ -42,8 +48,8 @@ def get_user_preferences(user: User) -> NotificationPreference:
         defaults={
             "email_enabled": True,
             "in_app_enabled": True,
-            "sms_enabled": False,
-            "push_enabled": False,
+            "sms_enabled": True,
+            "push_enabled": True,
         },
     )
     cache.set(
@@ -75,6 +81,7 @@ def filter_channels_by_preferences(
     """Filter requested channels by user preferences and contact data."""
     allowed: list[str] = []
     for channel in channels:
+
         if channel == NotificationChannel.IN_APP and preferences.in_app_enabled:
             if getattr(settings, "NOTIFICATION_IN_APP_ENABLED", True):
                 allowed.append(channel)
@@ -90,7 +97,8 @@ def filter_channels_by_preferences(
         elif (
             channel == NotificationChannel.PUSH
             and preferences.push_enabled
-            and getattr(settings, "NOTIFICATION_PUSH_ENABLED", False)
+            and getattr(settings, "NOTIFICATION_PUSH_ENABLED", True)
+            and DeviceToken.objects.filter(user=user, is_active=True).exists()
         ):
             allowed.append(channel)
     return sorted(set(allowed))
@@ -117,7 +125,6 @@ def create_notification(
         requested_channels,
         preferences,
     )
-
     content = build_notification_content(
         notification_type,
         template_context=template_context,

@@ -5,8 +5,16 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
+from django.test import override_settings
 
-from notifications.models import Notification, NotificationChannel, NotificationPreference, NotificationType
+from notifications.models import (
+    DeviceToken,
+    DeviceTokenPlatform,
+    Notification,
+    NotificationChannel,
+    NotificationPreference,
+    NotificationType,
+)
 from notifications.services import create_notification, filter_channels_by_preferences, get_user_preferences
 
 
@@ -41,6 +49,39 @@ def test_filter_channels_by_preferences_missing_email(user):
     )
 
     assert channels == [NotificationChannel.IN_APP]
+
+
+@pytest.mark.django_db
+@override_settings(NOTIFICATION_PUSH_ENABLED=True)
+def test_filter_channels_push_requires_active_device_token(user):
+    """Push is dropped unless the user has at least one active device token."""
+    preferences = NotificationPreference.objects.create(
+        user=user,
+        email_enabled=True,
+        in_app_enabled=True,
+        push_enabled=True,
+    )
+
+    assert (
+        filter_channels_by_preferences(
+            user,
+            [NotificationChannel.PUSH],
+            preferences,
+        )
+        == []
+    )
+
+    DeviceToken.objects.create(
+        user=user,
+        token="tok1",
+        platform=DeviceTokenPlatform.IOS,
+        is_active=True,
+    )
+    assert filter_channels_by_preferences(
+        user,
+        [NotificationChannel.PUSH],
+        preferences,
+    ) == [NotificationChannel.PUSH]
 
 
 @pytest.mark.django_db
