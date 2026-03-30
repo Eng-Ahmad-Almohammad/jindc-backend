@@ -36,8 +36,8 @@ from workflow.utils import (
     has_newer_unarchived_version_in_chain,
 )
 
-from .filters import ContentNodeAdminFilter, GovernorateFilter, SectionListFilter
-from .models import ContentNode, Governorate, SectionMetadata, SectionRole, TopicFollow, TopicMetadata
+from .filters import ContentNodeAdminFilter, GovernorateFilter, SectionListFilter, TableMetadataFilter
+from .models import ContentNode, Governorate, SectionMetadata, SectionRole, TableMetadata, TopicFollow, TopicMetadata
 from .serializers import (
     ContentNodeCreateSerializer,
     ContentNodeDetailSerializer,
@@ -46,6 +46,7 @@ from .serializers import (
     ContentTreeSerializer,
     GovernorateListSerializer,
     SectionMetadataSerializer,
+    TableMetadataSerializer,
     TopicFollowCreateSerializer,
     TopicFollowListSerializer,
     TopicMetadataSerializer,
@@ -1604,6 +1605,67 @@ class SectionMetadataAdminViewSet(viewsets.ModelViewSet):
                 ),
             },
             status=status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+
+def _published_folder_ids_queryset() -> QuerySet[ContentNode]:
+    """Return latest published folder ContentNode ids as a queryset."""
+    return get_latest_published_versions(
+        ContentNode,
+        ContentNode.objects.filter(type="folder", is_archived=False),
+    )
+
+
+class TableMetadataAdminViewSet(viewsets.ModelViewSet):
+    """Admin CRUD for table metadata (one folder per row + related concepts)."""
+
+    serializer_class = TableMetadataSerializer
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = TableMetadataFilter
+    pagination_class = LimitOffsetPagination
+
+    def get_permissions(self: "TableMetadataAdminViewSet") -> list[BasePermission]:
+        """Return permission classes based on method."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "content.contentnode.read_contentnode",
+                    access_context="EMPLOYEE",
+                ),
+            ]
+        return [
+            HasPermissionWithContext(
+                "content.contentnode.write_contentnode",
+                access_context="EMPLOYEE",
+            ),
+        ]
+
+    def get_queryset(self: "TableMetadataAdminViewSet") -> QuerySet[TableMetadata]:
+        """All table metadata rows for admin."""
+        return (
+            TableMetadata.objects.all()
+            .select_related("folder")
+            .prefetch_related("related_concepts")
+            .order_by("-created_at")
+        )
+
+
+class TableMetadataPublicViewSet(viewsets.ReadOnlyModelViewSet):
+    """Public read-only table metadata whose folder is published."""
+
+    serializer_class = TableMetadataSerializer
+    permission_classes = [AllowAny]
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = TableMetadataFilter
+
+    def get_queryset(self: "TableMetadataPublicViewSet") -> QuerySet[TableMetadata]:
+        """Only rows whose linked folder is in the latest published set."""
+        published_folders = _published_folder_ids_queryset()
+        return (
+            TableMetadata.objects.filter(folder__in=published_folders)
+            .select_related("folder")
+            .prefetch_related("related_concepts")
+            .order_by("-created_at")
         )
 
 

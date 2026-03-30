@@ -5,7 +5,7 @@ from django.db.models import Q, QuerySet
 
 from workflow.utils import filter_queryset_by_workflow_status
 
-from .models import ContentNode, Governorate, SectionRole
+from .models import ContentNode, Governorate, SectionRole, TableMetadata
 
 
 class GovernorateFilter(django_filters.FilterSet):
@@ -101,3 +101,36 @@ class SectionListFilter(django_filters.FilterSet):
 
         model = ContentNode
         fields = ["section_role"]
+
+
+class TableMetadataFilter(django_filters.FilterSet):
+    """Filters for table metadata list endpoints.
+
+    - folder: exact folder ContentNode id (OneToOne)
+    - search: icontains on a few prominent text fields
+    """
+
+    folder = django_filters.CharFilter(field_name="folder_id", lookup_expr="exact")
+    search = django_filters.CharFilter(method="filter_search")
+
+    class Meta:
+        """Meta options."""
+
+        model = TableMetadata
+        fields = ["folder"]
+
+    def filter_search(
+        self: "TableMetadataFilter",
+        queryset: QuerySet,
+        name: str,
+        value: str,
+    ) -> QuerySet:
+        """Filter by search term across key labels."""
+        if not value:
+            return queryset
+        return queryset.filter(
+            Q(table_name_en__icontains=value)
+            | Q(table_name_ar__icontains=value)
+            | Q(subject_name_en__icontains=value)
+            | Q(subject_name_ar__icontains=value),
+        ).distinct()

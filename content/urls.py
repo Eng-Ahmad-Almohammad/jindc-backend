@@ -19,6 +19,8 @@ from .views import (
     SectionSubmitToWorkflowView,
     SectionViewSet,
     StatisticsView,
+    TableMetadataAdminViewSet,
+    TableMetadataPublicViewSet,
     TopicAdminListCreateView,
     TopicAdminRetrieveUpdateDestroyView,
     TopicFollowView,
@@ -33,6 +35,11 @@ from .views import (
 router = routers.SimpleRouter()
 router.register(r"topics", TopicViewSet, basename="topic")
 router.register(r"governorate", GovernorateViewSet, basename="governorate")
+router.register(
+    r"table-metadata",
+    TableMetadataPublicViewSet,
+    basename="table-metadata",
+)
 
 
 # Create nested router for sections under topics
@@ -124,6 +131,23 @@ urlpatterns = [
             {"get": "retrieve", "put": "update", "patch": "partial_update"},
         ),
         name="admin-section-metadata-detail",
+    ),
+    path(
+        "admin/table-metadata/",
+        TableMetadataAdminViewSet.as_view({"get": "list", "post": "create"}),
+        name="admin-table-metadata-list-create",
+    ),
+    path(
+        "admin/table-metadata/<str:pk>/",
+        TableMetadataAdminViewSet.as_view(
+            {
+                "get": "retrieve",
+                "put": "update",
+                "patch": "partial_update",
+                "delete": "destroy",
+            },
+        ),
+        name="admin-table-metadata-detail",
     ),
     # Published MPI section (no topic id required)
     path(
