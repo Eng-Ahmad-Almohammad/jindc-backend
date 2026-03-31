@@ -301,6 +301,7 @@ class RoleAdmin(admin.ModelAdmin):
     )
     list_filter = (
         "is_protected",
+        "is_liaison_officer",
         "is_active",
         "created_at",
     )
@@ -329,6 +330,7 @@ class RoleAdmin(admin.ModelAdmin):
             {
                 "fields": (
                     "is_protected",
+                    "is_liaison_officer",
                     "is_active",
                 ),
                 "description": _(

@@ -425,6 +425,16 @@ For the **Request Data** workflow (`content_type_display: "requestdataapplicatio
     - `payload_required_fields`: `["output_text", "output_attachments"]`.
 
 > Back-end validation will still enforce the precise rules (e.g. department must belong to the directorate; at least one of output_text or attachments is required). These fields are hints to drive the UI.
+
+#### Payload capabilities (External Entity Excel workflow)
+
+For **`content_type_display: "externalentityexcelapplication"`**, the liaison-officer step may expose:
+
+- `payload_capabilities`: `["can_submit_filled_excel"]` when approving from **External Entity Excel Liaison Officer Review** to **External Entity Excel Data Auditor Review**.
+- `payload_required_fields`: `["filled_excel_files"]` for that action — send multipart field `filled_excel_files` (repeatable file inputs). Types: XLS, XLSX, CSV; **combined** size must not exceed 100 MB.
+
+See also: [External Entity Excel API](../../applications/EXTERNAL_ENTITY_EXCEL_API_DOCUMENTATION.md).
+
 - `last_activity`: String or null - ISO 8601 datetime of last activity
 
 **Error Responses:**

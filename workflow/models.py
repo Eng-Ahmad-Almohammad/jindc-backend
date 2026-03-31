@@ -610,6 +610,10 @@ class ContentTypeChoices(models.TextChoices):
     FOLDER = "folder", _("Folder")
     RESEARCHER_APPLICATION = "researcher_application", _("Researcher Application")
     REQUEST_DATA_APPLICATION = "request_data_application", _("Request Data Application")
+    EXTERNAL_ENTITY_EXCEL_APPLICATION = (
+        "external_entity_excel_application",
+        _("External Entity Excel Application"),
+    )
 
 
 class ContentWorkflowMapping(BaseModel):

@@ -19,6 +19,10 @@ from workflow.models import (
     WorkflowStepDeadlineConfig,
 )
 
+_EEE_LIAISON_STEP = "External Entity Excel Liaison Officer Review"
+_EEE_DATA_AUDITOR_STEP = "External Entity Excel Data Auditor Review"
+_EEE_FILLED_MAX_TOTAL_BYTES = 100 * 1024 * 1024
+
 
 class WorkflowSerializer(serializers.ModelSerializer):
     """Serializer for workflow."""
@@ -182,7 +186,7 @@ class ActionExecutionSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
-    def get_payload_capabilities(
+    def get_payload_capabilities(  # noqa: C901
         self: "ActionExecutionSerializer",
         obj: ActionExecution,
     ) -> list[str]:
@@ -196,6 +200,26 @@ class ActionExecutionSerializer(serializers.ModelSerializer):
         """
         instance = self.context.get("workflow_instance")
         if not instance:
+            return []
+
+        if instance.content_type.model == "externalentityexcelapplication":
+            step_execution = obj.step
+            if not step_execution:
+                return []
+            current_step_name = step_execution.step_name_en or (
+                step_execution.step.name_en if step_execution.step else ""
+            )
+            if (
+                current_step_name == _EEE_LIAISON_STEP
+                and obj.action_type == ActionTypeChoices.STEP
+                and obj.action_status == ActionStatusChoices.APPROVED
+                and obj.next_step
+            ):
+                next_step_name = obj.next_step.step_name_en or (
+                    obj.next_step.step.name_en if obj.next_step.step else ""
+                )
+                if next_step_name == _EEE_DATA_AUDITOR_STEP:
+                    return ["can_submit_filled_excel"]
             return []
 
         # Only apply capabilities for request data applications
@@ -259,12 +283,14 @@ class ActionExecutionSerializer(serializers.ModelSerializer):
         - Otherwise, [].
         """
         instance = self.context.get("workflow_instance")
-        if not instance or instance.content_type.model != "requestdataapplication":
+        if not instance:
             return []
 
         capabilities = self.get_payload_capabilities(obj)
         if "can_submit_output" in capabilities:
             return ["output_text", "output_attachments"]
+        if "can_submit_filled_excel" in capabilities:
+            return ["filled_excel_files"]
         return []
 
     def validate(self: "ActionSerializer", data: dict) -> dict:
@@ -605,6 +631,11 @@ class WorkflowReviewDetailSerializer(serializers.ModelSerializer):
 
             return RequestDataApplicationEmployeeDetailSerializer(content).data
 
+        elif content_type == "externalentityexcelapplication":
+            from applications.serializers import ExternalEntityExcelApplicationEmployeeDetailSerializer
+
+            return ExternalEntityExcelApplicationEmployeeDetailSerializer(content).data
+
         # Fallback for unknown types
         return {"id": str(content.id), "type": content_type}
 
@@ -729,6 +760,53 @@ class RequestDataOutputPayloadSerializer(serializers.Serializer):
         return value
 
 
+class ExternalEntityExcelFilledPayloadSerializer(serializers.Serializer):
+    """Validate liaison-step filled Excel uploads (aggregate size cap)."""
+
+    filled_excel_files = serializers.ListField(
+        child=serializers.FileField(),
+        min_length=1,
+        max_length=20,
+    )
+
+    def validate_filled_excel_files(
+        self: "ExternalEntityExcelFilledPayloadSerializer",
+        value: list,
+    ) -> list:
+        """Validate MIME/size per file and total aggregate (100 MB)."""
+        from utils.exceptions import FileSizeExceededError, InvalidFileTypeError
+        from utils.file import validate_file_by_size_and_mime_type
+
+        allowed_types = ["XLS", "XLSX", "CSV"]
+        total = 0
+        for f in value:
+            try:
+                validate_file_by_size_and_mime_type(
+                    file=f,
+                    max_size_mb=100,
+                    allowed_types=allowed_types,
+                )
+            except FileSizeExceededError as e:
+                raise serializers.ValidationError(
+                    _("File %(name)s: %(message)s")
+                    % {"name": getattr(f, "name", "?"), "message": str(e)},
+                    code="max_file_size",
+                )
+            except InvalidFileTypeError as e:
+                raise serializers.ValidationError(
+                    _("File %(name)s: %(message)s")
+                    % {"name": getattr(f, "name", "?"), "message": str(e)},
+                    code="invalid_file_type",
+                )
+            total += getattr(f, "size", 0) or 0
+        if total > _EEE_FILLED_MAX_TOTAL_BYTES:
+            raise serializers.ValidationError(
+                _("Total size of filled Excel files must not exceed 100 MB."),
+                code="filled_total_size",
+            )
+        return value
+
+
 class WorkflowActionSerializer(serializers.Serializer):
     """Serializer for workflow action requests.
 
@@ -753,10 +831,65 @@ class WorkflowActionSerializer(serializers.Serializer):
         child=serializers.FileField(),
         required=False,
     )
+    filled_excel_files = serializers.ListField(
+        child=serializers.FileField(),
+        required=False,
+    )
 
-    def validate(self: "WorkflowActionSerializer", attrs: dict) -> dict:
+    def validate(self: "WorkflowActionSerializer", attrs: dict) -> dict:  # noqa: C901
         """Run step-specific validations and output payload validation."""
         instance = self.context.get("workflow_instance")
+        if instance and instance.content_type.model == "externalentityexcelapplication":
+            from workflow.models import ActionExecution as ActionExecutionModel
+
+            action_id = attrs.get("action_id")
+            if action_id:
+                action_execution = (
+                    ActionExecutionModel.objects.filter(
+                        id=action_id,
+                        workflow=instance,
+                        step=instance.current_step,
+                    )
+                    .select_related(
+                        "step",
+                        "next_step",
+                        "step__step",
+                        "next_step__step",
+                    )
+                    .first()
+                )
+                step_execution = instance.current_step
+                current_step_name = (
+                    step_execution.step_name_en if step_execution else ""
+                )
+                next_step_name = (
+                    action_execution.next_step.step_name_en
+                    if action_execution and action_execution.next_step
+                    else ""
+                )
+                if (
+                    current_step_name == _EEE_LIAISON_STEP
+                    and next_step_name == _EEE_DATA_AUDITOR_STEP
+                    and action_execution
+                    and action_execution.action_type == ActionTypeChoices.STEP
+                    and action_execution.action_status == ActionStatusChoices.APPROVED
+                ):
+                    filled = attrs.get("filled_excel_files") or []
+                    if not filled:
+                        raise serializers.ValidationError(
+                            {
+                                "filled_excel_files": _(
+                                    "At least one filled Excel file is required for this action.",
+                                ),
+                            },
+                            code="filled_excel_files_required",
+                        )
+                    payload_serializer = ExternalEntityExcelFilledPayloadSerializer(
+                        data={"filled_excel_files": filled},
+                        context=self.context,
+                    )
+                    payload_serializer.is_valid(raise_exception=True)
+
         if instance and instance.content_type.model == "requestdataapplication":
             from workflow.models import ActionExecution as ActionExecutionModel
 
@@ -855,6 +988,18 @@ class WorkflowActionSerializer(serializers.Serializer):
                     "output_text": output_text,
                     "output_attachments": output_attachments,
                 },
+                context=self.context,
+            )
+            payload_serializer.is_valid(raise_exception=True)
+
+        filled_excel_files = attrs.get("filled_excel_files") or []
+        if (
+            filled_excel_files
+            and instance
+            and instance.content_type.model == "externalentityexcelapplication"
+        ):
+            payload_serializer = ExternalEntityExcelFilledPayloadSerializer(
+                data={"filled_excel_files": filled_excel_files},
                 context=self.context,
             )
             payload_serializer.is_valid(raise_exception=True)

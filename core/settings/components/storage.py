@@ -23,6 +23,12 @@ env = environ.Env(
     MINIO_SECRET_KEY=(str, ""),
     MINIO_BUCKET_NAME=(str, "jindc-media"),
     MINIO_USE_SSL=(bool, False),
+    # External MinIO (for Parquet exports, etc.)
+    EXTERNAL_MINIO_ENDPOINT=(str, "localhost:9000"),
+    EXTERNAL_MINIO_ACCESS_KEY=(str, ""),
+    EXTERNAL_MINIO_SECRET_KEY=(str, ""),
+    EXTERNAL_MINIO_BUCKET_NAME=(str, "jindc-external-parquet"),
+    EXTERNAL_MINIO_USE_SSL=(bool, False),
 )
 
 # Feature flag - defaults to True (MinIO enabled)
@@ -58,6 +64,18 @@ if USE_MINIO:
     AWS_S3_OBJECT_PARAMETERS = {
         "CacheControl": "max-age=86400",  # Cache for 1 day
     }
+
+    # External MinIO / S3 for Parquet exports (e.g., external-entity Excel workflow)
+    EXTERNAL_MINIO_PARQUET_BUCKET = env("EXTERNAL_MINIO_BUCKET_NAME")
+    EXTERNAL_MINIO_ENDPOINT_URL = (
+        f"{'https' if env('EXTERNAL_MINIO_USE_SSL') else 'http'}://"
+        f"{env('EXTERNAL_MINIO_ENDPOINT')}"
+    )
+    EXTERNAL_MINIO_ACCESS_KEY = env("EXTERNAL_MINIO_ACCESS_KEY")
+    EXTERNAL_MINIO_SECRET_KEY = env("EXTERNAL_MINIO_SECRET_KEY")
+    EXTERNAL_MINIO_VERIFY = env(
+        "EXTERNAL_MINIO_USE_SSL",
+    )  # Only verify SSL if using SSL
 
     # Storage backends - using custom proxied storage
     STORAGES = {

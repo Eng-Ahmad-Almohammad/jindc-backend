@@ -249,6 +249,13 @@ class Role(BaseModel):
     name_ar = models.CharField(max_length=500, unique=True)
     description = models.TextField(blank=True)
     is_protected = models.BooleanField(default=False)
+    is_liaison_officer = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text=_(
+            "If True, this role appears in the liaison-officer (ضابط ارتباط) picker.",
+        ),
+    )
     is_active = models.BooleanField(default=True)
     one_user_only = models.BooleanField(
         default=False,

@@ -652,6 +652,7 @@ class RoleListSerializer(serializers.ModelSerializer):
             "name_ar",
             "description",
             "is_protected",
+            "is_liaison_officer",
             "is_active",
             "one_user_only",
             "permission_count",
@@ -661,6 +662,7 @@ class RoleListSerializer(serializers.ModelSerializer):
         )
         read_only_fields = (
             "id",
+            "is_liaison_officer",
             "created_at",
             "updated_at",
         )
@@ -720,6 +722,7 @@ class RoleDetailSerializer(serializers.ModelSerializer):
             "name_ar",
             "description",
             "is_protected",
+            "is_liaison_officer",
             "is_active",
             "one_user_only",
             "permissions",
@@ -731,6 +734,7 @@ class RoleDetailSerializer(serializers.ModelSerializer):
         )
         read_only_fields = (
             "id",
+            "is_liaison_officer",
             "created_at",
             "updated_at",
         )

@@ -3,6 +3,9 @@
 from django.contrib import admin
 
 from applications.models import (
+    ExternalEntityExcelApplication,
+    ExternalEntityExcelFilledFile,
+    ExternalEntityExcelTemplateFile,
     RequestDataApplication,
     RequestDataApplicationOutput,
     RequestDataApplicationOutputAttachment,
@@ -86,6 +89,56 @@ class RequestDataApplicationAdmin(admin.ModelAdmin):
     def workflow_status_display(
         self: "RequestDataApplicationAdmin",
         obj: RequestDataApplication,
+    ) -> str:
+        """Display workflow status."""
+        status = obj.workflow_status
+        return status or "No workflow"
+
+    workflow_status_display.short_description = "Status"
+
+
+class ExternalEntityExcelTemplateInline(admin.TabularInline):
+    """Inline for original template files."""
+
+    model = ExternalEntityExcelTemplateFile
+    extra = 0
+    readonly_fields = ["created_at"]
+
+
+class ExternalEntityExcelFilledInline(admin.TabularInline):
+    """Inline for liaison-filled files."""
+
+    model = ExternalEntityExcelFilledFile
+    extra = 0
+    readonly_fields = ["created_at"]
+
+
+@admin.register(ExternalEntityExcelApplication)
+class ExternalEntityExcelApplicationAdmin(admin.ModelAdmin):
+    """Admin for external-entity Excel workflow applications."""
+
+    list_display = [
+        "application_number",
+        "id",
+        "user",
+        "directorate",
+        "liaison_officer_role",
+        "workflow_status_display",
+        "created_at",
+    ]
+    list_filter = ["created_at"]
+    search_fields = ["application_number", "user__email", "note"]
+    readonly_fields = [
+        "application_number",
+        "workflow_status_display",
+        "created_at",
+        "updated_at",
+    ]
+    inlines = [ExternalEntityExcelTemplateInline, ExternalEntityExcelFilledInline]
+
+    def workflow_status_display(
+        self: "ExternalEntityExcelApplicationAdmin",
+        obj: ExternalEntityExcelApplication,
     ) -> str:
         """Display workflow status."""
         status = obj.workflow_status

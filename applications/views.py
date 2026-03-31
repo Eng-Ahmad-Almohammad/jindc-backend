@@ -8,6 +8,7 @@ from rest_framework import status
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.generics import ListAPIView, ListCreateAPIView, RetrieveAPIView, RetrieveUpdateAPIView
 from rest_framework.pagination import LimitOffsetPagination
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, BasePermission
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -16,15 +17,25 @@ from applications.filters import (
     DepartmentAdminFilter,
     DepartmentFilter,
     DirectorateFilter,
+    ExternalEntityExcelApplicationFilter,
     RequestDataApplicationFilter,
     ServiceApplicationFilter,
 )
-from applications.models import Department, Directorate, RequestDataApplication, ResearcherApplication
+from applications.models import (
+    Department,
+    Directorate,
+    ExternalEntityExcelApplication,
+    RequestDataApplication,
+    ResearcherApplication,
+)
 from applications.serializers import (
     DepartmentListSerializer,
     DepartmentSerializer,
     DirectorateListSerializer,
     DirectorateSerializer,
+    ExternalEntityExcelApplicationCreateSerializer,
+    ExternalEntityExcelApplicationEmployeeDetailSerializer,
+    LiaisonOfficerRoleSerializer,
     RequestDataApplicationCreateSerializer,
     RequestDataApplicationDetailSerializer,
     RequestDataApplicationListSerializer,
@@ -44,6 +55,11 @@ _MANAGER_ROLE_PREFIX_LEN = 24  # "Directorate Manager of "
 _MANAGER_ROLE_NAME_MAX = 500
 _MANAGER_ROLE_PREFIX_AR = "مدير مديرية "
 _MANAGER_ROLE_PREFIX_AR_LEN = 11
+
+_DATA_AUDITOR_PREFIX_EN = "Data Auditor of "
+_DATA_AUDITOR_PREFIX_LEN = len(_DATA_AUDITOR_PREFIX_EN)
+_DATA_AUDITOR_PREFIX_AR = "مدقق بيانات - "
+_DATA_AUDITOR_PREFIX_AR_LEN = len(_DATA_AUDITOR_PREFIX_AR)
 
 # Department manager role: "Department Manager of {dept_name} ({dir_name})" (max 500 chars)
 _DEPT_MANAGER_PREFIX = "Department Manager of "  # 22 chars
@@ -68,6 +84,18 @@ def _directorate_manager_role_name_ar(directorate_name_ar: str) -> str:
     """Build Arabic directorate manager role name (max 500 chars)."""
     max_ar_len = _MANAGER_ROLE_NAME_MAX - _MANAGER_ROLE_PREFIX_AR_LEN
     return f"{_MANAGER_ROLE_PREFIX_AR}{(directorate_name_ar or '')[:max_ar_len]}"
+
+
+def _data_auditor_role_name_en(directorate_name_en: str) -> str:
+    """Build English data-auditor role name for a directorate (max 500 chars)."""
+    max_en_len = _MANAGER_ROLE_NAME_MAX - _DATA_AUDITOR_PREFIX_LEN
+    return f"{_DATA_AUDITOR_PREFIX_EN}{(directorate_name_en or '')[:max_en_len]}"
+
+
+def _data_auditor_role_name_ar(directorate_name_ar: str) -> str:
+    """Build Arabic data-auditor role name (max 500 chars)."""
+    max_ar_len = _MANAGER_ROLE_NAME_MAX - _DATA_AUDITOR_PREFIX_AR_LEN
+    return f"{_DATA_AUDITOR_PREFIX_AR}{(directorate_name_ar or '')[:max_ar_len]}"
 
 
 def _department_manager_role_name_ar(
@@ -317,6 +345,17 @@ class DirectorateListCreateView(ListCreateAPIView):
             },
         )
         directorate.roles.add(role)
+        auditor_name = _data_auditor_role_name_en(directorate.name_en)
+        auditor_name_ar = _data_auditor_role_name_ar(directorate.name_ar)
+        auditor_role, _ = Role.objects.get_or_create(
+            name=auditor_name,
+            is_protected=True,
+            defaults={
+                "name_ar": auditor_name_ar,
+                "description": f"Data auditor role for directorate: {directorate.name_en}",
+            },
+        )
+        directorate.roles.add(auditor_role)
         audit_log(
             actor=getattr(self.request, "user", None),
             action="created",
@@ -349,7 +388,10 @@ class DirectorateDetailView(RetrieveUpdateAPIView):
     queryset = Directorate.objects.all()
     serializer_class = DirectorateSerializer
 
-    def perform_update(self: "DirectorateDetailView", serializer: Any) -> None:
+    def perform_update(  # noqa: C901
+        self: "DirectorateDetailView",
+        serializer: Any,
+    ) -> None:  # noqa: C901
         """Perform update on directorate.
 
         Update directorate.
@@ -359,6 +401,7 @@ class DirectorateDetailView(RetrieveUpdateAPIView):
         """
         instance = serializer.instance
         old_name_en = instance.name_en
+        old_name_ar = instance.name_ar
         old_is_active = instance.is_active
         _snapshot_before = build_audit_snapshot(instance)
         super().perform_update(serializer)
@@ -376,6 +419,13 @@ class DirectorateDetailView(RetrieveUpdateAPIView):
                 role.name = new_dir_role_name
                 role.save()
                 break
+            new_auditor_name = _data_auditor_role_name_en(new_name_en)
+            for role in instance.roles.filter(
+                name__startswith=_DATA_AUDITOR_PREFIX_EN,
+            ):
+                role.name = new_auditor_name
+                role.save()
+                break
             for department in instance.departments.all():
                 new_dept_role_name = _department_manager_role_name(
                     department.name_en,
@@ -387,6 +437,21 @@ class DirectorateDetailView(RetrieveUpdateAPIView):
                     role.name = new_dept_role_name
                     role.save()
                     break
+        if old_name_ar != instance.name_ar:
+            new_mgr_ar = _directorate_manager_role_name_ar(instance.name_ar)
+            for role in instance.roles.filter(
+                name__startswith="Directorate Manager of ",
+            ):
+                role.name_ar = new_mgr_ar
+                role.save(update_fields=["name_ar", "updated_at"])
+                break
+            new_auditor_ar = _data_auditor_role_name_ar(instance.name_ar)
+            for role in instance.roles.filter(
+                name__startswith=_DATA_AUDITOR_PREFIX_EN,
+            ):
+                role.name_ar = new_auditor_ar
+                role.save(update_fields=["name_ar", "updated_at"])
+                break
         _db, _da = diff_snapshots(_snapshot_before, build_audit_snapshot(instance))
         audit_log(
             actor=getattr(self.request, "user", None),
@@ -518,3 +583,111 @@ class DepartmentDetailView(RetrieveUpdateAPIView):
                 access_context="EMPLOYEE",
             ),
         ]
+
+
+class LiaisonOfficerRoleListView(ListAPIView):
+    """List liaison-officer roles (ضابط ارتباط) for external-entity Excel workflow."""
+
+    serializer_class = LiaisonOfficerRoleSerializer
+    pagination_class = None
+
+    def get_queryset(self: "LiaisonOfficerRoleListView") -> Any:
+        """Active roles flagged as liaison officers."""
+        return Role.objects.filter(
+            is_liaison_officer=True,
+            is_active=True,
+        ).order_by("name_ar")
+
+    def get_permissions(self: "LiaisonOfficerRoleListView") -> list[BasePermission]:
+        """Same permission as submitting the workflow (picker data for the form)."""
+        return [
+            HasPermissionWithContext(
+                "applications.external_entity_excel.read_externalentityexcelapplication",
+                access_context="EMPLOYEE",
+            ),
+        ]
+
+
+class ExternalEntityExcelApplicationListCreateView(ListCreateAPIView):
+    """List and create external-entity Excel workflow applications (employee)."""
+
+    serializer_class = ExternalEntityExcelApplicationCreateSerializer
+    parser_classes = [MultiPartParser, FormParser]
+    pagination_class = LimitOffsetPagination
+    filter_backends = [DjangoFilterBackend]
+    filterset_class = ExternalEntityExcelApplicationFilter
+
+    def get_permissions(
+        self: "ExternalEntityExcelApplicationListCreateView",
+    ) -> list[BasePermission]:
+        """GET requires read permission, POST requires write permission."""
+        if self.request.method == "GET":
+            return [
+                HasPermissionWithContext(
+                    "applications.external_entity_excel.read_externalentityexcelapplication",
+                    access_context="EMPLOYEE",
+                ),
+            ]
+        return [
+            HasPermissionWithContext(
+                "applications.external_entity_excel.write_externalentityexcelapplication",
+                access_context="EMPLOYEE",
+            ),
+        ]
+
+    def get_queryset(self: "ExternalEntityExcelApplicationListCreateView") -> Any:
+        """Return all external-entity Excel applications (employee view)."""
+        return ExternalEntityExcelApplication.objects.select_related(
+            "user",
+            "directorate",
+            "liaison_officer_role",
+        ).order_by("-created_at")
+
+    def get_serializer_class(
+        self: "ExternalEntityExcelApplicationListCreateView",
+    ) -> Any:
+        """Use detail serializer for GET, create serializer for POST."""
+        if self.request.method == "GET":
+            return ExternalEntityExcelApplicationEmployeeDetailSerializer
+        return ExternalEntityExcelApplicationCreateSerializer
+
+    def perform_create(
+        self: "ExternalEntityExcelApplicationListCreateView",
+        serializer: Any,
+    ) -> None:
+        """Create application, attach templates, start workflow, and audit."""
+        application = serializer.save()
+        submit_content_to_workflow(application, self.request.user, request=self.request)
+        audit_log(
+            actor=self.request.user,
+            action="submitted",
+            module=AuditModuleChoices.EXTERNAL_ENTITY_EXCEL_APPLICATION,
+            request=self.request,
+            content_object=application,
+            data_after=build_audit_snapshot(application),
+        )
+
+
+class ExternalEntityExcelApplicationDetailView(RetrieveAPIView):
+    """Retrieve a single external-entity Excel workflow application (employee)."""
+
+    serializer_class = ExternalEntityExcelApplicationEmployeeDetailSerializer
+
+    def get_permissions(
+        self: "ExternalEntityExcelApplicationDetailView",
+    ) -> list[BasePermission]:
+        """Require read permission for external-entity Excel applications."""
+        return [
+            HasPermissionWithContext(
+                "applications.external_entity_excel.read_externalentityexcelapplication",
+                access_context="EMPLOYEE",
+            ),
+        ]
+
+    def get_queryset(self: "ExternalEntityExcelApplicationDetailView") -> Any:
+        """Return all external-entity Excel applications (employee view)."""
+        return ExternalEntityExcelApplication.objects.select_related(
+            "user",
+            "directorate",
+            "liaison_officer_role",
+        )
