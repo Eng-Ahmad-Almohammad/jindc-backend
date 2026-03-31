@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
@@ -9,13 +10,16 @@ from rest_framework.validators import UniqueValidator
 from applications.models import (
     Department,
     Directorate,
+    ExternalEntityExcelApplication,
+    ExternalEntityExcelFilledFile,
+    ExternalEntityExcelTemplateFile,
     RequestDataApplication,
     RequestDataApplicationOutput,
     RequestDataApplicationOutputAttachment,
     ResearcherApplication,
 )
 from cms.service_instructions.models import ServiceChoices, ServiceInstruction
-from identity.models import User
+from identity.models import Role, User
 from utils.exceptions import FileSizeExceededError, InvalidFileTypeError
 from utils.file import validate_file_by_size_and_mime_type
 
@@ -699,3 +703,181 @@ class DepartmentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(errors, code="unique")
 
         return attrs
+
+
+_EXCEL_WORKFLOW_ALLOWED_TYPES = ["CSV"]
+_EXTERNAL_ENTITY_TEMPLATE_MAX_TOTAL_BYTES = 100 * 1024 * 1024
+
+
+class LiaisonOfficerRoleSerializer(serializers.ModelSerializer):
+    """Minimal role shape for liaison-officer pickers."""
+
+    class Meta:
+        """Meta options."""
+
+        model = Role
+        fields = ["id", "name", "name_ar"]
+        read_only_fields = fields
+
+
+class ExternalEntityExcelTemplateFileSerializer(serializers.ModelSerializer):
+    """Read-only template file row."""
+
+    class Meta:
+        """Meta options."""
+
+        model = ExternalEntityExcelTemplateFile
+        fields = ["id", "file", "created_at"]
+        read_only_fields = fields
+
+
+class ExternalEntityExcelFilledFileSerializer(serializers.ModelSerializer):
+    """Read-only filled file row."""
+
+    class Meta:
+        """Meta options."""
+
+        model = ExternalEntityExcelFilledFile
+        fields = ["id", "file", "created_at"]
+        read_only_fields = fields
+
+
+class ExternalEntityExcelApplicationCreateSerializer(serializers.ModelSerializer):
+    """Create external-entity Excel workflow application (employee)."""
+
+    template_files = serializers.ListField(
+        child=serializers.FileField(),
+        min_length=1,
+        max_length=20,
+        write_only=True,
+    )
+    liaison_officer_role = serializers.PrimaryKeyRelatedField(
+        queryset=Role.objects.filter(
+            is_liaison_officer=True,
+            is_active=True,
+        ),
+    )
+
+    class Meta:
+        """Meta options."""
+
+        model = ExternalEntityExcelApplication
+        fields = [
+            "note",
+            "directorate",
+            "liaison_officer_role",
+            "template_files",
+        ]
+
+    def validate_directorate(
+        self: "ExternalEntityExcelApplicationCreateSerializer",
+        value: Directorate,
+    ) -> Directorate:
+        """Ensure the directorate is active."""
+        if not value.is_active:
+            raise serializers.ValidationError(
+                _("The selected directorate must be active."),
+                code="directorate_inactive",
+            )
+        return value
+
+    def validate_template_files(
+        self: "ExternalEntityExcelApplicationCreateSerializer",
+        value: list,
+    ) -> list:
+        """Validate Excel/CSV types, per-file size, and aggregate size."""
+        total = 0
+        for f in value:
+            try:
+                validate_file_by_size_and_mime_type(
+                    file=f,
+                    max_size_mb=100,
+                    allowed_types=_EXCEL_WORKFLOW_ALLOWED_TYPES,
+                )
+            except FileSizeExceededError as e:
+                raise serializers.ValidationError(
+                    _("File %(name)s: %(message)s")
+                    % {"name": getattr(f, "name", "?"), "message": str(e)},
+                    code="max_file_size",
+                )
+            except InvalidFileTypeError as e:
+                raise serializers.ValidationError(
+                    _("File %(name)s: %(message)s")
+                    % {"name": getattr(f, "name", "?"), "message": str(e)},
+                    code="invalid_file_type",
+                )
+            total += getattr(f, "size", 0) or 0
+        if total > _EXTERNAL_ENTITY_TEMPLATE_MAX_TOTAL_BYTES:
+            raise serializers.ValidationError(
+                _("Total size of template files must not exceed 100 MB."),
+                code="template_files_total_size",
+            )
+        return value
+
+    @transaction.atomic
+    def create(
+        self: "ExternalEntityExcelApplicationCreateSerializer",
+        validated_data: dict,
+    ) -> ExternalEntityExcelApplication:
+        """Create application and template file rows."""
+        template_files = validated_data.pop("template_files")
+        request = self.context.get("request")
+        validated_data["user"] = request.user
+        application = super().create(validated_data)
+        for uploaded in template_files:
+            ExternalEntityExcelTemplateFile.objects.create(
+                application=application,
+                file=uploaded,
+            )
+        return application
+
+
+class ExternalEntityExcelApplicationEmployeeDetailSerializer(
+    serializers.ModelSerializer,
+):
+    """Employee workflow detail for an external-entity Excel application."""
+
+    status = serializers.SerializerMethodField()
+    submitted_by = UserSerializer(source="user", read_only=True)
+    directorate = DirectorateListSerializer(read_only=True)
+    liaison_officer_role = LiaisonOfficerRoleSerializer(read_only=True)
+    template_files = ExternalEntityExcelTemplateFileSerializer(
+        many=True,
+        read_only=True,
+    )
+    filled_files = ExternalEntityExcelFilledFileSerializer(many=True, read_only=True)
+    application_type = serializers.SerializerMethodField()
+
+    class Meta:
+        """Meta options."""
+
+        model = ExternalEntityExcelApplication
+        fields = [
+            "id",
+            "application_number",
+            "status",
+            "note",
+            "directorate",
+            "liaison_officer_role",
+            "template_files",
+            "filled_files",
+            "application_type",
+            "submitted_by",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = fields
+
+    def get_status(
+        self: "ExternalEntityExcelApplicationEmployeeDetailSerializer",
+        obj: ExternalEntityExcelApplication,
+    ) -> str | None:
+        """Workflow instance status."""
+        return obj.workflow_status
+
+    def get_application_type(
+        self: "ExternalEntityExcelApplicationEmployeeDetailSerializer",
+        obj: ExternalEntityExcelApplication,
+    ) -> str:
+        """Discriminator for clients."""
+        return "external_entity_excel"

@@ -15,6 +15,9 @@ class AuditModuleChoices(models.TextChoices):
     REQUEST_DATA_APPLICATIONS = "request_data_applications", _(
         "Request Data applications",
     )
+    EXTERNAL_ENTITY_EXCEL_APPLICATION = "external_entity_excel_application", _(
+        "External entity Excel applications",
+    )
     ORGANIZATION = "organization", _("Organization")
     CALENDAR_EVENTS = "calendar_events", _("Calendar events")
     CONTACT_US = "contact_us", _("Contact us")

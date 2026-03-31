@@ -9,11 +9,29 @@ from applications.views import (
     DirectorateDetailView,
     DirectorateListCreateView,
     DirectorateListView,
+    ExternalEntityExcelApplicationDetailView,
+    ExternalEntityExcelApplicationListCreateView,
+    LiaisonOfficerRoleListView,
     ServiceApplicationDetailView,
     ServiceApplicationListCreateView,
 )
 
 urlpatterns = [
+    path(
+        "employee/liaison-officer-roles/",
+        LiaisonOfficerRoleListView.as_view(),
+        name="liaison-officer-role-list",
+    ),
+    path(
+        "employee/external-entity-excel/",
+        ExternalEntityExcelApplicationListCreateView.as_view(),
+        name="external-entity-excel-application-list-create",
+    ),
+    path(
+        "employee/external-entity-excel/<str:pk>/",
+        ExternalEntityExcelApplicationDetailView.as_view(),
+        name="external-entity-excel-application-detail",
+    ),
     path(
         "",
         ServiceApplicationListCreateView.as_view(),

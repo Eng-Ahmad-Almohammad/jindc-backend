@@ -1,0 +1,512 @@
+[
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000011",
+    "fields": {
+      "name": "Liaison Officer - Department of General Statistics",
+      "name_ar": "دائرة الإحصاءات العامة",
+      "description": "Liaison officer role: Liaison Officer - Department of General Statistics",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000012",
+    "fields": {
+      "name": "Liaison Officer - Jordan Customs Department",
+      "name_ar": "دائرة الجمارك الأردنية",
+      "description": "Liaison officer role: Liaison Officer - Jordan Customs Department",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000013",
+    "fields": {
+      "name": "Liaison Officer - Civil Status and Passports",
+      "name_ar": "الأحوال المدنية والجوازات",
+      "description": "Liaison officer role: Liaison Officer - Civil Status and Passports",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000014",
+    "fields": {
+      "name": "Liaison Officer - Social Security Corporation",
+      "name_ar": "المؤسسة العامة للضمان الاجتماعي",
+      "description": "Liaison officer role: Liaison Officer - Social Security Corporation",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000015",
+    "fields": {
+      "name": "Liaison Officer - Ministry of Digital Economy and Entrepreneurship",
+      "name_ar": "وزارة الاقتصاد الرقمي والريادة",
+      "description": "Liaison officer role: Liaison Officer - Ministry of Digital Economy and Entrepreneurship",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000016",
+    "fields": {
+      "name": "Liaison Officer - Income and Sales Tax Department",
+      "name_ar": "دائرة ضريبة الدخل والمبيعات",
+      "description": "Liaison officer role: Liaison Officer - Income and Sales Tax Department",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000017",
+    "fields": {
+      "name": "Liaison Officer - Companies Control Department",
+      "name_ar": "دائرة مراقبة الشركات",
+      "description": "Liaison officer role: Liaison Officer - Companies Control Department",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000018",
+    "fields": {
+      "name": "Liaison Officer - Central Bank of Jordan",
+      "name_ar": "البنك المركزي الاردني",
+      "description": "Liaison officer role: Liaison Officer - Central Bank of Jordan",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000019",
+    "fields": {
+      "name": "Liaison Officer - Ministry of Finance",
+      "name_ar": "وزارة المالية",
+      "description": "Liaison officer role: Liaison Officer - Ministry of Finance",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000020",
+    "fields": {
+      "name": "Liaison Officer - Food Security Council / Ministry of Agriculture",
+      "name_ar": "مجلس الأمن الغذائي / وزارة الزراعة",
+      "description": "Liaison officer role: Liaison Officer - Food Security Council / Ministry of Agriculture",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000021",
+    "fields": {
+      "name": "Liaison Officer - Greater Amman Municipality",
+      "name_ar": "أمانة عمان الكبرى",
+      "description": "Liaison officer role: Liaison Officer - Greater Amman Municipality",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000022",
+    "fields": {
+      "name": "Liaison Officer - Ministry of Planning and International Cooperation",
+      "name_ar": "وزارة التخطيط والتعاون الدولي",
+      "description": "Liaison officer role: Liaison Officer - Ministry of Planning and International Cooperation",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000023",
+    "fields": {
+      "name": "Liaison Officer - Ministry of Industry Trade and Supply",
+      "name_ar": "وزارة الصناعة والتجارة والتموين",
+      "description": "Liaison officer role: Liaison Officer - Ministry of Industry Trade and Supply",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000024",
+    "fields": {
+      "name": "Liaison Officer - Association of Banks in Jordan",
+      "name_ar": "جمعية البنوك في الأردن",
+      "description": "Liaison officer role: Liaison Officer - Association of Banks in Jordan",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000025",
+    "fields": {
+      "name": "Liaison Officer - Royal Jordanian Geographic Centre",
+      "name_ar": "المركز الجغرافي الملكي الأردني",
+      "description": "Liaison officer role: Liaison Officer - Royal Jordanian Geographic Centre",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000026",
+    "fields": {
+      "name": "Liaison Officer - Telecommunications Regulatory Commission",
+      "name_ar": "هيئة تنظيم قطاع الاتصالات",
+      "description": "Liaison officer role: Liaison Officer - Telecommunications Regulatory Commission",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000027",
+    "fields": {
+      "name": "Liaison Officer - Ministry of Labour",
+      "name_ar": "وزارة العمل",
+      "description": "Liaison officer role: Liaison Officer - Ministry of Labour",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000028",
+    "fields": {
+      "name": "Liaison Officer - Cities and Villages Development Bank",
+      "name_ar": "بنك تنمية المدن والقرى",
+      "description": "Liaison officer role: Liaison Officer - Cities and Villages Development Bank",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000029",
+    "fields": {
+      "name": "Liaison Officer - Aqaba Special Economic Zone Authority",
+      "name_ar": "سلطة منطقة العقبة الاقتصادية",
+      "description": "Liaison officer role: Liaison Officer - Aqaba Special Economic Zone Authority",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000030",
+    "fields": {
+      "name": "Liaison Officer - Amman Chamber of Commerce",
+      "name_ar": "غرفة تجارة عمان",
+      "description": "Liaison officer role: Liaison Officer - Amman Chamber of Commerce",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000031",
+    "fields": {
+      "name": "Liaison Officer - Jordan Strategy Forum",
+      "name_ar": "منتدى الإستراتيجيات الأردني",
+      "description": "Liaison officer role: Liaison Officer - Jordan Strategy Forum",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000032",
+    "fields": {
+      "name": "Liaison Officer - Amman Chamber of Industry",
+      "name_ar": "غرفة صناعة عمان",
+      "description": "Liaison officer role: Liaison Officer - Amman Chamber of Industry",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000033",
+    "fields": {
+      "name": "Liaison Officer - Jordan Nursing Council",
+      "name_ar": "المجلس التمريضي الأردني",
+      "description": "Liaison officer role: Liaison Officer - Jordan Nursing Council",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000034",
+    "fields": {
+      "name": "Liaison Officer - Jordanian National Commission for Women",
+      "name_ar": "اللجنة الوطنية الأردنية لشؤون المرأة",
+      "description": "Liaison officer role: Liaison Officer - Jordanian National Commission for Women",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000035",
+    "fields": {
+      "name": "Liaison Officer - Jordan Press Association",
+      "name_ar": "نقابة الصحفيين الأردنيين",
+      "description": "Liaison officer role: Liaison Officer - Jordan Press Association",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000036",
+    "fields": {
+      "name": "Liaison Officer - Ministry of Energy and Mineral Resources",
+      "name_ar": "وزارة الطاقة والثروة المعدنية",
+      "description": "Liaison officer role: Liaison Officer - Ministry of Energy and Mineral Resources",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000037",
+    "fields": {
+      "name": "Liaison Officer - Ministry of Health",
+      "name_ar": "وزارة الصحة",
+      "description": "Liaison officer role: Liaison Officer - Ministry of Health",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000038",
+    "fields": {
+      "name": "Liaison Officer - Ministry of Education",
+      "name_ar": "وزارة التربية والتعليم",
+      "description": "Liaison officer role: Liaison Officer - Ministry of Education",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000039",
+    "fields": {
+      "name": "Liaison Officer - Ministry of Transport",
+      "name_ar": "وزارة النقل",
+      "description": "Liaison officer role: Liaison Officer - Ministry of Transport",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000040",
+    "fields": {
+      "name": "Liaison Officer - Ministry of Environment",
+      "name_ar": "وزارة البيئة",
+      "description": "Liaison officer role: Liaison Officer - Ministry of Environment",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000041",
+    "fields": {
+      "name": "Liaison Officer - Higher Population Council",
+      "name_ar": "المجلس الأعلى للسكان",
+      "description": "Liaison officer role: Liaison Officer - Higher Population Council",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000042",
+    "fields": {
+      "name": "Liaison Officer - Ministry of Agriculture",
+      "name_ar": "وزارة الزراعة",
+      "description": "Liaison officer role: Liaison Officer - Ministry of Agriculture",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000043",
+    "fields": {
+      "name": "Liaison Officer - Agricultural Credit Corporation",
+      "name_ar": "مؤسسة الإقراض الزراعي",
+      "description": "Liaison officer role: Liaison Officer - Agricultural Credit Corporation",
+      "is_protected": true,
+      "is_liaison_officer": true,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  },
+  {
+    "model": "identity.role",
+    "pk": "01JDQKROLE000000000044",
+    "fields": {
+      "name": "Template Manager",
+      "name_ar": "مدير النماذج",
+      "description": "Template manager role for external-entity Excel workflow applications",
+      "is_protected": true,
+      "is_liaison_officer": false,
+      "is_active": true,
+      "one_user_only": false,
+      "created_at": "2026-03-30T12:00:00Z",
+      "updated_at": "2026-03-30T12:00:00Z"
+    }
+  }
+]

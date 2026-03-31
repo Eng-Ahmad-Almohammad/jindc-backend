@@ -197,6 +197,30 @@ def request_data_output_upload_path(instance: models.Model, filename: str) -> st
     )
 
 
+def external_entity_excel_template_upload_path(
+    instance: models.Model,
+    filename: str,
+) -> str:
+    """Upload path for external-entity Excel workflow original template files."""
+    return generate_unique_filename(
+        instance,
+        filename,
+        "applications/external_entity_excel/templates",
+    )
+
+
+def external_entity_excel_filled_upload_path(
+    instance: models.Model,
+    filename: str,
+) -> str:
+    """Upload path for external-entity Excel workflow liaison-filled files."""
+    return generate_unique_filename(
+        instance,
+        filename,
+        "applications/external_entity_excel/filled",
+    )
+
+
 def calendar_event_image_upload_path(instance: models.Model, filename: str) -> str:
     """Generate upload path for calendar event images.
 

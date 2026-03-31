@@ -5,7 +5,13 @@ from django.contrib.contenttypes.models import ContentType
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
-from applications.models import Department, Directorate, RequestDataApplication, ResearcherApplication
+from applications.models import (
+    Department,
+    Directorate,
+    ExternalEntityExcelApplication,
+    RequestDataApplication,
+    ResearcherApplication,
+)
 from workflow.models import WorkflowExecutionStatusChoices, WorkflowInstance
 
 
@@ -249,3 +255,63 @@ class DepartmentAdminFilter(django_filters.FilterSet):
 
         model = Department
         fields = ["directorate", "is_active", "search"]
+
+
+class ExternalEntityExcelApplicationFilter(django_filters.FilterSet):
+    """Filter for external-entity Excel applications (employee list).
+
+    Supports filtering by application_number, directorate, liaison_officer_role,
+    and a free-text search across application_number and submitter name.
+    """
+
+    application_number = django_filters.CharFilter(
+        field_name="application_number",
+        lookup_expr="icontains",
+        label=_("Application Number"),
+        help_text=_("Filter by application number (partial match)"),
+    )
+    directorate = django_filters.CharFilter(
+        field_name="directorate_id",
+        label=_("Directorate"),
+        help_text=_("Filter applications by directorate ID (ULID)"),
+    )
+    liaison_officer_role = django_filters.CharFilter(
+        field_name="liaison_officer_role_id",
+        label=_("Liaison Officer Role"),
+        help_text=_("Filter applications by liaison-officer role ID (ULID)"),
+    )
+    search = django_filters.CharFilter(
+        method="filter_search",
+        label=_("Search"),
+        help_text=_(
+            "Search in application number and submitter name "
+            "(user full_name and email).",
+        ),
+    )
+
+    def filter_search(
+        self: "ExternalEntityExcelApplicationFilter",
+        queryset: "django_filters.QuerySet",
+        name: str,
+        value: str,
+    ) -> "django_filters.QuerySet":
+        """Search by application_number and user name/email."""
+        if not value or not value.strip():
+            return queryset
+        term = value.strip()
+        return queryset.filter(
+            Q(application_number__icontains=term)
+            | Q(user__full_name__icontains=term)
+            | Q(user__email__icontains=term),
+        )
+
+    class Meta:
+        """Meta options."""
+
+        model = ExternalEntityExcelApplication
+        fields = [
+            "application_number",
+            "directorate",
+            "liaison_officer_role",
+            "search",
+        ]

@@ -12,7 +12,12 @@ from cms.service_instructions.models import ServiceChoices
 from core.models import BaseModel
 from identity.models import Role, User
 from storage_utils.backends import ProxiedS3DownloadStorage
-from utils.upload import request_data_output_upload_path, researcher_proof_upload_path
+from utils.upload import (
+    external_entity_excel_filled_upload_path,
+    external_entity_excel_template_upload_path,
+    request_data_output_upload_path,
+    researcher_proof_upload_path,
+)
 
 
 class ServiceApplicationBase(BaseModel):
@@ -268,6 +273,111 @@ class RequestDataApplicationOutputAttachment(BaseModel):
     def __str__(self: "RequestDataApplicationOutputAttachment") -> str:
         """Return string representation."""
         return f"Attachment {self.id} for {self.output}"
+
+
+class ExternalEntityExcelApplication(ServiceApplicationBase):
+    """Employee workflow: Excel templates to external liaison organizations."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="external_entity_excel_applications",
+        verbose_name=_("User"),
+    )
+    note = models.TextField(
+        _("Note"),
+        help_text=_("Note submitted with the application"),
+    )
+    directorate = models.ForeignKey(
+        "Directorate",
+        on_delete=models.PROTECT,
+        related_name="external_entity_excel_applications",
+        verbose_name=_("Directorate"),
+    )
+    liaison_officer_role = models.ForeignKey(
+        Role,
+        on_delete=models.PROTECT,
+        related_name="external_entity_excel_applications_as_liaison",
+        verbose_name=_("Liaison officer role"),
+    )
+
+    @property
+    def workflow_status(self: "ExternalEntityExcelApplication") -> str | None:
+        """Get workflow status from WorkflowInstance if exists."""
+        workflow_instance_model = apps.get_model("workflow", "WorkflowInstance")
+        try:
+            instance = workflow_instance_model.objects.get(
+                content_type=ContentType.objects.get_for_model(
+                    ExternalEntityExcelApplication,
+                ),
+                object_id=str(self.id),
+            )
+            return instance.status
+        except workflow_instance_model.DoesNotExist:
+            return None
+
+    class Meta:
+        """Meta options."""
+
+        verbose_name = _("External Entity Excel Application")
+        verbose_name_plural = _("External Entity Excel Applications")
+        ordering = ["-created_at"]
+
+    def __str__(self: "ExternalEntityExcelApplication") -> str:
+        """Return string representation."""
+        return f"{self.application_number} - {self.user}"
+
+
+class ExternalEntityExcelTemplateFile(BaseModel):
+    """Original Excel template uploaded by the employee (step 1)."""
+
+    application = models.ForeignKey(
+        ExternalEntityExcelApplication,
+        on_delete=models.CASCADE,
+        related_name="template_files",
+        verbose_name=_("Application"),
+    )
+    file = models.FileField(
+        _("File"),
+        storage=ProxiedS3DownloadStorage(),
+        upload_to=external_entity_excel_template_upload_path,
+    )
+
+    class Meta:
+        """Meta options."""
+
+        verbose_name = _("External Entity Excel Template File")
+        verbose_name_plural = _("External Entity Excel Template Files")
+
+    def __str__(self: "ExternalEntityExcelTemplateFile") -> str:
+        """Return string representation."""
+        return f"Template {self.id} for {self.application_id}"
+
+
+class ExternalEntityExcelFilledFile(BaseModel):
+    """Filled Excel files uploaded by the liaison officer (step 2)."""
+
+    application = models.ForeignKey(
+        ExternalEntityExcelApplication,
+        on_delete=models.CASCADE,
+        related_name="filled_files",
+        verbose_name=_("Application"),
+    )
+    file = models.FileField(
+        _("File"),
+        storage=ProxiedS3DownloadStorage(),
+        upload_to=external_entity_excel_filled_upload_path,
+    )
+
+    class Meta:
+        """Meta options."""
+
+        verbose_name = _("External Entity Excel Filled File")
+        verbose_name_plural = _("External Entity Excel Filled Files")
+
+    def __str__(self: "ExternalEntityExcelFilledFile") -> str:
+        """Return string representation."""
+        return f"Filled file {self.id} for {self.application_id}"
 
 
 class Directorate(BaseModel):

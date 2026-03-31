@@ -54,6 +54,7 @@ _CONTENT_TYPE_TO_AUDIT_MODULE: dict[str, str] = {
     "dashboard": AuditModuleChoices.DASHBOARD,
     "researcherapplication": AuditModuleChoices.RESEARCHER_APPLICATION,
     "requestdataapplication": AuditModuleChoices.REQUEST_DATA_APPLICATIONS,
+    "externalentityexcelapplication": AuditModuleChoices.EXTERNAL_ENTITY_EXCEL_APPLICATION,
 }
 
 _CONTENT_NODE_TYPE_TO_AUDIT_MODULE: dict[str, str] = {
@@ -754,10 +755,27 @@ _DIRECTORATE_MANAGER_STEP_NAMES = frozenset(
 )
 _DEPARTMENT_MANAGER_STEP_NAME = "Department Manager Review"
 
+# External Entity Excel workflow (distinct step titles; avoids request-data collisions)
+_EEE_LIAISON_STEP = "External Entity Excel Liaison Officer Review"
+_EEE_DATA_AUDITOR_STEP = "External Entity Excel Data Auditor Review"
+_EEE_DM_STEP = "External Entity Excel Directorate Manager Review"
+
 
 def _resolve_role_for_step(content_object: Any, step: Step, default_role: Any) -> Any:
-    """Return the resolved role for a step, applying dynamic rules for RequestDataApplication."""
-    from applications.models import RequestDataApplication
+    """Return the resolved role for a step, applying dynamic rules per application type."""
+    from applications.models import ExternalEntityExcelApplication, RequestDataApplication
+
+    if isinstance(content_object, ExternalEntityExcelApplication):
+        step_name = step.name_en
+        if step_name == _EEE_LIAISON_STEP:
+            return content_object.liaison_officer_role
+        if step_name == _EEE_DATA_AUDITOR_STEP:
+            role = _resolve_data_auditor_role(content_object.directorate)
+            return role or default_role
+        if step_name == _EEE_DM_STEP:
+            role = _resolve_directorate_manager_role(content_object.directorate)
+            return role or default_role
+        return default_role
 
     if not isinstance(content_object, RequestDataApplication):
         return default_role
@@ -773,6 +791,11 @@ def _resolve_role_for_step(content_object: Any, step: Step, default_role: Any) -
 def _resolve_directorate_manager_role(directorate: Any) -> Any:
     """Return the manager Role for a Directorate (name starts with 'Directorate Manager of ')."""
     return directorate.roles.filter(name__startswith="Directorate Manager of ").first()
+
+
+def _resolve_data_auditor_role(directorate: Any) -> Any:
+    """Return the data auditor Role for a Directorate ('Data Auditor of …')."""
+    return directorate.roles.filter(name__startswith="Data Auditor of ").first()
 
 
 def _resolve_department_manager_role(department: Any) -> Any:
@@ -925,6 +948,60 @@ def _apply_request_data_payload(  # noqa: C901
                     )
 
 
+_EEE_FILLED_FILES_MAX_TOTAL_BYTES = 100 * 1024 * 1024
+
+
+def _apply_external_entity_excel_payload(
+    workflow_instance: WorkflowInstance,
+    current_execution: StepExecution,
+    next_execution: StepExecution,
+    payload: dict | None,
+) -> None:
+    """Persist liaison filled Excel files when leaving the liaison officer step."""
+    from applications.models import ExternalEntityExcelApplication, ExternalEntityExcelFilledFile
+
+    content_object = workflow_instance.content_object
+    if not isinstance(content_object, ExternalEntityExcelApplication):
+        return
+
+    payload = payload or {}
+    current_step_name = current_execution.step_name_en or (
+        current_execution.step.name_en if current_execution.step else ""
+    )
+    next_step_name = next_execution.step_name_en or (
+        next_execution.step.name_en if next_execution.step else ""
+    )
+
+    if (
+        current_step_name == _EEE_LIAISON_STEP
+        and next_step_name == _EEE_DATA_AUDITOR_STEP
+    ):
+        filled = payload.get("filled_excel_files") or []
+        if not filled:
+            raise ValidationError(
+                _(
+                    "At least one filled Excel file is required to approve this step.",
+                ),
+                code="filled_excel_files_required",
+            )
+        total = 0
+        for f in filled:
+            total += getattr(f, "size", 0) or 0
+        if total > _EEE_FILLED_FILES_MAX_TOTAL_BYTES:
+            raise ValidationError(
+                _("Total size of filled Excel files must not exceed 100 MB."),
+                code="filled_excel_files_total_size",
+            )
+        ExternalEntityExcelFilledFile.objects.filter(
+            application=content_object,
+        ).delete()
+        for uploaded in filled:
+            ExternalEntityExcelFilledFile.objects.create(
+                application=content_object,
+                file=uploaded,
+            )
+
+
 @transaction.atomic
 def take_workflow_action(  # noqa: C901
     workflow_instance: WorkflowInstance,
@@ -985,6 +1062,12 @@ def take_workflow_action(  # noqa: C901
         next_execution = action_execution.next_step
 
         _apply_request_data_payload(
+            workflow_instance,
+            current_execution,
+            next_execution,
+            payload,
+        )
+        _apply_external_entity_excel_payload(
             workflow_instance,
             current_execution,
             next_execution,
@@ -2059,8 +2142,26 @@ def publish_content_version(content_object: Any) -> None:
         _publish_request_data_output(content_object)
         return
 
+    from applications.models import ExternalEntityExcelApplication as _EEE
+
+    if isinstance(content_object, _EEE):
+        _on_external_entity_excel_approved(content_object)
+        return
+
     # Notify topic followers about the published content (even for first-time publishes)
     _notify_topic_followers_on_publish(content_object)
+
+
+def _on_external_entity_excel_approved(application: Any) -> None:
+    """Post-approval hook for external-entity Excel workflow (stub).
+
+    TODO: Notify stakeholders, trigger exports or integrations, etc.
+    """
+    print(  # noqa: T201
+        "EXTERNAL_ENTITY_EXCEL_APPROVED",
+        application.id,
+        application.application_number,
+    )
 
 
 def _grant_researcher_capability(application: Any) -> None:

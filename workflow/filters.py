@@ -156,6 +156,15 @@ class WorkflowReviewPoolFilter(django_filters.FilterSet):
         except ImportError:
             pass
 
+        try:
+            from applications.models import ExternalEntityExcelApplication
+
+            content_type_models[
+                ContentTypeChoices.EXTERNAL_ENTITY_EXCEL_APPLICATION
+            ] = ExternalEntityExcelApplication
+        except ImportError:
+            pass
+
         return content_type_models
 
     def filter_content_type(  # noqa: C901
@@ -202,6 +211,17 @@ class WorkflowReviewPoolFilter(django_filters.FilterSet):
                 from applications.models import RequestDataApplication
 
                 ct = CT.objects.get_for_model(RequestDataApplication)
+                return queryset.filter(content_type=ct)
+            except ImportError:
+                return queryset.none()
+
+        if value == ContentTypeChoices.EXTERNAL_ENTITY_EXCEL_APPLICATION:
+            try:
+                from django.contrib.contenttypes.models import ContentType as CT
+
+                from applications.models import ExternalEntityExcelApplication
+
+                ct = CT.objects.get_for_model(ExternalEntityExcelApplication)
                 return queryset.filter(content_type=ct)
             except ImportError:
                 return queryset.none()

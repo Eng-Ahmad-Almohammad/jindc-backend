@@ -69,6 +69,7 @@ Returns audit log entries ordered by `timestamp` descending (newest first).
   - One of the supported module values:
     - `researcher_application`
     - `request_data_applications`
+    - `external_entity_excel_application`
     - `organization`
     - `calendar_events`
     - `contact_us`
