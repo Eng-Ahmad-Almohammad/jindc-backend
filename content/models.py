@@ -455,11 +455,15 @@ class TableMetadataRelatedConcept(BaseModel):
     )
     term_ar = models.CharField(_("Term (Arabic)"), max_length=500, blank=True)
     definition_ar = models.CharField(
-        _("Definition (Arabic)"), max_length=500, blank=True,
+        _("Definition (Arabic)"),
+        max_length=500,
+        blank=True,
     )
     term_en = models.CharField(_("Term (English)"), max_length=500, blank=True)
     definition_en = models.CharField(
-        _("Definition (English)"), max_length=500, blank=True,
+        _("Definition (English)"),
+        max_length=500,
+        blank=True,
     )
     sort_order = models.PositiveIntegerField(_("Sort order"), default=0)
 
