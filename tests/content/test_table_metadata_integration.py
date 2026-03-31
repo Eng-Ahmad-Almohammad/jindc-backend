@@ -120,7 +120,9 @@ class TestTableMetadataAdminAPI:
     ):
         create_url = reverse("admin-table-metadata-list-create")
         api_client.post(create_url, _minimal_payload(str(folder.id)), format="json")
-        r2 = api_client.post(create_url, _minimal_payload(str(folder.id)), format="json")
+        r2 = api_client.post(
+            create_url, _minimal_payload(str(folder.id)), format="json"
+        )
         assert r2.status_code == status.HTTP_400_BAD_REQUEST
         assert "folder" in json.dumps(_unwrap_api_response(r2))
 

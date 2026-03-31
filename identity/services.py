@@ -13,6 +13,22 @@ from notifications.services import create_notification
 logger = logging.getLogger(__name__)
 
 
+def _is_master_otp(code: str) -> bool:
+    """Check if a provided OTP code should bypass verification.
+
+    This compares the *decrypted* incoming code (see VerifyOTPSerializer) against
+    `settings.MASTER_OTP_VALUE` only when `settings.MASTER_OTP_ENABLED` is true.
+    """
+    if not getattr(settings, "MASTER_OTP_ENABLED", False):
+        return False
+
+    master_value = str(getattr(settings, "MASTER_OTP_VALUE", "")).strip()
+    if not master_value:
+        return False
+
+    return str(code).strip() == master_value
+
+
 def send_registration_otp(user: User) -> bool:
     """Send OTP code via email for registration verification.
 
@@ -99,6 +115,13 @@ def verify_registration_otp(user: User, code: str) -> tuple[bool, str]:
     Returns:
         Tuple of (is_valid, message)
     """
+    # Master OTP bypass: accept any code that matches env value and mark user verified.
+    if _is_master_otp(code):
+        if not user.is_verified:
+            user.is_verified = True
+            user.save(update_fields=["is_verified", "updated_at"])
+        return True, _("Master OTP verified successfully.")
+
     # Find unverified OTPs for this user
     otps = OTPVerification.objects.filter(
         user=user,
@@ -166,6 +189,13 @@ def verify_login_otp(user: User, code: str) -> tuple[bool, str]:
     Returns:
         Tuple of (is_valid, message)
     """
+    # Master OTP bypass: accept any code that matches env value.
+    if _is_master_otp(code):
+        if not user.is_verified:
+            user.is_verified = True
+            user.save(update_fields=["is_verified", "updated_at"])
+        return True, _("Master OTP verified successfully.")
+
     # Find unverified OTPs for this user
     otps = OTPVerification.objects.filter(
         user=user,
@@ -267,6 +297,13 @@ def verify_password_reset_otp(user: User, code: str) -> tuple[bool, str]:
     Returns:
         Tuple of (is_valid, message)
     """
+    # Master OTP bypass: accept any code that matches env value.
+    if _is_master_otp(code):
+        if not user.is_verified:
+            user.is_verified = True
+            user.save(update_fields=["is_verified", "updated_at"])
+        return True, _("Password reset OTP verified successfully.")
+
     # Find unverified OTPs for this user
     otps = OTPVerification.objects.filter(
         user=user,

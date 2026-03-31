@@ -170,7 +170,7 @@
   },
   {
     "model": "identity.permission",
-    "pk": "01JDQKPERM000000000032",
+    "pk": "01JDQKPERM000000000546",
     "fields": {
       "code": "cms.serviceinstruction.write_serviceinstruction",
       "description_en": "Permission to create, update, and delete service instructions (includes read permission)",
