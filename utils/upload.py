@@ -173,10 +173,12 @@ def researcher_proof_upload_path(instance: models.Model, filename: str) -> str:
     Returns:
         Unique file path.
     """
+    application_number = getattr(instance, "application_number", None)
+    folder_suffix = application_number or "unassigned"
     return generate_unique_filename(
         instance,
         filename,
-        "applications/researcher_proofs",
+        f"applications/researcher_proofs/{folder_suffix}",
     )
 
 
@@ -190,10 +192,16 @@ def request_data_output_upload_path(instance: models.Model, filename: str) -> st
     Returns:
         Unique file path.
     """
+    application_number = getattr(
+        getattr(instance, "application", None),
+        "application_number",
+        None,
+    )
+    folder_suffix = application_number or "unassigned"
     return generate_unique_filename(
         instance,
         filename,
-        "applications/request_data_outputs",
+        f"applications/request_data_outputs/{folder_suffix}",
     )
 
 
@@ -202,10 +210,16 @@ def external_entity_excel_template_upload_path(
     filename: str,
 ) -> str:
     """Upload path for external-entity Excel workflow original template files."""
+    application_number = getattr(
+        getattr(instance, "application", None),
+        "application_number",
+        None,
+    )
+    folder_suffix = application_number or "unassigned"
     return generate_unique_filename(
         instance,
         filename,
-        "applications/external_entity_excel/templates",
+        f"applications/external_entity_excel/{folder_suffix}/templates",
     )
 
 
@@ -214,10 +228,16 @@ def external_entity_excel_filled_upload_path(
     filename: str,
 ) -> str:
     """Upload path for external-entity Excel workflow liaison-filled files."""
+    application_number = getattr(
+        getattr(instance, "application", None),
+        "application_number",
+        None,
+    )
+    folder_suffix = application_number or "unassigned"
     return generate_unique_filename(
         instance,
         filename,
-        "applications/external_entity_excel/filled",
+        f"applications/external_entity_excel/{folder_suffix}/filled",
     )
 
 

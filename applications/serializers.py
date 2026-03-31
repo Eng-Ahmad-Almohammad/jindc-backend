@@ -705,7 +705,7 @@ class DepartmentSerializer(serializers.ModelSerializer):
         return attrs
 
 
-_EXCEL_WORKFLOW_ALLOWED_TYPES = ["CSV"]
+_EXCEL_WORKFLOW_ALLOWED_TYPES = ["CSV", "XLS", "XLSX"]
 _EXTERNAL_ENTITY_TEMPLATE_MAX_TOTAL_BYTES = 100 * 1024 * 1024
 
 

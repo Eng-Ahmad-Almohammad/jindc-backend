@@ -2152,15 +2152,114 @@ def publish_content_version(content_object: Any) -> None:
     _notify_topic_followers_on_publish(content_object)
 
 
-def _on_external_entity_excel_approved(application: Any) -> None:
-    """Post-approval hook for external-entity Excel workflow (stub).
+def export_external_entity_excel_to_parquet(application: Any) -> None:
+    """Convert filled files to Parquet and upload to external MinIO/S3 bucket.
 
-    TODO: Notify stakeholders, trigger exports or integrations, etc.
+    Configuration (in Django settings):
+    - EXTERNAL_MINIO_PARQUET_BUCKET: target bucket name (required to enable export).
+    - EXTERNAL_MINIO_ENDPOINT_URL: custom endpoint URL for MinIO (optional; falls back to default).
     """
-    print(  # noqa: T201
-        "EXTERNAL_ENTITY_EXCEL_APPROVED",
+    from io import BytesIO
+    from pathlib import Path
+
+    import boto3
+    import pandas as pd
+    from django.conf import settings
+
+    from applications.models import ExternalEntityExcelFilledFile
+
+    bucket = getattr(settings, "EXTERNAL_MINIO_PARQUET_BUCKET", None)
+    if not bucket:
+        # Misconfiguration: no target bucket defined; keep behavior harmless.
+        logger.warning(
+            "EXTERNAL_MINIO_PARQUET_BUCKET not configured; skipping external "
+            "Parquet export for ExternalEntityExcelApplication %s",
+            application.id,
+        )
+        return
+
+    endpoint_url = getattr(settings, "EXTERNAL_MINIO_ENDPOINT_URL", None)
+    client = boto3.client(
+        "s3",
+        endpoint_url=endpoint_url,
+        aws_access_key_id=getattr(settings, "EXTERNAL_MINIO_ACCESS_KEY", None),
+        aws_secret_access_key=getattr(settings, "EXTERNAL_MINIO_SECRET_KEY", None),
+    )
+
+    prefix = f"external-entity-excel/{application.application_number}/"
+
+    filled_files = ExternalEntityExcelFilledFile.objects.filter(
+        application=application,
+    )
+
+    uploaded_count = 0
+    for filled in filled_files:
+        file_field = filled.file
+        if not file_field:
+            logger.warning(
+                "Skipping filled file row %s: missing file reference.",
+                filled.id,
+            )
+            continue
+        name = Path(file_field.name).name
+        ext = Path(name).suffix.lower()
+
+        file_field.open("rb")
+        try:
+            if ext == ".csv":
+                df = pd.read_csv(file_field)
+            elif ext in {".xls", ".xlsx"}:
+                df = pd.read_excel(file_field)
+            else:
+                logger.warning(
+                    "Skipping unsupported filled file extension '%s' for file '%s'.",
+                    ext,
+                    name,
+                )
+                continue
+        finally:
+            file_field.close()
+
+        buf = BytesIO()
+        # pyarrow engine is available via requirements; fall back to default if needed.
+        df.to_parquet(buf, index=False)
+        buf.seek(0)
+
+        parquet_name = f"{Path(name).stem}.parquet"
+        key = prefix + parquet_name
+
+        try:
+            client.upload_fileobj(buf, bucket, key)
+            uploaded_count += 1
+            logger.info(
+                "Uploaded parquet export for ExternalEntityExcelApplication %s: %s",
+                application.id,
+                key,
+            )
+        except Exception:
+            logger.exception(
+                "Failed to upload Parquet file '%s' for ExternalEntityExcelApplication %s",
+                key,
+                application.id,
+            )
+    logger.info(
+        "Parquet export completed for ExternalEntityExcelApplication %s. Uploaded %d/%d file(s).",
         application.id,
-        application.application_number,
+        uploaded_count,
+        filled_files.count(),
+    )
+
+
+def _on_external_entity_excel_approved(application: Any) -> None:
+    """Post-approval hook for external-entity Excel workflow.
+
+    Schedules Parquet conversion/upload as an async Celery job.
+    """
+    from workflow.tasks import export_external_entity_excel_parquet_async
+
+    app_id = str(application.id)
+    transaction.on_commit(
+        lambda: export_external_entity_excel_parquet_async.delay(app_id),
     )
 
 

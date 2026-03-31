@@ -171,3 +171,29 @@ def check_workflow_step_deadlines() -> None:
             "Deadline check complete: %d step execution(s) escalated.",
             escalated,
         )
+
+
+@shared_task(
+    bind=True,
+    max_retries=3,
+    ignore_result=True,
+    name="workflow.tasks.export_external_entity_excel_parquet_async",
+)
+def export_external_entity_excel_parquet_async(
+    self: object,
+    application_id: str,
+) -> None:
+    """Async export for external-entity Excel final approval."""
+    from applications.models import ExternalEntityExcelApplication
+    from workflow.services import export_external_entity_excel_to_parquet
+
+    try:
+        application = ExternalEntityExcelApplication.objects.get(id=application_id)
+    except ExternalEntityExcelApplication.DoesNotExist:
+        logger.warning(
+            "ExternalEntityExcelApplication %s not found for parquet export task.",
+            application_id,
+        )
+        return
+
+    export_external_entity_excel_to_parquet(application)
