@@ -35,6 +35,7 @@ class AuditModuleChoices(models.TextChoices):
     TOPIC = "topic", _("Topic")
     SECTION = "section", _("Section")
     FOLDER = "folder", _("Folder")
+    TABLE_METADATA = "table_metadata", _("Table metadata")
     USERS = "users", _("Users")
     ROLES = "roles", _("Roles")
     KPI = "kpi", _("KPI")

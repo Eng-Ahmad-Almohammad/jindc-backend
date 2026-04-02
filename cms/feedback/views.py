@@ -2,7 +2,6 @@
 
 import csv
 from collections.abc import Iterator
-from datetime import datetime
 
 from django.conf import settings
 from django.http import StreamingHttpResponse
@@ -234,10 +233,8 @@ class FeedbackAdminExportCSVView(ListAPIView):
             return Response(filterset.errors, status=status.HTTP_400_BAD_REQUEST)
 
         qs = filterset.qs.values_list(
-            "id",
             "reference_number",
             "status",
-            "category_id",
             "category__name_en",
             "category__name_ar",
             "name",
@@ -245,9 +242,6 @@ class FeedbackAdminExportCSVView(ListAPIView):
             "subject",
             "feedback",
             "reply",
-            "employee_id",
-            "created_at",
-            "replied_at",
         )
 
         pseudo_buffer = _Echo()
@@ -261,10 +255,8 @@ class FeedbackAdminExportCSVView(ListAPIView):
             # Header row
             yield writer.writerow(
                 [
-                    "id",
                     "reference_number",
                     "status",
-                    "category_id",
                     "category_name_en",
                     "category_name_ar",
                     "name",
@@ -272,18 +264,13 @@ class FeedbackAdminExportCSVView(ListAPIView):
                     "subject",
                     "feedback",
                     "reply",
-                    "employee_id",
-                    "created_at",
-                    "replied_at",
                 ],
             )
 
             for row in qs.iterator(chunk_size=2000):
                 (
-                    feedback_id,
                     reference_number,
                     status_value,
-                    category_id,
                     category_name_en,
                     category_name_ar,
                     name,
@@ -291,24 +278,12 @@ class FeedbackAdminExportCSVView(ListAPIView):
                     subject,
                     feedback_text,
                     reply_text,
-                    employee_id,
-                    created_at,
-                    replied_at,
                 ) = row
-
-                def fmt_dt(dt: datetime | None) -> str:
-                    if not dt:
-                        return ""
-                    if timezone.is_naive(dt):
-                        dt = timezone.make_aware(dt, timezone.get_current_timezone())
-                    return dt.isoformat()
 
                 yield writer.writerow(
                     [
-                        str(feedback_id),
                         reference_number,
                         status_value,
-                        str(category_id),
                         category_name_en,
                         category_name_ar,
                         name,
@@ -316,9 +291,6 @@ class FeedbackAdminExportCSVView(ListAPIView):
                         subject,
                         feedback_text,
                         reply_text or "",
-                        str(employee_id) if employee_id else "",
-                        fmt_dt(created_at),
-                        fmt_dt(replied_at),
                     ],
                 )
 
