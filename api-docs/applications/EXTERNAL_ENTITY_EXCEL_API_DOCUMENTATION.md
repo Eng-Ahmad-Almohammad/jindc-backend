@@ -19,7 +19,7 @@ Returns active `Role` rows with `is_liaison_officer=true`, ordered by Arabic nam
 
 **GET** `/api/v1/applications/employee/external-entity-excel/`
 
-Returns a paginated list of external-entity Excel applications for employees, using the same shape as the detail serializer (application number, status, directorate, liaison role, template files, filled files, submitted_by, timestamps).
+Returns a paginated list of external-entity Excel applications for employees, using the same shape as the detail serializer (application number, status, directorate, liaison role, template files, filled files, created_by, timestamps).
 
 Supported query parameters:
 

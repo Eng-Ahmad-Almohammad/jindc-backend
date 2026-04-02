@@ -1,0 +1,24 @@
+[
+  {
+    "model": "cms.serviceinstruction",
+    "pk": "01JDQKSERVICE0000000001",
+    "fields": {
+      "service": "transfer_to_researcher",
+      "text_ar": "تعليمات خدمة تحويل الى باحث",
+      "text_en": "Instructions for Transfer to Researcher Service",
+      "created_at": "2024-01-01T00:00:00Z",
+      "updated_at": "2024-01-01T00:00:00Z"
+    }
+  },
+  {
+    "model": "cms.serviceinstruction",
+    "pk": "01JDQKSERVICE0000000002",
+    "fields": {
+      "service": "statistical_data_request",
+      "text_ar": "تعليمات خدمة طلب بيانات احصائية",
+      "text_en": "Instructions for Statistical Data Request Service",
+      "created_at": "2024-01-02T00:00:00Z",
+      "updated_at": "2024-01-02T00:00:00Z"
+    }
+  }
+]

@@ -372,6 +372,8 @@ class RequestDataApplicationListSerializer(serializers.ModelSerializer):
 
     status = serializers.SerializerMethodField()
     application_type = serializers.SerializerMethodField()
+    # Return the translated human label from `choices` (e.g. "research" -> "Research").
+    reason = serializers.CharField(source="get_reason_display", read_only=True)
     directorate_name_en = serializers.CharField(
         source="directorate.name_en",
         read_only=True,
@@ -453,6 +455,8 @@ class RequestDataApplicationDetailSerializer(serializers.ModelSerializer):
         read_only=True,
     )
     created_by = serializers.SerializerMethodField()
+    # Return the translated human label from `choices` (e.g. "research" -> "Research").
+    reason = serializers.CharField(source="get_reason_display", read_only=True)
     directorate_name_en = serializers.CharField(
         source="directorate.name_en",
         read_only=True,
@@ -838,7 +842,7 @@ class ExternalEntityExcelApplicationEmployeeDetailSerializer(
     """Employee workflow detail for an external-entity Excel application."""
 
     status = serializers.SerializerMethodField()
-    submitted_by = UserSerializer(source="user", read_only=True)
+    created_by = UserSerializer(source="user", read_only=True)
     directorate = DirectorateListSerializer(read_only=True)
     liaison_officer_role = LiaisonOfficerRoleSerializer(read_only=True)
     template_files = ExternalEntityExcelTemplateFileSerializer(
@@ -862,7 +866,7 @@ class ExternalEntityExcelApplicationEmployeeDetailSerializer(
             "template_files",
             "filled_files",
             "application_type",
-            "submitted_by",
+            "created_by",
             "created_at",
             "updated_at",
         ]
