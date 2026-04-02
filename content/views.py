@@ -1649,6 +1649,59 @@ class TableMetadataAdminViewSet(viewsets.ModelViewSet):
             .order_by("-created_at")
         )
 
+    def perform_create(
+        self: "TableMetadataAdminViewSet",
+        serializer: TableMetadataSerializer,
+    ) -> None:
+        """Create table metadata + write audit log."""
+        instance = serializer.save()
+        audit_log(
+            actor=self.request.user,
+            action="created",
+            module=AuditModuleChoices.TABLE_METADATA,
+            request=self.request,
+            content_object=instance,
+            data_after=build_audit_snapshot(instance),
+        )
+
+    def perform_update(
+        self: "TableMetadataAdminViewSet",
+        serializer: TableMetadataSerializer,
+    ) -> None:
+        """Update table metadata + write audit log."""
+        instance = serializer.instance
+        _snapshot_before = build_audit_snapshot(instance)
+        updated_instance = serializer.save()
+        _db, _da = diff_snapshots(
+            _snapshot_before,
+            build_audit_snapshot(updated_instance),
+        )
+        audit_log(
+            actor=self.request.user,
+            action="updated",
+            module=AuditModuleChoices.TABLE_METADATA,
+            request=self.request,
+            content_object=updated_instance,
+            data_before=_db,
+            data_after=_da,
+        )
+
+    def perform_destroy(
+        self: "TableMetadataAdminViewSet",
+        instance: TableMetadata,
+    ) -> None:
+        """Delete table metadata + write audit log."""
+        _snapshot_before = build_audit_snapshot(instance)
+        super().perform_destroy(instance)
+        audit_log(
+            actor=self.request.user,
+            action="deleted",
+            module=AuditModuleChoices.TABLE_METADATA,
+            request=self.request,
+            content_object=instance,
+            data_before=_snapshot_before,
+        )
+
 
 class TableMetadataPublicViewSet(viewsets.ReadOnlyModelViewSet):
     """Public read-only table metadata whose folder is published."""

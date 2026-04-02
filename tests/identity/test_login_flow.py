@@ -88,8 +88,12 @@ class TestLoginFlow:
         otp.save(update_fields=["expires_at", "updated_at"])
 
         resp = api_client.post(
-            "/api/v1/auth/register/verify/",
-            data={"email": user.email, "code": raw_code},
+            "/api/v1/auth/verify-otp/",
+            data={
+                "email": user.email,
+                "code": raw_code,
+                "purpose": "REGISTRATION",
+            },
             format="json",
         )
 

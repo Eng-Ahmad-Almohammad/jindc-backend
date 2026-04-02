@@ -14,10 +14,11 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from audit.diff import build_audit_snapshot, diff_snapshots
 from audit.models import AuditModuleChoices
 from audit.services import log as audit_log
 from identity.filters import PermissionFilter, RoleFilter, UserFilter
-from identity.models import Permission, Role, User
+from identity.models import Permission, Role, RolePermission, User, UserRole
 from identity.permissions import HasPermissionWithContext, invalidate_user_permissions_cache
 from identity.serializers import (
     AssignPermissionsToRoleSerializer,
@@ -67,6 +68,21 @@ class RoleListCreateView(ListCreateAPIView):
             ),
         ]
 
+    def perform_create(
+        self: "RoleListCreateView",
+        serializer: RoleListSerializer,
+    ) -> None:
+        """Create a role and write audit log."""
+        instance = serializer.save()
+        audit_log(
+            actor=self.request.user,
+            action="created",
+            module=AuditModuleChoices.ROLES,
+            request=self.request,
+            content_object=instance,
+            data_after=build_audit_snapshot(instance),
+        )
+
 
 class RoleRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
     """Retrieve, update, and destroy a role."""
@@ -111,7 +127,21 @@ class RoleRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                 {"error": _("Protected roles cannot be updated")},
                 code="protected_role_cannot_be_updated",
             )
-        return super().update(request, *args, **kwargs)
+        _snapshot_before = build_audit_snapshot(role)
+        response = super().update(request, *args, **kwargs)
+        # Re-fetch the role to capture its latest fields.
+        role.refresh_from_db()
+        _db, _da = diff_snapshots(_snapshot_before, build_audit_snapshot(role))
+        audit_log(
+            actor=request.user,
+            action="updated",
+            module=AuditModuleChoices.ROLES,
+            request=request,
+            content_object=role,
+            data_before=_db,
+            data_after=_da,
+        )
+        return response
 
     def destroy(
         self: "RoleRetrieveUpdateDestroyView",
@@ -126,7 +156,17 @@ class RoleRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                 {"error": _("Protected roles cannot be deleted")},
                 code="protected_role_cannot_be_deleted",
             )
-        return super().destroy(request, *args, **kwargs)
+        _snapshot_before = build_audit_snapshot(role)
+        response = super().destroy(request, *args, **kwargs)
+        audit_log(
+            actor=request.user,
+            action="deleted",
+            module=AuditModuleChoices.ROLES,
+            request=request,
+            content_object=role,
+            data_before=_snapshot_before,
+        )
+        return response
 
 
 class RoleCloneView(APIView):
@@ -150,6 +190,7 @@ class RoleCloneView(APIView):
     ) -> Response:
         """Clone a role."""
         original_role = get_object_or_404(Role, id=pk)
+        _snapshot_before = build_audit_snapshot(original_role)
 
         serializer = RoleCloneSerializer(
             data=request.data,
@@ -157,6 +198,16 @@ class RoleCloneView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         new_role = serializer.save()
+        audit_log(
+            actor=request.user,
+            action="cloned",
+            module=AuditModuleChoices.ROLES,
+            request=request,
+            content_object=new_role,
+            data_before=_snapshot_before,
+            data_after=build_audit_snapshot(new_role),
+            additional_data={"source_role_id": str(original_role.id)},
+        )
 
         response_serializer = RoleDetailSerializer(new_role)
         return Response(response_serializer.data, status=status.HTTP_201_CREATED)
@@ -310,8 +361,49 @@ class UserRolesAssignmentView(APIView):
             data=request.data,
             context={"user": user},
         )
+        # Capture roles before update so audit log shows exact diff.
+        roles_before_rows = list(
+            user.user_roles.select_related("role").values(
+                "role_id",
+                "role__name",
+                "role__name_ar",
+            ),
+        )
+        roles_before_by_id = {
+            str(row["role_id"]): {
+                "role_id": str(row["role_id"]),
+                "role_name": row.get("role__name"),
+                "role_name_ar": row.get("role__name_ar"),
+            }
+            for row in roles_before_rows
+        }
+        roles_before_ids = set(roles_before_by_id.keys())
+
         serializer.is_valid(raise_exception=True)
         result = serializer.save()
+
+        # Capture roles after update so audit log shows exact diff.
+        roles_after_rows = list(
+            user.user_roles.select_related("role").values(
+                "role_id",
+                "role__name",
+                "role__name_ar",
+            ),
+        )
+        roles_after_by_id = {
+            str(row["role_id"]): {
+                "role_id": str(row["role_id"]),
+                "role_name": row.get("role__name"),
+                "role_name_ar": row.get("role__name_ar"),
+            }
+            for row in roles_after_rows
+        }
+        roles_after_ids = set(roles_after_by_id.keys())
+
+        roles_added_ids = roles_after_ids - roles_before_ids
+        roles_removed_ids = roles_before_ids - roles_after_ids
+        roles_added = [roles_after_by_id[rid] for rid in roles_added_ids]
+        roles_removed = [roles_before_by_id[rid] for rid in roles_removed_ids]
 
         # Invalidate user permissions cache
         invalidate_user_permissions_cache(user)
@@ -321,7 +413,13 @@ class UserRolesAssignmentView(APIView):
             action="roles_assigned_to_user",
             module=AuditModuleChoices.USERS,
             request=request,
-            additional_data={"target_user_id": str(user_id)},
+            additional_data={
+                "target_user_id": str(user_id),
+                "roles_before": list(roles_before_by_id.values()),
+                "roles_after": list(roles_after_by_id.values()),
+                "roles_added": roles_added,
+                "roles_removed": roles_removed,
+            },
         )
 
         return Response(
@@ -356,14 +454,53 @@ class BulkUserRoleAssignmentView(APIView):
             context={"role": role},
         )
         serializer.is_valid(raise_exception=True)
+
+        user_ids = serializer.validated_data["user_ids"]
+        employee_user_ids = set(
+            User.objects.filter(
+                id__in=user_ids,
+                identity_accounts__allows_employee_context=True,
+                identity_accounts__is_active=True,
+            )
+            .distinct()
+            .values_list("id", flat=True),
+        )
+        users_before_ids = set(
+            UserRole.objects.filter(
+                role=role,
+                user_id__in=employee_user_ids,
+            ).values_list(
+                "user_id",
+                flat=True,
+            ),
+        )
+
         result = serializer.save()
+
+        users_after_ids = set(
+            UserRole.objects.filter(
+                role=role,
+                user_id__in=employee_user_ids,
+            ).values_list(
+                "user_id",
+                flat=True,
+            ),
+        )
+        users_added_ids = users_after_ids - users_before_ids
+        users_removed_ids = users_before_ids - users_after_ids
 
         audit_log(
             actor=request.user,
             action="role_assigned_to_users",
             module=AuditModuleChoices.USERS,
             request=request,
-            additional_data={"role_id": request.data.get("role_id") or role_id},
+            additional_data={
+                "role_id": request.data.get("role_id") or role_id,
+                "users_before": sorted(users_before_ids),
+                "users_after": sorted(users_after_ids),
+                "users_added": sorted(users_added_ids),
+                "users_removed": sorted(users_removed_ids),
+            },
         )
 
         return Response(
@@ -413,15 +550,37 @@ class RolePermissionsAssignmentView(APIView):
             data=request.data,
             context={"role": role},
         )
+
+        permissions_before_ids = set(
+            RolePermission.objects.filter(role=role).values_list(
+                "permission_id",
+                flat=True,
+            ),
+        )
         serializer.is_valid(raise_exception=True)
         result = serializer.save()
+
+        permissions_after_ids = set(
+            RolePermission.objects.filter(role=role).values_list(
+                "permission_id",
+                flat=True,
+            ),
+        )
+        permissions_added_ids = permissions_after_ids - permissions_before_ids
+        permissions_removed_ids = permissions_before_ids - permissions_after_ids
 
         audit_log(
             actor=request.user,
             action="permissions_assigned_to_role",
             module=AuditModuleChoices.ROLES,
             request=request,
-            additional_data={"role_id": str(role_id)},
+            additional_data={
+                "role_id": str(role_id),
+                "permissions_before": sorted(permissions_before_ids),
+                "permissions_after": sorted(permissions_after_ids),
+                "permissions_added": sorted(permissions_added_ids),
+                "permissions_removed": sorted(permissions_removed_ids),
+            },
         )
 
         return Response(
@@ -455,8 +614,24 @@ class PermissionRolesAssignmentView(APIView):
             data=request.data,
             context={"permission": permission},
         )
+
+        roles_before_ids = set(
+            RolePermission.objects.filter(permission=permission).values_list(
+                "role_id",
+                flat=True,
+            ),
+        )
         serializer.is_valid(raise_exception=True)
         result = serializer.save()
+
+        roles_after_ids = set(
+            RolePermission.objects.filter(permission=permission).values_list(
+                "role_id",
+                flat=True,
+            ),
+        )
+        roles_added_ids = roles_after_ids - roles_before_ids
+        roles_removed_ids = roles_before_ids - roles_after_ids
 
         audit_log(
             actor=request.user,
@@ -465,6 +640,10 @@ class PermissionRolesAssignmentView(APIView):
             request=request,
             additional_data={
                 "permission_id": request.data.get("permission_id") or permission_id,
+                "roles_before": sorted(roles_before_ids),
+                "roles_after": sorted(roles_after_ids),
+                "roles_added": sorted(roles_added_ids),
+                "roles_removed": sorted(roles_removed_ids),
             },
         )
 

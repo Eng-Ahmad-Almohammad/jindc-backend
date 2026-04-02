@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import pytest
 from django.test import RequestFactory
-from rest_captcha.serializer import RestCaptchaSerializer
+from rest_captcha.serializers import RestCaptchaSerializer
 
 from identity.serializers import CitizenRegistrationSerializer
 
