@@ -78,7 +78,7 @@ def test_search_matches_request_data_and_researcher_separately_by_content_type(
     rda = RequestDataApplication.objects.create(
         user=applicant_a,
         details="UniqueRdaDetailsToken",
-        reason="research",
+        reason="studies_and_research",
         directorate=directorate,
         terms_accepted=True,
         service_instruction=si_request_data,
@@ -138,7 +138,7 @@ def test_application_state_open_and_closed(
     rda_open = RequestDataApplication.objects.create(
         user=applicant_a,
         details="x",
-        reason="research",
+        reason="studies_and_research",
         directorate=directorate,
         terms_accepted=True,
         service_instruction=si_request_data,
@@ -146,7 +146,7 @@ def test_application_state_open_and_closed(
     rda_closed = RequestDataApplication.objects.create(
         user=applicant_a,
         details="y",
-        reason="media",
+        reason="other",
         directorate=directorate,
         terms_accepted=True,
         service_instruction=si_request_data,

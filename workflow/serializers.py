@@ -1029,8 +1029,12 @@ class WorkflowAuditLogSerializer(serializers.ModelSerializer):
     action_execution_status_display = serializers.SerializerMethodField()
     step_name_en = serializers.SerializerMethodField()
     step_name_ar = serializers.SerializerMethodField()
+    step_role_name_en = serializers.SerializerMethodField()
+    step_role_name_ar = serializers.SerializerMethodField()
     next_step_name_en = serializers.SerializerMethodField()
     next_step_name_ar = serializers.SerializerMethodField()
+    next_step_role_name_en = serializers.SerializerMethodField()
+    next_step_role_name_ar = serializers.SerializerMethodField()
     is_actor_submitter = serializers.SerializerMethodField()
 
     class Meta:
@@ -1054,8 +1058,12 @@ class WorkflowAuditLogSerializer(serializers.ModelSerializer):
             "target_step",
             "step_name_en",
             "step_name_ar",
+            "step_role_name_en",
+            "step_role_name_ar",
             "next_step_name_en",
             "next_step_name_ar",
+            "next_step_role_name_en",
+            "next_step_role_name_ar",
             "notes",
             "timestamp",
             "additional_data",
@@ -1153,6 +1161,24 @@ class WorkflowAuditLogSerializer(serializers.ModelSerializer):
             return obj.target_step.step_name_ar
         return None
 
+    def get_step_role_name_en(
+        self: "WorkflowAuditLogSerializer",
+        obj: WorkflowAudit,
+    ) -> str | None:
+        """Get target step role name in English."""
+        if obj.target_step and obj.target_step.role:
+            return obj.target_step.role.name
+        return None
+
+    def get_step_role_name_ar(
+        self: "WorkflowAuditLogSerializer",
+        obj: WorkflowAudit,
+    ) -> str | None:
+        """Get target step role name in Arabic."""
+        if obj.target_step and obj.target_step.role:
+            return obj.target_step.role.name_ar
+        return None
+
     def get_next_step_name_en(
         self: "WorkflowAuditLogSerializer",
         obj: WorkflowAudit,
@@ -1169,6 +1195,26 @@ class WorkflowAuditLogSerializer(serializers.ModelSerializer):
         """Get next step name in Arabic."""
         if obj.action_execution and obj.action_execution.next_step:
             return obj.action_execution.next_step.step_name_ar
+        return None
+
+    def get_next_step_role_name_en(
+        self: "WorkflowAuditLogSerializer",
+        obj: WorkflowAudit,
+    ) -> str | None:
+        """Get next step role name in English."""
+        if obj.action_execution and obj.action_execution.next_step:
+            role = obj.action_execution.next_step.role
+            return role.name if role else None
+        return None
+
+    def get_next_step_role_name_ar(
+        self: "WorkflowAuditLogSerializer",
+        obj: WorkflowAudit,
+    ) -> str | None:
+        """Get next step role name in Arabic."""
+        if obj.action_execution and obj.action_execution.next_step:
+            role = obj.action_execution.next_step.role
+            return role.name_ar if role else None
         return None
 
     def get_is_actor_submitter(

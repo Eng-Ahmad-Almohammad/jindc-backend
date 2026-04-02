@@ -155,7 +155,7 @@ There are currently two application types:
         "application_type": "request_data",
         "status": "active",
         "details": "I need aggregated statistics for 2024 by region.",
-        "reason": "Research",
+        "reason": "Studies and research",
         "directorate": "01JDQKDIR0000000001",
         "directorate_name_en": "Statistics Directorate",
         "directorate_name_ar": "إدارة الإحصاءات",
@@ -399,7 +399,7 @@ Create a new statistical data request application. On success, the application i
 ```json
 {
   "details": "I need aggregated statistics for 2024 by governorate.",
-  "reason": "research",
+  "reason": "studies_and_research",
   "directorate": "01JDQKDIR0000000001",
   "terms_accepted": true,
   "service_instruction": "01JDQKSI0000000002"
@@ -416,7 +416,7 @@ Create a new statistical data request application. On success, the application i
 
 - `reason` (String)
   - Required
-  - Must be one of: `research`, `media`, `government`, `personal`, `other`
+  - Must be one of: `studies_and_research`, `standard_comparisons`, `for_publication`, `other`
 
 - `directorate` (String, ULID)
   - Required
@@ -451,7 +451,7 @@ Create a new statistical data request application. On success, the application i
     "application_number": "2026030002",
     "status": "submitted",
     "details": "I need aggregated statistics for 2024 by governorate.",
-    "reason": "Research",
+    "reason": "Studies and research",
     "directorate": "01JDQKDIR0000000001",
     "directorate_name_en": "Statistics Directorate",
     "directorate_name_ar": "إدارة الإحصاءات",
@@ -527,7 +527,7 @@ Retrieve a specific service application by ID. Only applications belonging to th
     "application_type": "request_data",
     "status": "submitted",
     "details": "I need aggregated statistics for 2024 by governorate.",
-    "reason": "Research",
+    "reason": "Studies and research",
     "directorate": "01JDQKDIR0000000001",
     "directorate_name_en": "Statistics Directorate",
     "directorate_name_ar": "إدارة الإحصاءات",

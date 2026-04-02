@@ -208,7 +208,7 @@ Returns workflow instance details in the same general structure as review detail
       "application_number": "2026030001",
       "status": "active",
       "details": "I need statistical data about ...",
-      "reason": "Research",
+      "reason": "Studies and research",
       "directorate": "01JDQKDIR0000000001",
       "directorate_name_en": "Directorate Name",
       "directorate_name_ar": "اسم المديرية",

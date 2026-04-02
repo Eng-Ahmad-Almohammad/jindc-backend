@@ -49,6 +49,32 @@ class AuditModuleChoices(models.TextChoices):
     )
 
 
+# Keys that should never be exposed to API consumers if they appear inside
+# JSONField payloads (e.g. `data_before` / `data_after` / `additional_data`).
+# Keeping this centrally defined makes the response sanitization extensible.
+AUDIT_LOG_JSONFIELD_EXCLUDED_KEYS = frozenset(
+    {
+        "created_by_id",
+        "id",
+        "is_archived",
+        "last_cached_at",
+        "max_cached_trend_points",
+        "cache_refresh_interval_hours",
+        "previous_version_id",
+        "version_number",
+    },
+)
+
+# Extra keys stripped only for `governorate_kpi` audit payloads (on top of
+# `AUDIT_LOG_JSONFIELD_EXCLUDED_KEYS`).
+AUDIT_LOG_GOVERNORATE_KPI_JSONFIELD_EXTRA_EXCLUDED_KEYS = frozenset(
+    {
+        "description_ar",
+        "description_en",
+    },
+)
+
+
 class AuditLog(BaseModel):
     """Append-only centralized audit trail entry."""
 

@@ -7,7 +7,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIRequestFactory, force_authenticate
 
-from audit.models import AuditLog
+from audit.models import AuditLog, AuditModuleChoices
 from audit.views import AuditLogDetailView, AuditLogListView
 from identity.models import Permission, Role, RolePermission, User, UserRole
 
@@ -152,11 +152,77 @@ def test_audit_detail_returns_diffs(settings, user_with_audit_read_permission):
     entry = AuditLog.objects.create(
         action="updated",
         module="kpi",
-        data_before={"name_en": "old"},
-        data_after={"name_en": "new"},
+        data_before={
+            "name_en": "old",
+            "created_by_id": "user-1",
+            "nested": {"id": "nested-id", "is_archived": True, "keep": "yes"},
+        },
+        data_after={
+            "name_en": "new",
+            "id": "log-id",
+            "version_number": 3,
+            "nested": {"version_number": 4, "keep": "new-keep"},
+        },
+        additional_data={
+            "foo": "bar",
+            "previous_version_id": "prev-1",
+            "workflow": {
+                "max_cached_trend_points": 99,
+                "cache_refresh_interval_hours": 12,
+            },
+        },
     )
 
     resp = _call_audit_detail(user_with_audit_read_permission, str(entry.id))
     assert resp.status_code == status.HTTP_200_OK
-    assert resp.data["data_before"] == {"name_en": "old"}
-    assert resp.data["data_after"] == {"name_en": "new"}
+    assert resp.data["data_before"] == {
+        "name_en": "old",
+        "nested": {"keep": "yes"},
+    }
+    assert resp.data["data_after"] == {
+        "name_en": "new",
+        "nested": {"keep": "new-keep"},
+    }
+    assert resp.data["additional_data"] == {
+        "foo": "bar",
+        "workflow": {},
+    }
+
+
+@pytest.mark.django_db
+def test_audit_detail_governorate_kpi_scrubs_descriptions_and_resolves_governorate(
+    settings,
+    user_with_audit_read_permission,
+):
+    """Governorate KPI audit JSON omits noisy fields and shows governorate name."""
+    from content.models import Governorate, Region
+
+    settings.ENABLE_PERMISSIONS = True
+    region = Region.objects.create(name_en="Central", name_ar="وسط")
+    gov = Governorate.objects.create(
+        name_en="Amman",
+        name_ar="عمان",
+        code="AMM",
+        region=region,
+    )
+    entry = AuditLog.objects.create(
+        action="updated",
+        module=AuditModuleChoices.GOVERNORATE_KPI,
+        data_after={
+            "governorate_id": str(gov.id),
+            "description_en": "hidden",
+            "description_ar": "مخفي",
+            "name_en": "My KPI",
+            "created_by_id": "user-1",
+            "previous_version_id": "prev",
+            "is_archived": False,
+        },
+    )
+
+    resp = _call_audit_detail(user_with_audit_read_permission, str(entry.id))
+    assert resp.status_code == status.HTTP_200_OK
+    assert resp.data["data_after"] == {
+        "governorate_ar": "عمان",
+        "governorate_en": "Amman",
+        "name_en": "My KPI",
+    }
