@@ -1445,8 +1445,7 @@ class EmbedTokenView(APIView):
     def get(self: "EmbedTokenView", request: Request, dashboard_id: str) -> Response:
         """Get embed token for a dashboard."""
         try:
-            published_dashboards = get_latest_published_versions(
-                Dashboard,
+            dashboard = get_object_or_404(
                 Dashboard.objects.filter(
                     embed_uuid_en__isnull=False,
                     embed_uuid_ar__isnull=False,
@@ -1454,9 +1453,6 @@ class EmbedTokenView(APIView):
                 )
                 .exclude(embed_uuid_en="")
                 .exclude(embed_uuid_ar=""),
-            )
-            dashboard = get_object_or_404(
-                published_dashboards,
                 id=dashboard_id,
             )
 
