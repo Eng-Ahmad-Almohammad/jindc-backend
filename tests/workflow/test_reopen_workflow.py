@@ -162,7 +162,7 @@ def request_data_app(
     return RequestDataApplication.objects.create(
         user=applicant_user,
         details="Need data for research.",
-        reason="research",
+        reason="studies_and_research",
         directorate=directorate,
         terms_accepted=True,
         service_instruction=service_instruction_request_data,

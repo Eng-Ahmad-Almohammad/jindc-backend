@@ -138,10 +138,9 @@ class ResearcherApplication(ServiceApplicationBase):
 class RequestDataReasonChoices(models.TextChoices):
     """Reason choices for requesting statistical data."""
 
-    RESEARCH = "research", _("Research")
-    MEDIA = "media", _("Media")
-    GOVERNMENT = "government", _("Government")
-    PERSONAL = "personal", _("Personal")
+    STUDIES_AND_RESEARCH = "studies_and_research", _("Studies and research")
+    STANDARD_COMPARISONS = "standard_comparisons", _("Standard comparisons")
+    FOR_PUBLICATION = "for_publication", _("For publication")
     OTHER = "other", _("Other")
 
 
