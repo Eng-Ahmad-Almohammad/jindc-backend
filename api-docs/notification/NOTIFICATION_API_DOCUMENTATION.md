@@ -649,6 +649,75 @@ fetch(
   });
 ```
 
+### 9. Register or refresh FCM device token (push)
+
+**POST** `/device-tokens/`
+
+**Authentication:** Required
+
+Registers or updates the Firebase Cloud Messaging (FCM) device token for the authenticated user. Call this after login and whenever the client receives a new token (FCM token refresh). The same token string is upserted globally; if the token was previously associated with another user, it is reassigned to the current user.
+
+**Request body (JSON):**
+
+| Field      | Type   | Required | Description                                      |
+| ---------- | ------ | -------- | ------------------------------------------------ |
+| `token`    | String | Yes      | FCM registration token (max 255 characters)    |
+| `platform` | String | Yes    | One of: `ios`, `android`, `web`                |
+
+**Success:** `204 No Content` (empty body; wrapped by middleware as usual).
+
+**Example:**
+
+```javascript
+fetch("/api/v1/notifications/device-tokens/", {
+  method: "POST",
+  headers: {
+    Authorization: "Bearer <access_token>",
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    token: "<fcm_registration_token>",
+    platform: "android",
+  }),
+});
+```
+
+### 10. Unregister FCM device token (push)
+
+**DELETE** `/device-tokens/`
+
+**Authentication:** Required
+
+Marks the given token as inactive for the current user (e.g. logout on this device, or token invalidated). Idempotent: deleting a token that is unknown to this user still returns `204`.
+
+**Request body (JSON):**
+
+| Field   | Type   | Required | Description           |
+| ------- | ------ | -------- | --------------------- |
+| `token` | String | Yes      | FCM token to revoke   |
+
+**Success:** `204 No Content`
+
+**Example:**
+
+```javascript
+fetch("/api/v1/notifications/device-tokens/", {
+  method: "DELETE",
+  headers: {
+    Authorization: "Bearer <access_token>",
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({ token: "<fcm_registration_token>" }),
+});
+```
+
+### Preferences: SMS and push
+
+Enable delivery on each channel via **PATCH** `/preferences/`:
+
+- `sms_enabled` — allows SMS when the user has a phone number, `NOTIFICATION_SMS_ENABLED` is true in the environment, and private SMS API credentials (`SMS_API_*`) are configured.
+- `push_enabled` — allows push when `NOTIFICATION_PUSH_ENABLED` is true, Firebase credentials are configured, and the user has at least one active device token from **POST** `/device-tokens/`.
+
 ---
 
 ## Notes
@@ -668,4 +737,4 @@ fetch(
     - Error responses: `{success: false, error: ...}`
 12. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
 13. The unread count endpoint is optimized for frequent polling (e.g., every 5 seconds)
-14. Notification channels include: `in_app`, `email`, `sms`, `push` (SMS and push are future features)
+14. Notification channels include: `in_app`, `email`, `sms`, and `push`. SMS requires the private SMS API settings and user preferences; push requires Firebase credentials, user preferences, and a registered device token.

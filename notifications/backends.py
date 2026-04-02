@@ -8,7 +8,8 @@ from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 
 from notifications.email_rendering import DISCLAIMER_AR, DISCLAIMER_EN, render_notification_email_html
-from notifications.models import Notification
+from notifications.models import Notification, NotificationType
+from notifications.sms import send_sms
 
 logger = logging.getLogger(__name__)
 
@@ -73,12 +74,32 @@ class EmailBackend(NotificationBackend):
         return True
 
 
-class SMSBackend(NotificationBackend):
-    """SMS notification backend.
+def _build_sms_body(notification: Notification) -> str:
+    """Short single-language SMS body; avoid long bilingual DB copy."""
+    meta = notification.metadata or {}
+    if meta.get("sms_body"):
+        return str(meta["sms_body"])[:640]
 
-    TODO: Integrate with your SMS provider (Twilio, AWS SNS, etc.)
-    For now, this is a placeholder that logs the SMS.
-    """
+    otp_types = {
+        NotificationType.REGISTRATION_OTP,
+        NotificationType.LOGIN_OTP,
+        NotificationType.PASSWORD_RESET_OTP,
+    }
+    if notification.notification_type in otp_types:
+        code = meta.get("otp_code")
+        if code:
+            minutes = int(getattr(settings, "OTP_EXPIRES_IN_MINUTES", 10))
+            return (
+                f"Your verification code is {code}. "
+                f"It expires in {minutes} minutes."
+            )
+
+    text = (notification.message_en or "").strip()
+    return text[:640] if text else ""
+
+
+class SMSBackend(NotificationBackend):
+    """SMS notification backend (private SMS gateway via notifications.sms)."""
 
     def send(self: SMSBackend, notification: Notification) -> bool:
         """Send SMS notification to user."""
@@ -90,19 +111,19 @@ class SMSBackend(NotificationBackend):
             )
             return False
 
-        # TODO: Replace with actual SMS provider integration
-        # Example with Twilio:
-        # from twilio.rest import Client
-        # client = Client(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN)
-        # client.messages.create(
-        #     body=notification.message_en,
-        #     from_=settings.TWILIO_PHONE_NUMBER,
-        #     to=user_phone
-        # )
+        body = _build_sms_body(notification)
+        if not body:
+            logger.warning(
+                "Skipping SMS notification %s: empty SMS body",
+                notification.id,
+            )
+            return False
 
-        logger.info(
-            "SMS notification sent to %s: %s",
-            user_phone,
-            notification.message_en[:50],
-        )
-        return True
+        if not getattr(settings, "NOTIFICATION_SMS_ENABLED", False):
+            logger.warning(
+                "Skipping SMS notification %s: NOTIFICATION_SMS_ENABLED is False",
+                notification.id,
+            )
+            return False
+
+        return send_sms(user_phone, body)

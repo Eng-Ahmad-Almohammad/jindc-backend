@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
-from notifications.models import Notification, NotificationPreference
+from notifications.models import DeviceTokenPlatform, Notification, NotificationPreference
 
 
 class NotificationSerializer(serializers.ModelSerializer):
@@ -66,3 +66,16 @@ class NotificationPreferenceSerializer(serializers.ModelSerializer):
             "push_enabled",
             "type_preferences",
         ]
+
+
+class DeviceTokenRegisterSerializer(serializers.Serializer):
+    """Register or refresh an FCM device token for the current user."""
+
+    token = serializers.CharField(max_length=255)
+    platform = serializers.ChoiceField(choices=DeviceTokenPlatform.choices)
+
+
+class DeviceTokenUnregisterSerializer(serializers.Serializer):
+    """Deactivate a device token for the current user."""
+
+    token = serializers.CharField(max_length=255)

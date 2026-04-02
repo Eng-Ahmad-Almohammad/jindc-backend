@@ -39,6 +39,15 @@ def test_merge_email_metadata_includes_otp() -> None:
     assert "ignored" not in merged
 
 
+def test_merge_email_metadata_includes_sms_body() -> None:
+    merged = _merge_email_metadata(
+        None,
+        {"otp_code": "111", "sms_body": "Code 111"},
+    )
+    assert merged["otp_code"] == "111"
+    assert merged["sms_body"] == "Code 111"
+
+
 def test_merge_email_metadata_empty() -> None:
     assert _merge_email_metadata(None, None) == {}
     assert _merge_email_metadata({}, {}) == {}

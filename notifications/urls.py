@@ -3,6 +3,7 @@
 from django.urls import path
 
 from notifications.views import (
+    DeviceTokenView,
     NotificationDetailView,
     NotificationListView,
     NotificationMarkReadView,
@@ -26,6 +27,11 @@ urlpatterns = [
         "preferences/",
         NotificationPreferencesView.as_view(),
         name="notification-preferences",
+    ),
+    path(
+        "device-tokens/",
+        DeviceTokenView.as_view(),
+        name="notification-device-tokens",
     ),
     path("<str:pk>/", NotificationDetailView.as_view(), name="notification-detail"),
 ]

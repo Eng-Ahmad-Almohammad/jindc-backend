@@ -6,7 +6,7 @@ import pytest
 from django.urls import reverse
 from rest_framework import status
 
-from notifications.models import Notification, NotificationType
+from notifications.models import DeviceToken, Notification, NotificationType
 
 
 @pytest.mark.django_db
@@ -88,3 +88,27 @@ def test_preferences_endpoint_get_and_patch(authenticated_api_client):
     )
     assert patch_response.status_code == status.HTTP_200_OK
     assert patch_response.json()["data"]["email_enabled"] is False
+
+
+@pytest.mark.django_db
+def test_device_token_register_and_unregister(authenticated_api_client, user):
+    """POST upserts an FCM token; DELETE deactivates it for the current user."""
+    url = reverse("notification-device-tokens")
+    response = authenticated_api_client.post(
+        url,
+        data={"token": "fcm-token-abc", "platform": "android"},
+        format="json",
+    )
+    assert response.status_code == status.HTTP_204_NO_CONTENT
+    row = DeviceToken.objects.get(token="fcm-token-abc")
+    assert row.user_id == user.id
+    assert row.is_active is True
+
+    del_response = authenticated_api_client.delete(
+        url,
+        data={"token": "fcm-token-abc"},
+        format="json",
+    )
+    assert del_response.status_code == status.HTTP_204_NO_CONTENT
+    row.refresh_from_db()
+    assert row.is_active is False

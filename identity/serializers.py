@@ -454,6 +454,17 @@ class UpdatePhoneNumberSerializer(serializers.Serializer):
         validators=[validate_phone_numbers],
     )
 
+    def validate_phone_number(self: "UpdatePhoneNumberSerializer", value: str) -> str:
+        """Ensure the number is not already used by another user."""
+        request = self.context.get("request")
+        if request is None or not request.user.is_authenticated:
+            return value
+        if User.objects.filter(phone_number=value).exclude(pk=request.user.pk).exists():
+            raise serializers.ValidationError(
+                _("This phone number is already registered to another account."),
+            )
+        return value
+
 
 class DeleteAccountSerializer(serializers.Serializer):
     """Serializer for deleting account (LOCAL provider users only)."""

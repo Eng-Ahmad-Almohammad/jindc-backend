@@ -5,6 +5,7 @@ from __future__ import annotations
 from django.db.models import QuerySet
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework import status
 from rest_framework.generics import ListAPIView, RetrieveAPIView, RetrieveUpdateAPIView
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.permissions import IsAuthenticated
@@ -12,8 +13,10 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from notifications.models import Notification, NotificationPreference
+from notifications.models import DeviceToken, Notification, NotificationPreference
 from notifications.serializers import (
+    DeviceTokenRegisterSerializer,
+    DeviceTokenUnregisterSerializer,
     NotificationMarkReadSerializer,
     NotificationPreferenceSerializer,
     NotificationSerializer,
@@ -109,3 +112,34 @@ class NotificationPreferencesView(RetrieveUpdateAPIView):
     def get_object(self: NotificationPreferencesView) -> NotificationPreference | None:
         """Get or create current user preferences."""
         return get_user_preferences(self.request.user)
+
+
+class DeviceTokenView(APIView):
+    """Register (upsert) or unregister FCM device tokens."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self: DeviceTokenView, request: Request) -> Response:
+        """Upsert device token for the authenticated user."""
+        serializer = DeviceTokenRegisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        DeviceToken.objects.update_or_create(
+            token=data["token"],
+            defaults={
+                "user": request.user,
+                "platform": data["platform"],
+                "is_active": True,
+            },
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    def delete(self: DeviceTokenView, request: Request) -> Response:
+        """Mark a device token inactive (logout / token refresh invalidation)."""
+        serializer = DeviceTokenUnregisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        DeviceToken.objects.filter(
+            user=request.user,
+            token=serializer.validated_data["token"],
+        ).update(is_active=False)
+        return Response(status=status.HTTP_204_NO_CONTENT)

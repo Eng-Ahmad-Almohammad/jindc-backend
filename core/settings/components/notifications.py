@@ -10,11 +10,15 @@ environ.Env.read_env(os.path.join(BASE_DIR, ".env"))
 env = environ.Env(
     NOTIFICATION_EMAIL_ENABLED=(bool, True),
     NOTIFICATION_IN_APP_ENABLED=(bool, True),
-    NOTIFICATION_SMS_ENABLED=(bool, False),
-    NOTIFICATION_PUSH_ENABLED=(bool, False),
+    NOTIFICATION_SMS_ENABLED=(bool, True),
+    NOTIFICATION_PUSH_ENABLED=(bool, True),
     NOTIFICATION_PREFERENCES_CACHE_TIMEOUT=(int, 300),
     NOTIFICATION_BATCH_SIZE=(int, 10),
     NOTIFICATION_EMAIL_BRAND_CHIP=(str, "JINDC"),
+    SMS_API_BASE_URL=(str, ""),
+    SMS_API_USERNAME=(str, ""),
+    SMS_API_PASSWORD=(str, ""),
+    FIREBASE_CREDENTIALS_PATH=(str, ""),
 )
 
 NOTIFICATION_EMAIL_ENABLED = env("NOTIFICATION_EMAIL_ENABLED")
@@ -25,6 +29,14 @@ NOTIFICATION_PREFERENCES_CACHE_TIMEOUT = env("NOTIFICATION_PREFERENCES_CACHE_TIM
 NOTIFICATION_BATCH_SIZE = env("NOTIFICATION_BATCH_SIZE")
 
 NOTIFICATION_EMAIL_BRAND_CHIP = env("NOTIFICATION_EMAIL_BRAND_CHIP")
+
+# Private SMS gateway.
+SMS_API_BASE_URL = env("SMS_API_BASE_URL")
+SMS_API_USERNAME = env("SMS_API_USERNAME")
+SMS_API_PASSWORD = env("SMS_API_PASSWORD")
+
+# Firebase Cloud Messaging (service account JSON path).
+FIREBASE_CREDENTIALS_PATH = env("FIREBASE_CREDENTIALS_PATH")
 
 # Email theme aligned with frontend :root tokens. Use solid colors + tables +
 # inline styles so Outlook (Word engine) renders reliably (no CSS gradients).
@@ -52,22 +64,22 @@ NOTIFICATION_EMAIL_THEME = {
 }
 
 NOTIFICATION_DEFAULT_CHANNELS = {
-    "workflow_submitted": ["in_app", "email"],
-    "workflow_ready_for_review": ["in_app", "email"],
-    "workflow_assigned": ["in_app", "email"],
-    "workflow_approved": ["in_app", "email"],
-    "workflow_rejected": ["in_app", "email"],
-    "workflow_cancelled": ["in_app", "email"],
-    "workflow_returned": ["in_app", "email"],
-    "workflow_status_change": ["in_app", "email"],
-    "feedback_received": ["in_app", "email"],
-    "topic_updated": ["in_app", "email"],
-    "topic_section_updated": ["in_app", "email"],
-    "topic_folder_updated": ["in_app", "email"],
-    "topic_dataset_updated": ["in_app", "email"],
-    "topic_kpi_updated": ["in_app", "email"],
-    "topic_kpi_trends_updated": ["in_app", "email"],
-    "topic_dashboard_updated": ["in_app", "email"],
-    "topic_calendar_event_updated": ["in_app", "email"],
-    "calendar_event_reminder": ["in_app", "email"],
+    "workflow_submitted": ["in_app", "email", "push"],
+    "workflow_ready_for_review": ["in_app", "email", "push"],
+    "workflow_assigned": ["in_app", "email", "push"],
+    "workflow_approved": ["in_app", "email", "push"],
+    "workflow_rejected": ["in_app", "email", "push"],
+    "workflow_cancelled": ["in_app", "email", "push"],
+    "workflow_returned": ["in_app", "email", "push"],
+    "workflow_status_change": ["in_app", "email", "push"],
+    "feedback_received": ["in_app", "email", "push"],
+    "topic_updated": ["in_app", "email", "push"],
+    "topic_section_updated": ["in_app", "email", "push"],
+    "topic_folder_updated": ["in_app", "email", "push"],
+    "topic_dataset_updated": ["in_app", "email", "push"],
+    "topic_kpi_updated": ["in_app", "email", "push"],
+    "topic_kpi_trends_updated": ["in_app", "email", "push"],
+    "topic_dashboard_updated": ["in_app", "email", "push"],
+    "topic_calendar_event_updated": ["in_app", "email", "push"],
+    "calendar_event_reminder": ["in_app", "email", "push"],
 }
