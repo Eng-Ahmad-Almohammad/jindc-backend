@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: JINDC Backend\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-04-02 11:02+0300\n"
+"POT-Creation-Date: 2026-04-02 14:05+0300\n"
 "PO-Revision-Date: 2026-02-02 16:25+0300\n"
 "Last-Translator: JINDC Team\n"
 "Language-Team: Arabic <ar@jindc.org>\n"
@@ -68,7 +68,7 @@ msgid "Search in details and application number"
 msgstr "البحث في التفاصيل ورقم الطلب"
 
 #: applications/filters.py:177 applications/filters.py:231
-#: applications/models.py:389 applications/models.py:426 identity/models.py:97
+#: applications/models.py:388 applications/models.py:425 identity/models.py:97
 #: workflow/models.py:149
 msgid "Active"
 msgstr "نشط"
@@ -82,9 +82,9 @@ msgid "Search in name (English and Arabic)"
 msgstr "البحث في الاسم (الإنجليزية والعربية)"
 
 #: applications/filters.py:211 applications/filters.py:227
-#: applications/filters.py:275 applications/models.py:171
-#: applications/models.py:295 applications/models.py:405
-#: applications/models.py:421
+#: applications/filters.py:275 applications/models.py:170
+#: applications/models.py:294 applications/models.py:404
+#: applications/models.py:420
 msgid "Directorate"
 msgstr "مديرية"
 
@@ -107,14 +107,15 @@ msgstr "تصفية الطلبات حسب معرف دور مسؤول الارتب
 #: applications/filters.py:287
 msgid ""
 "Search in application number and submitter name (user full_name and email)."
-msgstr "البحث في رقم الطلب واسم مقدم الطلب (الاسم الكامل للمستخدم والبريد الإلكتروني)."
+msgstr ""
+"البحث في رقم الطلب واسم مقدم الطلب (الاسم الكامل للمستخدم والبريد الإلكتروني)."
 
 #: applications/models.py:31
 msgid "Auto-generated application number in format yyyymm0001"
 msgstr "رقم الطلب المُنشأ تلقائياً بصيغة yyyymm0001"
 
-#: applications/models.py:87 applications/models.py:155
-#: applications/models.py:285 calendar_events/models.py:152
+#: applications/models.py:87 applications/models.py:154
+#: applications/models.py:284 calendar_events/models.py:152
 #: content/models.py:489 identity/models.py:132 identity/models.py:175
 #: identity/models.py:352 identity/models.py:448
 msgid "User"
@@ -128,7 +129,7 @@ msgstr "سبب الطلب"
 msgid "Reason for requesting researcher capabilities"
 msgstr "سبب طلب صلاحيات الباحث"
 
-#: applications/models.py:94 applications/models.py:183
+#: applications/models.py:94 applications/models.py:182
 msgid "Terms Accepted"
 msgstr "تم قبول الشروط"
 
@@ -142,11 +143,11 @@ msgid ""
 "card)"
 msgstr "مستند أو صورة تثبت أن المستخدم باحث (مثل شهادة، بطاقة هوية)"
 
-#: applications/models.py:109 applications/models.py:190
+#: applications/models.py:109 applications/models.py:189
 msgid "Service instruction terms that were accepted"
 msgstr "تعليمات الخدمة التي تم قبولها"
 
-#: applications/models.py:110 applications/models.py:191
+#: applications/models.py:110 applications/models.py:190
 #: cms/service_instructions/models.py:45
 msgid "Service Instruction"
 msgstr "تعليمات الخدمة"
@@ -160,179 +161,175 @@ msgid "Researcher Applications"
 msgstr "طلبات الباحث"
 
 #: applications/models.py:141
-msgid "Research"
-msgstr "بحث"
+msgid "Studies and research"
+msgstr "الدراسات و الأبحاث"
 
 #: applications/models.py:142
-msgid "Media"
-msgstr "إعلام"
+msgid "Standard comparisons"
+msgstr "مقارنات معيارية"
 
 #: applications/models.py:143
-msgid "Government"
-msgstr "حكومي"
+msgid "For publication"
+msgstr "للنشر"
 
 #: applications/models.py:144
-msgid "Personal"
-msgstr "شخصي"
-
-#: applications/models.py:145
 msgid "Other"
 msgstr "أخرى"
 
-#: applications/models.py:158
+#: applications/models.py:157
 msgid "Details"
 msgstr "تفاصيل"
 
-#: applications/models.py:159
+#: applications/models.py:158
 msgid "Detailed description of the data request"
 msgstr "وصف مفصّل لطلب البيانات"
 
-#: applications/models.py:162
+#: applications/models.py:161
 msgid "Reason"
 msgstr "السبب"
 
-#: applications/models.py:165
+#: applications/models.py:164
 msgid "Reason for requesting the data"
 msgstr "سبب طلب البيانات"
 
-#: applications/models.py:179 applications/models.py:442
+#: applications/models.py:178 applications/models.py:441
 msgid "Department"
 msgstr "قسم"
 
-#: applications/models.py:180
+#: applications/models.py:179
 msgid "Set by the Directorate Manager during workflow review"
 msgstr "يُحدَّد من قبل مدير المديرية أثناء مراجعة سير العمل"
 
-#: applications/models.py:210 workflow/models.py:612
+#: applications/models.py:209 workflow/models.py:612
 msgid "Request Data Application"
 msgstr "طلب بيانات"
 
-#: applications/models.py:211
+#: applications/models.py:210
 msgid "Request Data Applications"
 msgstr "طلبات البيانات"
 
-#: applications/models.py:226 applications/models.py:338
-#: applications/models.py:364
+#: applications/models.py:225 applications/models.py:337
+#: applications/models.py:363
 msgid "Application"
 msgstr "طلب"
 
-#: applications/models.py:229
+#: applications/models.py:228
 msgid "Output Text"
 msgstr "نص المخرجات"
 
-#: applications/models.py:231
+#: applications/models.py:230
 msgid "Text response / notes from the Department Manager"
 msgstr "الرد النصّي / ملاحظات من مدير القسم"
 
-#: applications/models.py:234
+#: applications/models.py:233
 msgid "Published"
 msgstr "منشور"
 
-#: applications/models.py:237
+#: applications/models.py:236
 msgid ""
 "Set to True after the final approval so the applicant can see the output."
 msgstr "يُعَدّ صحيحاً بعد الموافقة النهائية حتى يستطيع مقدّم الطلب رؤية المخرجات."
 
-#: applications/models.py:244
+#: applications/models.py:243
 msgid "Request Data Application Output"
 msgstr "مخرجات طلب البيانات"
 
-#: applications/models.py:245
+#: applications/models.py:244
 msgid "Request Data Application Outputs"
 msgstr "مخرجات طلبات البيانات"
 
-#: applications/models.py:259
+#: applications/models.py:258
 msgid "Output"
 msgstr "الناتج"
 
-#: applications/models.py:262 applications/models.py:341
-#: applications/models.py:367
+#: applications/models.py:261 applications/models.py:340
+#: applications/models.py:366
 msgid "File"
 msgstr "ملف"
 
-#: applications/models.py:270
+#: applications/models.py:269
 msgid "Output Attachment"
 msgstr "مرفق المخرجات"
 
-#: applications/models.py:271
+#: applications/models.py:270
 msgid "Output Attachments"
 msgstr "مرفقات المخرجات"
 
-#: applications/models.py:288
+#: applications/models.py:287
 msgid "Note"
 msgstr "ملاحظة"
 
-#: applications/models.py:289
+#: applications/models.py:288
 msgid "Note submitted with the application"
 msgstr "ملاحظة مقدمة مع الطلب"
 
-#: applications/models.py:301
+#: applications/models.py:300
 msgid "Liaison officer role"
 msgstr "دور مسؤول الارتباط"
 
-#: applications/models.py:322 workflow/models.py:615
+#: applications/models.py:321 workflow/models.py:615
 msgid "External Entity Excel Application"
 msgstr "طلب جهة خارجية عبر ملف Excel"
 
-#: applications/models.py:323
+#: applications/models.py:322
 msgid "External Entity Excel Applications"
 msgstr "طلبات جهات خارجية عبر ملفات Excel"
 
-#: applications/models.py:349
+#: applications/models.py:348
 msgid "External Entity Excel Template File"
 msgstr "ملف قالب Excel لجهة خارجية"
 
-#: applications/models.py:350
+#: applications/models.py:349
 msgid "External Entity Excel Template Files"
 msgstr "ملفات قوالب Excel لجهة خارجية"
 
-#: applications/models.py:375
+#: applications/models.py:374
 msgid "External Entity Excel Filled File"
 msgstr "ملف Excel المستكمل لجهة خارجية"
 
-#: applications/models.py:376
+#: applications/models.py:375
 msgid "External Entity Excel Filled Files"
 msgstr "ملفات Excel المستكملة لجهة خارجية"
 
-#: applications/models.py:386 applications/models.py:423
+#: applications/models.py:385 applications/models.py:422
 #: calendar_events/models.py:39 cms/help_center/models.py:16
 #: cms/platforms/models.py:14 core/models.py:43
 msgid "Name (Arabic)"
 msgstr "الاسم (عربي)"
 
-#: applications/models.py:387 applications/models.py:424
+#: applications/models.py:386 applications/models.py:423
 #: calendar_events/models.py:45 cms/help_center/models.py:22
 #: cms/platforms/models.py:20 core/models.py:42
 msgid "Name (English)"
 msgstr "الاسم (إنجليزي)"
 
-#: applications/models.py:392
+#: applications/models.py:391
 msgid ""
 "Inactive directorates are hidden from public endpoints; use deactivate "
 "instead of delete."
 msgstr ""
 "المديريات غير النشطة مخفية من الواجهات العامة؛ استخدم التعطيل بدلاً من الحذف."
 
-#: applications/models.py:399
+#: applications/models.py:398
 msgid "Roles that belong to this directorate."
 msgstr "الأدوار التابعة لهذه المديرية."
 
-#: applications/models.py:406
+#: applications/models.py:405
 msgid "Directorates"
 msgstr "مديريات"
 
-#: applications/models.py:429
+#: applications/models.py:428
 msgid ""
 "Inactive departments are hidden from public endpoints; use deactivate "
 "instead of delete."
 msgstr ""
 "الأقسام غير النشطة مخفية من الواجهات العامة؛ استخدم التعطيل بدلاً من الحذف."
 
-#: applications/models.py:436
+#: applications/models.py:435
 msgid "Roles that belong to this department."
 msgstr "الأدوار التابعة لهذا القسم."
 
-#: applications/models.py:443
+#: applications/models.py:442
 msgid "Departments"
 msgstr "أقسام"
 
@@ -427,15 +424,15 @@ msgstr "لا يجب أن يتجاوز إجمالي حجم ملفات القوا�
 msgid "Must be 'researcher' or 'request_data'."
 msgstr "يجب أن تكون القيمة \"researcher\" أو \"request_data\"."
 
-#: audit/filters.py:18 audit/models.py:70
+#: audit/filters.py:18 audit/models.py:96
 msgid "Module"
 msgstr "الوحدة"
 
-#: audit/filters.py:23 audit/models.py:64
+#: audit/filters.py:23 audit/models.py:90
 msgid "Action"
 msgstr "الإجراء"
 
-#: audit/filters.py:28 audit/models.py:77
+#: audit/filters.py:28 audit/models.py:103
 msgid "Result"
 msgstr "النتيجة"
 
@@ -574,23 +571,23 @@ msgstr "إجراءات سير العمل"
 msgid "Workflow step deadline configuration"
 msgstr "تكوين مهلة خطوة سير العمل"
 
-#: audit/models.py:61 workflow/models.py:541
+#: audit/models.py:87 workflow/models.py:541
 msgid "User who performed this action"
 msgstr "المستخدم الذي نفّذ هذا الإجراء"
 
-#: audit/models.py:66
+#: audit/models.py:92
 msgid "Semantic action name, e.g. created, updated, submitted"
 msgstr "اسم الإجراء الدلالي، مثلاً: created، updated، submitted"
 
-#: audit/models.py:80
+#: audit/models.py:106
 msgid "Outcome of the action, e.g. success, failure"
 msgstr "نتيجة الإجراء، مثلاً: success، failure"
 
-#: audit/models.py:93
+#: audit/models.py:119
 msgid "Snapshot of field values before the action (old values)"
 msgstr "لقطة لقيم الحقول قبل الإجراء (القيم القديمة)"
 
-#: audit/models.py:98
+#: audit/models.py:124
 msgid "Snapshot of field values after the action (new values)"
 msgstr "لقطة لقيم الحقول بعد الإجراء (القيم الجديدة)"
 
@@ -1358,7 +1355,8 @@ msgstr "دور القسم"
 #: content/models.py:212
 msgid ""
 "Use Ministry Planning Indicators for the single system-wide MPI section."
-msgstr "استخدم مؤشرات التخطيط للوزارة لقسم MPI الوحيد على مستوى النظام بالكامل."
+msgstr ""
+"استخدم مؤشرات التخطيط للوزارة لقسم MPI الوحيد على مستوى النظام بالكامل."
 
 #: content/models.py:226 content/models.py:227
 msgid "Section Metadata"
@@ -2370,8 +2368,8 @@ msgid ""
 "A valid OTP code has already been sent. Please check your messages or wait "
 "for it to expire before requesting a new one."
 msgstr ""
-"تم إرسال رمز تحقق صالح بالفعل. يرجى التحقق من رسائلك أو الانتظار "
-"حتى انتهاء صلاحيته قبل طلب رمز جديد."
+"تم إرسال رمز تحقق صالح بالفعل. يرجى التحقق من رسائلك أو الانتظار حتى انتهاء "
+"صلاحيته قبل طلب رمز جديد."
 
 #: identity/services.py:285
 #, python-brace-format
@@ -3314,7 +3312,6 @@ msgid "Workflow Step Deadline Exceeded"
 msgstr "تجاوُز مهلة خطوة سير العمل"
 
 #: notifications/models.py:65
-#| msgid "Feedback Received"
 msgid "Feedback Replied"
 msgstr "تم الرد على الملاحظة"
 
@@ -4067,19 +4064,19 @@ msgstr "يجب أن ينتمي القسم المحدد إلى مديرية ال�
 msgid "You must provide either output_text or at least one attachment."
 msgstr "يجب تقديم نص المخرجات (output_text) أو مرفقاً واحداً على الأقل."
 
-#: workflow/serializers.py:1221
+#: workflow/serializers.py:1267
 msgid "The step must belong to the selected workflow."
 msgstr "يجب أن تنتمي الخطوة إلى سير العمل المحدد."
 
-#: workflow/serializers.py:1233
+#: workflow/serializers.py:1279
 msgid "A deadline configuration already exists for this workflow step."
 msgstr "يوجد بالفعل تكوين مهلة لهذه الخطوة في سير العمل."
 
-#: workflow/serializers.py:1263
+#: workflow/serializers.py:1309
 msgid "StepExecution ID to reopen the workflow to."
 msgstr "معرّف تنفيذ الخطوة (StepExecution) لإعادة فتح سير العمل عنده."
 
-#: workflow/serializers.py:1269
+#: workflow/serializers.py:1315
 msgid "Correction note visible on the frontend."
 msgstr "ملاحظة تصحيح تُعرَض في الواجهة الأمامية."
 
@@ -4260,6 +4257,18 @@ msgstr "لم يتم العثور على حالة سير عمل لكائن الم
 #: workflow/views.py:912 workflow/views.py:1036
 msgid "Cannot reopen because the underlying application no longer exists."
 msgstr "لا يمكن إعادة فتح الطلب لأن الطلب الأساسي لم يعد موجودًا."
+
+#~ msgid "Research"
+#~ msgstr "بحث"
+
+#~ msgid "Media"
+#~ msgstr "إعلام"
+
+#~ msgid "Government"
+#~ msgstr "حكومي"
+
+#~ msgid "Personal"
+#~ msgstr "شخصي"
 
 #~ msgid "Captcha verification failed."
 #~ msgstr "فشل التحقق من الكابتشا."
