@@ -107,6 +107,13 @@ Returns a paginated list of workflow instances for **Researcher Applications** a
   - Example: `?search=user@example.com`
   - Example: `?search=Ahmed`
 
+- `service_name` (String, optional)
+  - Filters workflow instances by the underlying application's `service_instruction.service` choice:
+    - `transfer_to_researcher`
+    - `statistical_data_request`
+  - Example: `?service_name=transfer_to_researcher`
+  - Example: `?service_name=statistical_data_request`
+
 - `application_state` (String, optional)
   - **`open`** — workflow still in progress: `draft`, `submitted`, `active`, or `paused`
   - **`closed`** — terminal: `completed`, `rejected`, `cancelled`, `failed`, or `archived`

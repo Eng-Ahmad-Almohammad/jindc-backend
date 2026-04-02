@@ -33,6 +33,8 @@ env = environ.Env(
     SESSION_COOKIE_SECURE=(bool, False),
     CSRF_COOKIE_SAMESITE=(str, "Lax"),
     SESSION_COOKIE_SAMESITE=(str, "Lax"),
+    USE_X_FORWARDED_HOST=(bool, False),
+    SECURE_PROXY_SSL_HEADER_ENABLED=(bool, False),
     RECAPTCHA_SECRET=(str, ""),
     RECAPTCHA_SITEVERIFY_URL=(str, "https://www.google.com/recaptcha/api/siteverify"),
     RSA_PRIVATE_KEY_PATH=(str, ""),  # Path to RSA private key for field encryption
@@ -217,6 +219,12 @@ SESSION_COOKIE_SECURE = env("SESSION_COOKIE_SECURE")
 
 CSRF_COOKIE_SAMESITE = env("CSRF_COOKIE_SAMESITE")
 SESSION_COOKIE_SAMESITE = env("SESSION_COOKIE_SAMESITE")
+
+# Reverse proxy settings (required when app runs behind ingress/load balancer).
+# Without these, Django may treat HTTPS requests as HTTP and break OAuth callbacks.
+USE_X_FORWARDED_HOST = env("USE_X_FORWARDED_HOST")
+if env("SECURE_PROXY_SSL_HEADER_ENABLED"):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Google reCAPTCHA v2
 # Supports both RECAPTCHA_SECRET (preferred)

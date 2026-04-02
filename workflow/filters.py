@@ -4,6 +4,7 @@ import django_filters
 from django.db.models import Q, QuerySet
 from django.utils.translation import gettext_lazy as _
 
+from cms.service_instructions.models import ServiceChoices
 from workflow.models import (
     Action,
     ContentTypeChoices,
@@ -370,6 +371,7 @@ class WorkflowInstanceListFilter(django_filters.FilterSet):
 
     - submitted_by: Filter by submitter user ID (ULID).
     - search: Search across both application types (number, user, researcher reason).
+    - service_name: Filter by service choice (transfer_to_researcher / statistical_data_request).
     - application_state: ``open`` (in progress) or ``closed`` (terminal).
     """
 
@@ -395,12 +397,60 @@ class WorkflowInstanceListFilter(django_filters.FilterSet):
             "closed = completed/rejected/cancelled/failed/archived",
         ),
     )
+    service_name = django_filters.ChoiceFilter(
+        method="filter_service_name",
+        choices=ServiceChoices.choices,
+        help_text=_("Filter by ServiceInstruction.service."),
+    )
 
     class Meta:
         """Meta options."""
 
         model = WorkflowInstance
-        fields = ["submitted_by", "search", "application_state"]
+        fields = ["submitted_by", "search", "service_name", "application_state"]
+
+    def filter_service_name(
+        self: "WorkflowInstanceListFilter",
+        queryset: QuerySet[WorkflowInstance],
+        name: str,
+        value: str,
+    ) -> QuerySet[WorkflowInstance]:
+        """Filter workflow instances by the underlying application's ServiceInstruction.service."""
+        if not value:
+            return queryset
+
+        from django.contrib.contenttypes.models import ContentType
+
+        from applications.models import RequestDataApplication, ResearcherApplication
+
+        rda_ct = ContentType.objects.get_for_model(RequestDataApplication)
+        ra_ct = ContentType.objects.get_for_model(ResearcherApplication)
+
+        # WorkflowInstance stores the application through (content_type, object_id).
+        rda_ids = RequestDataApplication.objects.filter(
+            service_instruction__service=value,
+        ).values_list("id", flat=True)
+        ra_ids = ResearcherApplication.objects.filter(
+            service_instruction__service=value,
+        ).values_list("id", flat=True)
+
+        rda_object_ids = [str(pk) for pk in rda_ids]
+        ra_object_ids = [str(pk) for pk in ra_ids]
+
+        q_parts: list[Q] = []
+        if ra_object_ids:
+            q_parts.append(Q(content_type=ra_ct, object_id__in=ra_object_ids))
+        if rda_object_ids:
+            q_parts.append(Q(content_type=rda_ct, object_id__in=rda_object_ids))
+
+        if not q_parts:
+            return queryset.none()
+
+        combined = q_parts[0]
+        for part in q_parts[1:]:
+            combined |= part
+
+        return queryset.filter(combined)
 
     def filter_application_state(
         self: "WorkflowInstanceListFilter",
@@ -455,6 +505,19 @@ class WorkflowInstanceListFilter(django_filters.FilterSet):
 
         rda_object_ids = [str(pk) for pk in rda_ids]
         ra_object_ids = [str(pk) for pk in ra_ids]
+
+        # Important: ensure this filter composes correctly with other filters
+        # (e.g. `service_name`). We intersect matches with the content objects
+        # already present in the incoming `queryset` so we never "re-add"
+        # workflow instances from other services.
+        existing_rda_object_ids = set(
+            queryset.filter(content_type=rda_ct).values_list("object_id", flat=True),
+        )
+        existing_ra_object_ids = set(
+            queryset.filter(content_type=ra_ct).values_list("object_id", flat=True),
+        )
+        rda_object_ids = [pk for pk in rda_object_ids if pk in existing_rda_object_ids]
+        ra_object_ids = [pk for pk in ra_object_ids if pk in existing_ra_object_ids]
 
         q_parts: list[Q] = []
         if rda_object_ids:
