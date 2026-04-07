@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: JINDC Backend\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-04-02 14:05+0300\n"
+"POT-Creation-Date: 2026-04-07 13:27+0300\n"
 "PO-Revision-Date: 2026-02-02 16:25+0300\n"
 "Last-Translator: JINDC Team\n"
 "Language-Team: Arabic <ar@jindc.org>\n"
@@ -108,7 +108,8 @@ msgstr "تصفية الطلبات حسب معرف دور مسؤول الارتب
 msgid ""
 "Search in application number and submitter name (user full_name and email)."
 msgstr ""
-"البحث في رقم الطلب واسم مقدم الطلب (الاسم الكامل للمستخدم والبريد الإلكتروني)."
+"البحث في رقم الطلب واسم مقدم الطلب (الاسم الكامل للمستخدم والبريد "
+"الإلكتروني)."
 
 #: applications/models.py:31
 msgid "Auto-generated application number in format yyyymm0001"
@@ -424,15 +425,15 @@ msgstr "لا يجب أن يتجاوز إجمالي حجم ملفات القوا�
 msgid "Must be 'researcher' or 'request_data'."
 msgstr "يجب أن تكون القيمة \"researcher\" أو \"request_data\"."
 
-#: audit/filters.py:18 audit/models.py:96
+#: audit/filters.py:18 audit/models.py:97
 msgid "Module"
 msgstr "الوحدة"
 
-#: audit/filters.py:23 audit/models.py:90
+#: audit/filters.py:23 audit/models.py:91
 msgid "Action"
 msgstr "الإجراء"
 
-#: audit/filters.py:28 audit/models.py:103
+#: audit/filters.py:28 audit/models.py:104
 msgid "Result"
 msgstr "النتيجة"
 
@@ -530,64 +531,68 @@ msgstr "القسم"
 msgid "Folder"
 msgstr "المجلد"
 
-#: audit/models.py:38 identity/admin.py:363 identity/models.py:133
+#: audit/models.py:38 content/models.py:440 content/models.py:441
+msgid "Table metadata"
+msgstr "البيانات الوصفية"
+
+#: audit/models.py:39 identity/admin.py:363 identity/models.py:133
 msgid "Users"
 msgstr "المستخدمون"
 
-#: audit/models.py:39 identity/admin.py:192 identity/admin.py:438
+#: audit/models.py:40 identity/admin.py:192 identity/admin.py:438
 msgid "Roles"
 msgstr "الأدوار"
 
-#: audit/models.py:40 kpi/models.py:159 workflow/models.py:604
+#: audit/models.py:41 kpi/models.py:159 workflow/models.py:604
 msgid "KPI"
 msgstr "مؤشر الأداء الرئيسي"
 
-#: audit/models.py:41
+#: audit/models.py:42
 msgid "KPI with trends"
 msgstr "مؤشر الأداء الرئيسي مع الاتجاهات"
 
-#: audit/models.py:42 kpi/models.py:418
+#: audit/models.py:43 kpi/models.py:418
 msgid "Governorate KPI"
 msgstr "مؤشر المحافظة"
 
-#: audit/models.py:43 superset_integration/models.py:111
+#: audit/models.py:44 superset_integration/models.py:111
 #: superset_integration/models.py:239 workflow/models.py:606
 msgid "Dataset"
 msgstr "مجموعة البيانات"
 
-#: audit/models.py:44 superset_integration/models.py:254
+#: audit/models.py:45 superset_integration/models.py:254
 msgid "Dataset Configuration"
 msgstr "تكوين مجموعة البيانات"
 
-#: audit/models.py:45 superset_integration/models.py:344 workflow/models.py:607
+#: audit/models.py:46 superset_integration/models.py:344 workflow/models.py:607
 msgid "Dashboard"
 msgstr "لوحة التحكم"
 
-#: audit/models.py:46
+#: audit/models.py:47
 msgid "Workflow actions"
 msgstr "إجراءات سير العمل"
 
-#: audit/models.py:48
+#: audit/models.py:49
 msgid "Workflow step deadline configuration"
 msgstr "تكوين مهلة خطوة سير العمل"
 
-#: audit/models.py:87 workflow/models.py:541
+#: audit/models.py:88 workflow/models.py:541
 msgid "User who performed this action"
 msgstr "المستخدم الذي نفّذ هذا الإجراء"
 
-#: audit/models.py:92
+#: audit/models.py:93
 msgid "Semantic action name, e.g. created, updated, submitted"
 msgstr "اسم الإجراء الدلالي، مثلاً: created، updated، submitted"
 
-#: audit/models.py:106
+#: audit/models.py:107
 msgid "Outcome of the action, e.g. success, failure"
 msgstr "نتيجة الإجراء، مثلاً: success، failure"
 
-#: audit/models.py:119
+#: audit/models.py:120
 msgid "Snapshot of field values before the action (old values)"
 msgstr "لقطة لقيم الحقول قبل الإجراء (القيم القديمة)"
 
-#: audit/models.py:124
+#: audit/models.py:125
 msgid "Snapshot of field values after the action (new values)"
 msgstr "لقطة لقيم الحقول بعد الإجراء (القيم الجديدة)"
 
@@ -1514,10 +1519,6 @@ msgstr "ملاحظات (عربي)"
 msgid "Notes (English)"
 msgstr "ملاحظات (إنجليزي)"
 
-#: content/models.py:440 content/models.py:441
-msgid "Table metadata"
-msgstr "بيانات الجدول الوصفية"
-
 #: content/models.py:456
 msgid "Term (Arabic)"
 msgstr "المصطلح (عربي)"
@@ -1590,7 +1591,7 @@ msgstr "المحافظات"
 msgid "Topics cannot have a parent."
 msgstr "لا يمكن أن يكون للموضوعات الرئيسية عنصر أعلى."
 
-#: content/serializers.py:501 content/views.py:504
+#: content/serializers.py:501 content/views.py:505
 msgid "Sections must have a topic parent."
 msgstr "يجب أن يكون للموضوعات الفرعية موضوع رئيسي كعنصر أعلى."
 
@@ -1606,7 +1607,7 @@ msgstr ""
 "لا يمكن إنشاء موضوع فرعي تحت موضوع رئيسي غير منشور. يجب نشر الموضوع الرئيسي "
 "الأعلى أولاً."
 
-#: content/serializers.py:539 content/views.py:511
+#: content/serializers.py:539 content/views.py:512
 msgid "Folders must have a section parent."
 msgstr "يجب أن يكون للمجلدات موضوع فرعي كعنصر أعلى."
 
@@ -1672,7 +1673,7 @@ msgstr "توجد بيانات وصفية لهذا الموضوع الفرعي ب
 msgid "Only one Ministry Planning Indicators section is allowed in the system."
 msgstr "يسمح بوجود قسم مؤشرات التخطيط للوزارة واحد فقط في النظام."
 
-#: content/serializers.py:1057 kpi/utils.py:450 kpi/views.py:1766
+#: content/serializers.py:1057 kpi/utils.py:464 kpi/views.py:1766
 #: kpi/views.py:2253 superset_integration/serializers.py:995
 msgid "This field is required."
 msgstr "هذا الحقل مطلوب."
@@ -1690,51 +1691,51 @@ msgstr "الموضوع الرئيسي ذو المعرف '%(topic_id)s' غير م
 msgid "You are already following this topic."
 msgstr "أنت تتابع هذا الموضوع الرئيسي بالفعل."
 
-#: content/views.py:127
+#: content/views.py:128
 msgid "Create operation is not allowed for topics."
 msgstr "عملية الإنشاء غير مسموحة للموضوعات الرئيسية."
 
-#: content/views.py:139
+#: content/views.py:140
 msgid "Update operation is not allowed for topics."
 msgstr "عملية التحديث غير مسموحة للموضوعات الرئيسية."
 
-#: content/views.py:163
+#: content/views.py:164
 msgid "Delete operation is not allowed for topics."
 msgstr "عملية الحذف غير مسموحة للموضوعات الرئيسية."
 
-#: content/views.py:232
+#: content/views.py:233
 msgid "Create operation is not allowed for sections."
 msgstr "عملية الإنشاء غير مسموحة للموضوعات الفرعية."
 
-#: content/views.py:244 content/views.py:256
+#: content/views.py:245 content/views.py:257
 msgid "Update operation is not allowed for sections."
 msgstr "عملية التحديث غير مسموحة للموضوعات الفرعية."
 
-#: content/views.py:268
+#: content/views.py:269
 msgid "Delete operation is not allowed for sections."
 msgstr "عملية الحذف غير مسموحة للموضوعات الفرعية."
 
-#: content/views.py:307
+#: content/views.py:308
 msgid "Ministry Planning Indicators section is not available."
 msgstr "قسم مؤشرات التخطيط للوزارة غير متاح."
 
-#: content/views.py:376
+#: content/views.py:377
 msgid "Create operation is not allowed for folders."
 msgstr "عملية الإنشاء غير مسموحة للمجلدات."
 
-#: content/views.py:388 content/views.py:400
+#: content/views.py:389 content/views.py:401
 msgid "Update operation is not allowed for folders."
 msgstr "عملية التحديث غير مسموحة للمجلدات."
 
-#: content/views.py:412
+#: content/views.py:413
 msgid "Delete operation is not allowed for folders."
 msgstr "عملية الحذف غير مسموحة للمجلدات."
 
-#: content/views.py:517
+#: content/views.py:518
 msgid "Invalid content node type."
 msgstr "نوع عقدة المحتوى غير صحيح."
 
-#: content/views.py:618
+#: content/views.py:619
 msgid ""
 "Cannot update content node while it is in workflow review. Withdraw or "
 "cancel the workflow first."
@@ -1742,7 +1743,7 @@ msgstr ""
 "لا يمكن تحديث عقدة المحتوى أثناء مراجعتها ضمن سير العمل. يرجى سحب الطلب أو "
 "إلغاء سير العمل أولاً."
 
-#: content/views.py:690
+#: content/views.py:695
 msgid ""
 "Cannot delete content node while it is in workflow review. Cancel or "
 "withdraw the workflow first."
@@ -1750,7 +1751,7 @@ msgstr ""
 "لا يمكن حذف عقدة المحتوى أثناء وجودها قيد المراجعة ضمن سير العمل. يرجى إلغاء "
 "أو سحب سير العمل أولاً."
 
-#: content/views.py:719
+#: content/views.py:724
 msgid ""
 "Cannot delete published content node while a newer draft version exists. "
 "Delete or update the newer version first."
@@ -1758,65 +1759,69 @@ msgstr ""
 "لا يمكن حذف عقدة محتوى منشورة بينما توجد نسخة مسودة أحدث. يرجى حذف النسخة "
 "الأحدث أولاً أو تحديثها."
 
-#: content/views.py:740
+#: content/views.py:745
 msgid "Cancel or withdraw the child's workflow first."
 msgstr "يرجى إلغاء أو سحب سير عمل العنصر الفرعي أولاً."
 
-#: content/views.py:809
+#: content/views.py:765
+msgid "Cannot delete ContentNode while related content "
+msgstr "لا يمكن حذف عقدة المحتوى بينما يوجد محتوى مرتبط "
+
+#: content/views.py:836
 msgid "Content node submitted to workflow successfully."
 msgstr "تم إرسال عقدة المحتوى إلى سير العمل بنجاح."
 
-#: content/views.py:925
+#: content/views.py:952
 #, python-format
 msgid "Node with id '%(node_id)s' not found."
 msgstr "العقدة بالمعرف '%(node_id)s' غير موجودة."
 
-#: content/views.py:964
+#: content/views.py:991
 msgid "From level must be between 1 and 4."
 msgstr "يجب أن يكون المستوى من بين 1 و 4."
 
-#: content/views.py:975
+#: content/views.py:1002
 msgid "To level must be between 1 and 4."
 msgstr "يجب أن يكون المستوى إلى بين 1 و 4."
 
-#: content/views.py:985
+#: content/views.py:1012
 msgid "From level must be less than or equal to to level."
 msgstr "يجب أن يكون المستوى من أقل من أو يساوي المستوى إلى."
 
-#: content/views.py:991
+#: content/views.py:1018
 msgid "Level parameters must be valid integers between 1 and 4."
 msgstr "يجب أن تكون معاملات المستوى أعداداً صحيحة صالحة بين 1 و 4."
 
-#: content/views.py:1502 content/views.py:1604
+#: content/views.py:1529 content/views.py:1631
 msgid ""
 "Deletion of metadata is not allowed. Update fields to null/empty instead."
 msgstr ""
 "حذف البيانات الوصفية غير مسموح. قم بتحديث الحقول إلى null/فارغ بدلاً من ذلك."
 
-#: content/views.py:1730
+#: content/views.py:1810
 msgid "Create operation is not allowed for governorates."
 msgstr "عملية الإنشاء غير مسموحة للمحافظات."
 
-#: content/views.py:1742
+#: content/views.py:1822
 msgid "Delete operation is not allowed for governorates."
 msgstr "عملية الحذف غير مسموحة للمحافظات."
 
-#: content/views.py:1813
+#: content/views.py:1893
 msgid "Identity information not found in request."
 msgstr "لم يتم العثور على معلومات الهوية في الطلب."
 
-#: content/views.py:1827
+#: content/views.py:1907
 msgid "Identity account not found or inactive."
 msgstr "حساب الهوية غير موجود أو غير نشط."
 
-#: content/views.py:1836
+#: content/views.py:1916
 msgid ""
 "Only users with a provider that allows citizen context can follow topics."
 msgstr ""
 "فقط المستخدمون الذين لديهم مزوّد هوية يسمح بسياق المواطن يمكنهم متابعة "
 "المواضيع الرئيسية."
 
-#: content/views.py:1878
+#: content/views.py:1958
 msgid "You are not following this topic."
 msgstr "أنت لا تتابع هذا الموضوع الرئيسي."
 
@@ -2149,19 +2154,19 @@ msgstr "رمز إعادة تعيين كلمة المرور"
 msgid "Password Reset Tokens"
 msgstr "رموز إعادة تعيين كلمة المرور"
 
-#: identity/permission_views.py:111
+#: identity/permission_views.py:127
 msgid "Protected roles cannot be updated"
 msgstr "لا يمكن تحديث الأدوار المحمية"
 
-#: identity/permission_views.py:126
+#: identity/permission_views.py:156
 msgid "Protected roles cannot be deleted"
 msgstr "لا يمكن حذف الأدوار المحمية"
 
-#: identity/permission_views.py:303
+#: identity/permission_views.py:354
 msgid "Roles can only be assigned to employee users with employee context."
 msgstr "يمكن إسناد الأدوار فقط لمستخدمي الموظفين الذين لديهم سياق موظف."
 
-#: identity/permission_views.py:408
+#: identity/permission_views.py:545
 msgid "Cannot assign permissions to protected roles"
 msgstr "لا يمكن تعيين الأذونات للأدوار المحمية"
 
@@ -3000,8 +3005,8 @@ msgstr "معرف موضوع رئيسي أو موضوع فرعي ContentNode"
 msgid "place_id is required when place='gov'"
 msgstr "place_id مطلوب عندما يكون place='gov'"
 
-#: kpi/serializers.py:1330 kpi/serializers.py:1801 kpi/utils.py:492
-#: kpi/utils.py:755
+#: kpi/serializers.py:1330 kpi/serializers.py:1801 kpi/utils.py:506
+#: kpi/utils.py:769
 msgid "place_id is required when place='topic'"
 msgstr "place_id مطلوب عندما يكون place='topic'"
 
@@ -3044,19 +3049,19 @@ msgid ""
 msgstr ""
 "تم الوصول إلى الحد الأقصى لعدد المؤشرات لهذه المحافظة (5 مؤشرات لكل محافظة)."
 
-#: kpi/utils.py:460
+#: kpi/utils.py:474
 msgid "Must be one of: main, gov, topic"
 msgstr "يجب أن يكون واحدًا من: main، gov، topic"
 
-#: kpi/utils.py:470 kpi/utils.py:744
+#: kpi/utils.py:484 kpi/utils.py:758
 msgid "place_id or gov_code is required when place='gov'"
 msgstr "place_id أو gov_code مطلوب عندما يكون place='gov'"
 
-#: kpi/utils.py:481
+#: kpi/utils.py:495
 msgid "Cannot provide both place_id and gov_code. Use one or the other."
 msgstr "لا يمكن توفير place_id و gov_code معًا. استخدم أحدهما فقط."
 
-#: kpi/utils.py:507
+#: kpi/utils.py:521
 #, python-format
 msgid ""
 "Topic with id '%(place_id)s' not found. place_id must be a topic ContentNode "
@@ -3065,27 +3070,27 @@ msgstr ""
 "الموضوع الرئيسي بالمعرف '%(place_id)s' غير موجود. يجب أن يكون place_id موضوع "
 "رئيسي ContentNode عندما يكون place='topic'"
 
-#: kpi/utils.py:544
+#: kpi/utils.py:558
 #, python-format
 msgid "ContentNode (topic or section) with id '%(topic_id)s' not found"
 msgstr ""
 "ContentNode (موضوع رئيسي أو موضوع فرعي) بالمعرف '%(topic_id)s' غير موجود"
 
-#: kpi/utils.py:615
+#: kpi/utils.py:629
 #, python-format
 msgid "Governorate with code '%(gov_code)s' not found"
 msgstr "المحافظة بالرمز '%(gov_code)s' غير موجودة"
 
-#: kpi/utils.py:628
+#: kpi/utils.py:642
 #, python-format
 msgid "Governorate with id '%(place_id)s' not found"
 msgstr "المحافظة بالمعرف '%(place_id)s' غير موجودة"
 
-#: kpi/utils.py:638
+#: kpi/utils.py:652
 msgid "Either place_id or gov_code is required when place='gov'"
 msgstr "إما place_id أو gov_code مطلوب عندما يكون place='gov'"
 
-#: kpi/utils.py:683
+#: kpi/utils.py:697
 #, python-format
 msgid "Topic with id '%(place_id)s' not found"
 msgstr "الموضوع الرئيسي بالمعرف '%(place_id)s' غير موجود"
@@ -3716,7 +3721,7 @@ msgstr "إحداثيات الموضع للتصور في الواجهة الأم�
 msgid "Mapping Configuration"
 msgstr "تكوين التعيين"
 
-#: workflow/filters.py:78
+#: workflow/filters.py:79
 msgid ""
 "Filter by content type (e.g., 'kpi', 'dataset', 'dashboard', 'topic', "
 "'section', 'folder', 'researcher_application')"
@@ -3724,15 +3729,15 @@ msgstr ""
 "تصفية حسب نوع المحتوى (مثل: 'kpi'، 'dataset'، 'dashboard'، 'topic'، "
 "'section'، 'folder'، 'researcher_application')"
 
-#: workflow/filters.py:84
+#: workflow/filters.py:85
 msgid "Search in content names (name_en, name_ar)"
 msgstr "البحث في أسماء المحتوى (name_en، name_ar)"
 
-#: workflow/filters.py:88 workflow/filters.py:378
+#: workflow/filters.py:89 workflow/filters.py:380
 msgid "Filter by submitter user ID (ULID)"
 msgstr "تصفية حسب معرف المستخدم المرسل (ULID)"
 
-#: workflow/filters.py:383
+#: workflow/filters.py:385
 msgid ""
 "Search in application number, applicant email, full name, request-data "
 "details text, and researcher reason text"
@@ -3740,21 +3745,25 @@ msgstr ""
 "البحث في رقم الطلب، وبريد مقدّم الطلب، والاسم الكامل، ونص تفاصيل طلب "
 "البيانات، ونص سبب طلب الباحث"
 
-#: workflow/filters.py:390
+#: workflow/filters.py:392
 msgid "Open (in progress)"
 msgstr "مفتوح (قيد التنفيذ)"
 
-#: workflow/filters.py:391
+#: workflow/filters.py:393
 msgid "Closed (terminal)"
 msgstr "مغلق (نهائي)"
 
-#: workflow/filters.py:394
+#: workflow/filters.py:396
 msgid ""
 "Filter by workflow phase: open = draft/submitted/active/paused; closed = "
 "completed/rejected/cancelled/failed/archived"
 msgstr ""
 "تصفية حسب مرحلة سير العمل: مفتوح = مسودة/مُقدَّم/نشط/موقوف؛ مغلق = مكتمل/مرفوض/"
 "ملغى/فشل/مؤرشف"
+
+#: workflow/filters.py:403
+msgid "Filter by ServiceInstruction.service."
+msgstr "تصفية حسب ServiceInstruction.service."
 
 # #: workflow/models.py:24
 #: workflow/models.py:24
