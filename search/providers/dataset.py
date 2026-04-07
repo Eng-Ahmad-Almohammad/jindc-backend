@@ -217,10 +217,9 @@ class DatasetSearchProvider(BaseSearchProvider):
 
         qs = qs.filter(filter_q)
 
-        if "is_published" in filters:
-            val = filters["is_published"]
-            is_published = val.lower() == "true" if isinstance(val, str) else val
-            qs = self._apply_is_published_filter(qs, is_published)
+        val = filters.get("is_published", True)
+        is_published = val.lower() == "true" if isinstance(val, str) else bool(val)
+        qs = self._apply_is_published_filter(qs, is_published)
 
         qs = self._apply_category_filter(qs, filters)
         return qs.select_related("node", "node__parent").order_by("-total_rank")[:limit]
@@ -247,10 +246,9 @@ class DatasetSearchProvider(BaseSearchProvider):
             | Q(selected_columns__icontains=query)  # noqa: C812
         )
 
-        if "is_published" in filters:
-            val = filters["is_published"]
-            is_published = val.lower() == "true" if isinstance(val, str) else val
-            qs = self._apply_is_published_filter(qs, is_published)
+        val = filters.get("is_published", True)
+        is_published = val.lower() == "true" if isinstance(val, str) else bool(val)
+        qs = self._apply_is_published_filter(qs, is_published)
 
         qs = self._apply_category_filter(qs, filters)
         return qs.select_related(
@@ -279,8 +277,9 @@ class DatasetSearchProvider(BaseSearchProvider):
             .filter(
                 Q(name_en__icontains=query) | Q(name_ar__icontains=query)  # noqa: C812
             )
-            .only("id", "name_en", "name_ar")[:limit]
+            .only("id", "name_en", "name_ar")
         )
+        qs = self._apply_is_published_filter(qs, True)[:limit]
 
         return [
             {

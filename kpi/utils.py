@@ -105,11 +105,27 @@ def extract_kpi_value_from_chart(
 
 def find_date_key(point: Dict[str, Any]) -> Optional[str]:
     """Find the date/timestamp key in a data point."""
+    # Prefer explicit temporal dimensions first.
+    preferred_keys = (
+        "__timestamp",
+        "timestamp",
+        "year",
+        "month",
+        "quarter",
+        "week",
+        "day",
+        "date",
+        "time",
+    )
+    lowered_to_original = {key.lower(): key for key in point.keys()}
+    for preferred in preferred_keys:
+        if preferred in lowered_to_original:
+            return lowered_to_original[preferred]
+
+    # Fallback to fuzzy matching for custom temporal column names.
     for key in point.keys():
-        if any(
-            keyword in key.lower()
-            for keyword in ["__timestamp", "timestamp", "date", "time"]
-        ):
+        lowered = key.lower()
+        if any(keyword in lowered for keyword in preferred_keys):
             return key
     return None
 
@@ -253,7 +269,6 @@ def extract_trend_points_from_data(data: Dict[str, Any]) -> list[Dict[str, str]]
 
         date_key = find_date_key(point)
         value_key = find_value_key(point, date_key)
-
         if date_key and value_key:
             date_value = point[date_key]
             value = point[value_key]
@@ -298,7 +313,6 @@ def extract_trend_data_from_chart(
 
         # Fetch chart data using query_context
         data = SupersetClientManager.get_chart_data(query_context)
-
         # Extract time series points
         trend_points = extract_trend_points_from_data(data)
         if not trend_points:

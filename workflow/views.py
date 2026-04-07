@@ -818,7 +818,7 @@ class StepDeadlineConfigListCreateView(ListCreateAPIView):
 
 
 class StepDeadlineConfigExportCsvView(APIView):
-    """Download step deadline settings as CSV (workflow/service + step role + days)."""
+    """Download step deadline settings as CSV (workflow/service + step + days)."""
 
     def get_permissions(
         self: "StepDeadlineConfigExportCsvView",
@@ -832,7 +832,7 @@ class StepDeadlineConfigExportCsvView(APIView):
         ]
 
     def get(self: "StepDeadlineConfigExportCsvView", request: Request) -> HttpResponse:
-        """Return CSV: service (workflow) names, step role names, required business days."""
+        """Return CSV: service (workflow) names, step names, required business days."""
         response = HttpResponse(content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = (
             'attachment; filename="workflow_step_deadline_configs.csv"'
@@ -844,8 +844,8 @@ class StepDeadlineConfigExportCsvView(APIView):
             [
                 "service_name_en",
                 "service_name_ar",
-                "role_name_en",
-                "role_name_ar",
+                "step_name_en",
+                "step_name_ar",
                 "required_days",
             ],
         )
@@ -864,13 +864,13 @@ class StepDeadlineConfigExportCsvView(APIView):
 
         for cfg in configs:
             workflow = cfg.workflow
-            role = cfg.step.role
+            step = cfg.step
             writer.writerow(
                 [
                     workflow.name_en or "",
                     workflow.name_ar or "",
-                    role.name or "",
-                    role.name_ar or "",
+                    step.name_en or "",
+                    step.name_ar or "",
                     cfg.required_days,
                 ],
             )

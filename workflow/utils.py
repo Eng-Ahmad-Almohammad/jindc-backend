@@ -329,6 +329,143 @@ def check_active_workflow_in_children(
     return None
 
 
+def get_content_node_subtree_ids(content_node: "models.Model") -> set[str]:
+    """Return this ContentNode id and all descendant ContentNode ids (BFS).
+
+    Used to find datasets, dashboards, and KPI placements tied anywhere under
+    a topic, section, or folder.
+    """
+    from content.models import ContentNode
+
+    if not isinstance(content_node, ContentNode):
+        return set()
+
+    ids: set[str] = {str(content_node.id)}
+    queue: list[ContentNode] = [content_node]
+    while queue:
+        node = queue.pop()
+        for child in ContentNode.objects.filter(parent=node):
+            cid = str(child.id)
+            if cid not in ids:
+                ids.add(cid)
+                queue.append(child)
+    return ids
+
+
+def _first_active_workflow_for_versioned_model_ids(
+    model_class: type["models.Model"],
+    object_ids: set[str],
+) -> WorkflowInstance | None:
+    """Return a blocking workflow instance if any id or its version chain is under review."""
+    if not object_ids:
+        return None
+
+    queryset = model_class.objects.filter(id__in=object_ids)
+    if not queryset.exists():
+        return None
+
+    all_version_ids: set[str] = set()
+    for obj in queryset:
+        all_version_ids.update(get_all_versions_in_chain(obj))
+
+    if not all_version_ids:
+        return None
+
+    content_type = ContentType.objects.get_for_model(model_class)
+    active_statuses = [
+        WorkflowExecutionStatusChoices.SUBMITTED,
+        WorkflowExecutionStatusChoices.ACTIVE,
+        WorkflowExecutionStatusChoices.PAUSED,
+    ]
+
+    return (
+        WorkflowInstance.objects.filter(
+            content_type=content_type,
+            object_id__in=all_version_ids,
+            status__in=active_statuses,
+        )
+        .select_related("assigned_to", "submitted_by")
+        .order_by("-submitted_at", "-created_at")
+        .first()
+    )
+
+
+def check_active_workflow_on_related_content_under_node(
+    content_node: "models.Model",
+) -> WorkflowInstance | None:
+    """Block delete if any Dataset, Dashboard, KPI, or KPIWithTrends under this node is in review.
+
+    Scope is the ContentNode subtree rooted at ``content_node`` (including self):
+
+    - **Datasets** linked to folder nodes in that subtree (``Dataset.node``).
+    - **Dashboards** whose entity is any ContentNode in that subtree.
+    - **KPI** placements (``KPIPlacement``) pointing at any ContentNode in that subtree.
+    - **KPIWithTrends** referenced by placements whose ``topic`` ContentNode is in that subtree.
+
+    Each check includes all versions in the object's version chain (same as ContentNode children).
+    """
+    from content.models import ContentNode
+    from kpi.models import KPI, KPIPlacement, KPIWithTrends, KPIWithTrendsPlacement
+    from superset_integration.models import Dashboard, Dataset
+
+    if not isinstance(content_node, ContentNode):
+        return None
+
+    subtree_ids = get_content_node_subtree_ids(content_node)
+    if not subtree_ids:
+        return None
+
+    cn_ct = ContentType.objects.get_for_model(ContentNode)
+
+    folder_ids = set(
+        ContentNode.objects.filter(
+            id__in=subtree_ids,
+            type="folder",
+        ).values_list("id", flat=True),
+    )
+
+    dataset_ids = {
+        str(pk)
+        for pk in Dataset.objects.filter(node_id__in=folder_ids).values_list(
+            "id",
+            flat=True,
+        )
+    }
+    blocking = _first_active_workflow_for_versioned_model_ids(Dataset, dataset_ids)
+    if blocking:
+        return blocking
+
+    dashboard_ids = {
+        str(pk)
+        for pk in Dashboard.objects.filter(
+            content_type=cn_ct,
+            object_id__in=subtree_ids,
+        ).values_list("id", flat=True)
+    }
+    blocking = _first_active_workflow_for_versioned_model_ids(Dashboard, dashboard_ids)
+    if blocking:
+        return blocking
+
+    kpi_ids = {
+        str(pk)
+        for pk in KPIPlacement.objects.filter(
+            content_type=cn_ct,
+            object_id__in=subtree_ids,
+        ).values_list("kpi_id", flat=True)
+    }
+    blocking = _first_active_workflow_for_versioned_model_ids(KPI, kpi_ids)
+    if blocking:
+        return blocking
+
+    kwt_ids = {
+        str(pk)
+        for pk in KPIWithTrendsPlacement.objects.filter(
+            topic_id__in=subtree_ids,
+        ).values_list("kpi_with_trends_id", flat=True)
+    }
+    return _first_active_workflow_for_versioned_model_ids(KPIWithTrends, kwt_ids)
+
+
 def get_latest_published_versions(
     model_class: type["models.Model"],
     queryset: QuerySet["models.Model"] | None = None,
