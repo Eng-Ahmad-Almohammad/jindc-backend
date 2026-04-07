@@ -12,6 +12,8 @@ from django.db.models.query import QuerySet
 
 from content.models import ContentNode
 from kpi.models import KPI, KPIPlacement
+from workflow.models import WorkflowExecutionStatusChoices, WorkflowInstance
+from workflow.utils import get_latest_published_versions
 
 from ..utils import get_descendant_node_ids
 from .base import BaseSearchProvider
@@ -21,6 +23,22 @@ class KPISearchProvider(BaseSearchProvider):
     """KPI search provider."""
 
     name: str = "kpis"
+
+    @staticmethod
+    def _apply_is_published_filter(
+        qs: QuerySet[KPI],
+        value: bool,
+    ) -> QuerySet[KPI]:
+        """Apply published/unpublished filter using workflow state."""
+        if value:
+            return get_latest_published_versions(KPI, qs)
+
+        content_type = ContentType.objects.get_for_model(KPI)
+        published_ids = WorkflowInstance.objects.filter(
+            content_type=content_type,
+            status=WorkflowExecutionStatusChoices.COMPLETED,
+        ).values_list("object_id", flat=True)
+        return qs.exclude(id__in=published_ids)
 
     def search(
         self: "KPISearchProvider",
@@ -265,6 +283,10 @@ class KPISearchProvider(BaseSearchProvider):
             | Q(word_sim_en__gt=similarity_threshold)  # noqa: C812
         )
 
+        val = filters.get("is_published", True)
+        is_published = val.lower() == "true" if isinstance(val, str) else bool(val)
+        qs = self._apply_is_published_filter(qs, is_published)
+
         qs = self._apply_category_filter(qs, filters)
         return qs.order_by("-total_rank", "name_ar").distinct()[:limit]
 
@@ -285,6 +307,10 @@ class KPISearchProvider(BaseSearchProvider):
             | Q(description_ar__icontains=query)  # noqa: C812
         )
 
+        val = filters.get("is_published", True)
+        is_published = val.lower() == "true" if isinstance(val, str) else bool(val)
+        qs = self._apply_is_published_filter(qs, is_published)
+
         qs = self._apply_category_filter(qs, filters)
         return qs.order_by("-updated_at")[:limit]
 
@@ -303,7 +329,8 @@ class KPISearchProvider(BaseSearchProvider):
         # Simple prefix/contains match for speed
         qs = KPI.objects.filter(
             Q(name_en__icontains=query) | Q(name_ar__icontains=query)  # noqa: C812
-        ).only("id", "name_en", "name_ar")[:limit]
+        ).only("id", "name_en", "name_ar")
+        qs = self._apply_is_published_filter(qs, True)[:limit]
 
         return [
             {

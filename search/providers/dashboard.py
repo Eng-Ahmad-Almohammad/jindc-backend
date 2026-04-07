@@ -221,10 +221,9 @@ class DashboardSearchProvider(BaseSearchProvider):
         )
         qs = qs.filter(shared_with_users__isnull=True)
 
-        if "is_published" in filters:
-            val = filters["is_published"]
-            is_published = val.lower() == "true" if isinstance(val, str) else val
-            qs = self._apply_is_published_filter(qs, is_published)
+        val = filters.get("is_published", True)
+        is_published = val.lower() == "true" if isinstance(val, str) else bool(val)
+        qs = self._apply_is_published_filter(qs, is_published)
 
         qs = self._apply_category_filter(qs, filters)
         qs = qs.select_related("content_type")
@@ -245,10 +244,9 @@ class DashboardSearchProvider(BaseSearchProvider):
         )
         qs = qs.filter(shared_with_users__isnull=True)
 
-        if "is_published" in filters:
-            val = filters["is_published"]
-            is_published = val.lower() == "true" if isinstance(val, str) else val
-            qs = self._apply_is_published_filter(qs, is_published)
+        val = filters.get("is_published", True)
+        is_published = val.lower() == "true" if isinstance(val, str) else bool(val)
+        qs = self._apply_is_published_filter(qs, is_published)
 
         qs = self._apply_category_filter(qs, filters)
         qs = qs.select_related("content_type")
@@ -268,8 +266,9 @@ class DashboardSearchProvider(BaseSearchProvider):
 
         qs = Dashboard.objects.filter(
             Q(name_en__icontains=query) | Q(name_ar__icontains=query)  # noqa: C812
-        ).only("id", "name_en", "name_ar")[:limit]
+        ).only("id", "name_en", "name_ar")
         qs = qs.filter(shared_with_users__isnull=True)
+        qs = self._apply_is_published_filter(qs, True)[:limit]
 
         return [
             {

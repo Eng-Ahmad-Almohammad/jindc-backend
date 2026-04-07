@@ -31,6 +31,7 @@ from workflow.services import (
 from workflow.utils import (
     check_active_workflow_in_children,
     check_active_workflow_in_version_chain,
+    check_active_workflow_on_related_content_under_node,
     get_latest_published_versions,
     get_workflow_instance_for_content,
     has_newer_unarchived_version_in_chain,
@@ -666,6 +667,10 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
         - KPIWithTrendsPlacement records where place is ContentNode (GenericForeignKey)
         - Dashboard records where entity is ContentNode (GenericForeignKey)
 
+        Deletion is also blocked if any descendant ContentNode **or** related
+        dataset, dashboard, KPI, or KPIWithTrends (under this node's subtree) has
+        a workflow in submitted/active/paused state.
+
         Note: ForeignKey relationships with CASCADE are handled automatically:
         - KPIWithTrendsPlacement.topic (CASCADE - deletes placement)
         - Dataset.node (CASCADE - deletes dataset)
@@ -722,7 +727,7 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
                     },
                     code="newer_draft_in_chain",
                 )
-        # Check if any child ContentNode is in active workflow
+        # Check if any descendant ContentNode is in active workflow
         # Since parent uses CASCADE delete, deleting parent would delete children,
         # which would orphan their workflow instances
         child_blocking_instance = check_active_workflow_in_children(instance)
@@ -741,6 +746,28 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
                     ),
                 },
                 code="child_in_workflow",
+            )
+
+        # Datasets (per folder), dashboards, KPI / KPIWithTrends placements under this subtree
+        related_blocking_instance = check_active_workflow_on_related_content_under_node(
+            instance,
+        )
+        if related_blocking_instance:
+            related = related_blocking_instance.content_object
+            related_label = (
+                getattr(related, "name_en", None) or str(related)
+                if related
+                else related_blocking_instance.object_id
+            )
+            raise ValidationError(
+                {
+                    "detail": _(
+                        "Cannot delete ContentNode while related content "
+                        f"'{related_label}' (workflow for {related_blocking_instance.content_type.model}) "
+                        "is in workflow review. Cancel or withdraw that workflow first.",
+                    ),
+                },
+                code="related_content_in_workflow",
             )
 
         # Clean up GenericForeignKey relationships before deletion

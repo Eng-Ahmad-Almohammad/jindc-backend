@@ -3,6 +3,7 @@
 import re
 from typing import Any, Dict, Optional
 
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramWordSimilarity
 from django.db import connection
 from django.db.models import F, FloatField, Q
@@ -10,6 +11,8 @@ from django.db.models.functions import Coalesce
 from django.db.models.query import QuerySet
 
 from kpi.models import KPIWithTrends, KPIWithTrendsPlacement
+from workflow.models import WorkflowExecutionStatusChoices, WorkflowInstance
+from workflow.utils import get_latest_published_versions
 
 from ..utils import get_descendant_node_ids
 from .base import BaseSearchProvider
@@ -19,6 +22,22 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
     """KPI With Trends search provider."""
 
     name: str = "kpi_with_trends"
+
+    @staticmethod
+    def _apply_is_published_filter(
+        qs: QuerySet[KPIWithTrends],
+        value: bool,
+    ) -> QuerySet[KPIWithTrends]:
+        """Apply published/unpublished filter using workflow state."""
+        if value:
+            return get_latest_published_versions(KPIWithTrends, qs)
+
+        content_type = ContentType.objects.get_for_model(KPIWithTrends)
+        published_ids = WorkflowInstance.objects.filter(
+            content_type=content_type,
+            status=WorkflowExecutionStatusChoices.COMPLETED,
+        ).values_list("object_id", flat=True)
+        return qs.exclude(id__in=published_ids)
 
     def search(
         self: "KPIWithTrendsSearchProvider",
@@ -247,6 +266,10 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
             | Q(word_sim_en__gt=similarity_threshold)  # noqa: C812
         )
 
+        val = filters.get("is_published", True)
+        is_published = val.lower() == "true" if isinstance(val, str) else bool(val)
+        qs = self._apply_is_published_filter(qs, is_published)
+
         qs = self._apply_category_filter(qs, filters)
         return qs.order_by("-total_rank")[:limit]
 
@@ -269,6 +292,10 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
             | Q(source_ar__icontains=query)  # noqa: C812
         )
 
+        val = filters.get("is_published", True)
+        is_published = val.lower() == "true" if isinstance(val, str) else bool(val)
+        qs = self._apply_is_published_filter(qs, is_published)
+
         qs = self._apply_category_filter(qs, filters)
         return qs.order_by("-updated_at")[:limit]
 
@@ -286,7 +313,8 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
 
         qs = KPIWithTrends.objects.filter(
             Q(name_en__icontains=query) | Q(name_ar__icontains=query)  # noqa: C812
-        ).only("id", "name_en", "name_ar")[:limit]
+        ).only("id", "name_en", "name_ar")
+        qs = self._apply_is_published_filter(qs, True)[:limit]
 
         return [
             {

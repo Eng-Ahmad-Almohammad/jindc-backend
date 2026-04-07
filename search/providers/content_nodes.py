@@ -3,6 +3,7 @@
 import re
 from typing import Any, Dict, Optional
 
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramWordSimilarity
 from django.db import connection
 from django.db.models import F, FloatField, Q
@@ -11,6 +12,8 @@ from django.db.models.query import QuerySet
 
 from content.models import ContentNode
 from search.utils import get_descendant_node_ids
+from workflow.models import WorkflowExecutionStatusChoices, WorkflowInstance
+from workflow.utils import get_latest_published_versions
 
 from .base import BaseSearchProvider
 
@@ -19,6 +22,22 @@ class ContentNodeSearchProvider(BaseSearchProvider):
     """Content node search provider."""
 
     name: str = "content_nodes"
+
+    @staticmethod
+    def _apply_is_published_filter(
+        qs: QuerySet[ContentNode],
+        value: bool,
+    ) -> QuerySet[ContentNode]:
+        """Apply published/unpublished filter using workflow state."""
+        if value:
+            return get_latest_published_versions(ContentNode, qs)
+
+        content_type = ContentType.objects.get_for_model(ContentNode)
+        published_ids = WorkflowInstance.objects.filter(
+            content_type=content_type,
+            status=WorkflowExecutionStatusChoices.COMPLETED,
+        ).values_list("object_id", flat=True)
+        return qs.exclude(id__in=published_ids)
 
     def search(
         self: "ContentNodeSearchProvider",
@@ -166,6 +185,10 @@ class ContentNodeSearchProvider(BaseSearchProvider):
             | Q(word_sim_en__gt=similarity_threshold)  # noqa: C812
         )
 
+        val = filters.get("is_published", True)
+        is_published = val.lower() == "true" if isinstance(val, str) else bool(val)
+        qs = self._apply_is_published_filter(qs, is_published)
+
         if "type" in filters:
             qs = qs.filter(type__in=filters["type"].split(","))
 
@@ -190,6 +213,10 @@ class ContentNodeSearchProvider(BaseSearchProvider):
             | Q(description_ar__icontains=query)  # noqa: C812
         )
 
+        val = filters.get("is_published", True)
+        is_published = val.lower() == "true" if isinstance(val, str) else bool(val)
+        qs = self._apply_is_published_filter(qs, is_published)
+
         if "type" in filters:
             qs = qs.filter(type__in=filters["type"].split(","))
 
@@ -212,7 +239,8 @@ class ContentNodeSearchProvider(BaseSearchProvider):
         # Simple prefix/contains match for speed
         qs = ContentNode.objects.filter(
             Q(name_en__icontains=query) | Q(name_ar__icontains=query)  # noqa: C812
-        ).only("id", "type", "name_en", "name_ar")[:limit]
+        ).only("id", "type", "name_en", "name_ar")
+        qs = self._apply_is_published_filter(qs, True)[:limit]
 
         return [
             {
