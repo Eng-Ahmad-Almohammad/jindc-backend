@@ -2104,9 +2104,55 @@ def _notify_topic_followers_on_publish(content_object: Any) -> None:
     )
 
 
+def _resolve_search_provider_name(model_class: type) -> str | None:
+    """Map a content model class to its search provider key, or None."""
+    _MAP = {
+        "ContentNode": "content_nodes",
+        "Dataset": "datasets",
+        "Dashboard": "dashboards",
+        "KPI": "kpis",
+        "KPIWithTrends": "kpi_with_trends",
+    }
+    return _MAP.get(model_class.__name__)
+
+
+def _enqueue_semantic_index_on_commit(
+    content_object: Any,
+    previous_version: Any | None,
+) -> None:
+    """Enqueue a semantic embedding job after the current DB transaction commits.
+
+    No-op when ``SEARCH_SEMANTIC_ENABLED`` is False or when there is no
+    registered provider for the model.
+    """
+    from django.conf import settings as _settings
+
+    if not getattr(_settings, "SEARCH_SEMANTIC_ENABLED", False):
+        return
+
+    from search.tasks import index_content_for_semantic_search_async
+
+    provider = _resolve_search_provider_name(type(content_object))
+    if not provider:
+        return
+
+    obj_id = str(content_object.id)
+    prev_id = str(previous_version.id) if previous_version else None
+
+    transaction.on_commit(
+        lambda: index_content_for_semantic_search_async.delay(
+            provider=provider,
+            object_id=obj_id,
+            previous_object_id=prev_id,
+        ),
+    )
+
+
 def publish_content_version(content_object: Any) -> None:
     """Archive previous version when a new version is approved and notify topic followers."""
     from applications.models import ResearcherApplication
+
+    previous_version: Any = None
 
     if isinstance(
         content_object,
@@ -2122,6 +2168,10 @@ def publish_content_version(content_object: Any) -> None:
             # only linked to published ContentNode versions
             if isinstance(content_object, ContentNode):
                 _update_all_content_node_references(previous_version, content_object)
+
+        # Enqueue semantic embedding indexing after commit so the worker always
+        # sees the updated/published state.
+        _enqueue_semantic_index_on_commit(content_object, previous_version)
 
     audit_log(
         action="published",
