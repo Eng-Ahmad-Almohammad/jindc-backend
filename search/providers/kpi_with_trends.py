@@ -1,8 +1,10 @@
 """KPI With Trends search provider."""
 
+import logging
 import re
 from typing import Any, Dict, Optional
 
+from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramWordSimilarity
 from django.db import connection
@@ -16,6 +18,8 @@ from workflow.utils import get_latest_published_versions
 
 from ..utils import get_descendant_node_ids
 from .base import BaseSearchProvider
+
+logger = logging.getLogger(__name__)
 
 
 class KPIWithTrendsSearchProvider(BaseSearchProvider):
@@ -52,7 +56,41 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
         else:
             qs = self._search_sqlite(query, limit, **filters)
 
-        return [self._serialize_kpi_with_trends(kpi) for kpi in qs]
+        results = [self._serialize_kpi_with_trends(kpi) for kpi in qs]
+
+        if engine == "postgresql" and getattr(
+            settings,
+            "SEARCH_SEMANTIC_ENABLED",
+            False,
+        ):
+            from search.semantic import blend_with_semantic
+
+            results = blend_with_semantic(
+                provider_name=self.name,
+                query=query,
+                lexical_results=results,
+                fetch_by_ids=lambda ids, **kw: self._fetch_for_semantic_blend(
+                    ids,
+                    **kw,
+                ),
+                limit=limit,
+                **filters,
+            )
+
+        return results
+
+    def _fetch_for_semantic_blend(
+        self: "KPIWithTrendsSearchProvider",
+        ids: list[str],
+        **filters: dict,
+    ) -> list[dict]:
+        """Fetch and serialize KPIWithTrends by IDs, applying publish and category guards."""
+        qs = KPIWithTrends.objects.filter(id__in=ids)
+        val = filters.get("is_published", True)
+        is_published = val.lower() == "true" if isinstance(val, str) else bool(val)
+        qs = self._apply_is_published_filter(qs, is_published)
+        qs = self._apply_category_filter(qs, filters)
+        return [self._serialize_kpi_with_trends(k) for k in qs]
 
     def _apply_category_filter(
         self: "KPIWithTrendsSearchProvider",

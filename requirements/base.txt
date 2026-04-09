@@ -33,3 +33,5 @@ openpyxl==3.1.5
 xlrd==2.0.2
 pyarrow==23.0.1
 firebase-admin==7.3.0
+pgvector>=0.3.6
+sentence-transformers>=3.0.0

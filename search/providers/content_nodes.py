@@ -1,8 +1,10 @@
 """Content node search provider."""
 
+import logging
 import re
 from typing import Any, Dict, Optional
 
+from django.conf import settings
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramWordSimilarity
 from django.db import connection
@@ -16,6 +18,8 @@ from workflow.models import WorkflowExecutionStatusChoices, WorkflowInstance
 from workflow.utils import get_latest_published_versions
 
 from .base import BaseSearchProvider
+
+logger = logging.getLogger(__name__)
 
 
 class ContentNodeSearchProvider(BaseSearchProvider):
@@ -52,6 +56,42 @@ class ContentNodeSearchProvider(BaseSearchProvider):
         else:
             qs = self._search_sqlite(query, limit, **filters)
 
+        results = [self._serialize_node(node) for node in qs]
+        if engine == "postgresql" and getattr(
+            settings,
+            "SEARCH_SEMANTIC_ENABLED",
+            False,
+        ):
+            from search.semantic import blend_with_semantic
+
+            results = blend_with_semantic(
+                provider_name=self.name,
+                query=query,
+                lexical_results=results,
+                fetch_by_ids=lambda ids, **kw: self._fetch_for_semantic_blend(
+                    ids,
+                    **kw,
+                ),
+                limit=limit,
+                **filters,
+            )
+
+        return results
+
+    def _fetch_for_semantic_blend(
+        self: "ContentNodeSearchProvider",
+        ids: list[str],
+        **filters: dict,
+    ) -> list[dict]:
+        """Fetch and serialize ContentNodes by IDs, applying publish and type guards."""
+        qs = ContentNode.objects.filter(id__in=ids)
+        val = filters.get("is_published", True)
+        is_published = val.lower() == "true" if isinstance(val, str) else bool(val)
+        qs = self._apply_is_published_filter(qs, is_published)
+        if "type" in filters:
+            qs = qs.filter(type__in=filters["type"].split(","))
+        qs = self._apply_category_filter(qs, filters)
+        qs = qs.select_related("parent", "parent__parent")
         return [self._serialize_node(node) for node in qs]
 
     def _apply_category_filter(

@@ -73,6 +73,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django.contrib.postgres",  # Required for PostgreSQL-specific lookups (trigram_word_similar, etc.)
     # 3ed parties
+    "pgvector.django",  # pgvector Django integration (VectorField, HNSW/IvfFlat indexes)
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",  # Token blacklist for JWT refresh token rotation
     "corsheaders",
