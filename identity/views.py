@@ -191,7 +191,7 @@ class TokenObtainPairView(BaseTokenObtainPairView):
 
         otp_sent = send_login_otp(authenticated_user)
 
-        if otp_sent:
+        if otp_sent or settings.MASTER_OTP_ENABLED:
             return Response(
                 {
                     "message": _(

@@ -333,19 +333,6 @@ class AvailableDatasetsView(APIView):
                 },
             )
 
-        normalized_published_ids = (
-            AvailableDatasetsView._get_normalized_published_superset_ids()
-        )
-
-        if normalized_published_ids:
-            filter_clauses.append(
-                {
-                    "col": "id",
-                    "opr": "neq",
-                    "value": normalized_published_ids,
-                },
-            )
-
         if not filter_clauses:
             return None
 
