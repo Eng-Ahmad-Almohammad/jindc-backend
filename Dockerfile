@@ -1,7 +1,8 @@
+# =========================
 # Build Stage
-FROM python:3.12-alpine AS build
+# =========================
+FROM python:3.12-slim AS build
 
-# Set environment variables
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
@@ -9,57 +10,65 @@ WORKDIR /code
 
 ARG DJANGO_ENV_ARG=development
 
-# Install system dependencies
-RUN apk add --no-cache \
+# Install build dependencies
+RUN apt-get update && apt-get install -y \
     gcc \
     g++ \
+    libpq-dev \
     unixodbc-dev \
-    libpq
+    && rm -rf /var/lib/apt/lists/*
 
-
-# Copy requirements
+# Copy only requirements first (better caching)
 COPY requirements/ /code/requirements/
 
-# Install dependencies
+# Upgrade pip first (important for torch resolution)
+RUN pip install --upgrade pip
+
+# Install Python dependencies
 RUN if [ "$DJANGO_ENV_ARG" != "development" ]; then \
         pip install --no-cache-dir -r requirements/base.txt; \
     else \
         pip install --no-cache-dir -r requirements/development.txt; \
     fi
 
-# Final Stage
-FROM python:3.12-alpine AS final
 
-# Set environment variables
+# =========================
+# Final Stage
+# =========================
+FROM python:3.12-slim AS final
+
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
-# Create a non-root user and group
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup
-
 WORKDIR /code
 
-# Install system dependencies
-RUN apk add --no-cache \
-    gnupg \
+# Create non-root user
+RUN groupadd -r appgroup && useradd -r -g appgroup appuser
+
+# Install runtime dependencies only
+RUN apt-get update && apt-get install -y \
+    libpq-dev \
     unixodbc \
-    libpq \
+    gnupg \
     bash \
     curl \
-    gettext
+    gettext \
+    && rm -rf /var/lib/apt/lists/*
 
-# Copy installed packages from the build stage
+# Copy installed Python packages from build stage
 COPY --from=build /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
+COPY --from=build /usr/local/bin /usr/local/bin
 
-# Copy the application code
+# Copy project files
 COPY . /code/
 
-# Clean up unnecessary files
-RUN apk cache clean && rm -rf /var/cache/apk/*
-
-# Set permissions for the non-root user
+# Set permissions
 RUN chown -R appuser:appgroup /code
 
-# Switch to the non-root user
 USER appuser
+
+# Ensure entrypoint is executable
 RUN chmod +x /code/entrypoint.sh
+
+# Default command (you can override in docker-compose)
+CMD ["/code/entrypoint.sh"]
