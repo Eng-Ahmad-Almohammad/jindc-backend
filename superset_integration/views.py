@@ -1419,6 +1419,15 @@ class AvailableDashboardsView(APIView):
     def get(self: "AvailableDashboardsView", request: Request) -> Response:
         """Get list of available published dashboards from Superset."""
         try:
+            limit = self._get_positive_int(
+                request.query_params.get("limit"),
+                default=100,
+            )
+            offset = self._get_non_negative_int(
+                request.query_params.get("offset"),
+                default=0,
+            )
+            page = offset // limit
             # Filter for published dashboards using Superset API
             filters = {
                 "filters": [
@@ -1428,6 +1437,8 @@ class AvailableDashboardsView(APIView):
                         "value": True,
                     },
                 ],
+                "page": page,
+                "page_size": limit,
             }
             dashboards = SupersetClientManager.list_dashboards(filters)
             serializer = SupersetDashboardSerializer(dashboards, many=True)
@@ -1437,6 +1448,28 @@ class AvailableDashboardsView(APIView):
                 {"error": f"Failed to fetch dashboards: {str(e)}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
+
+    @staticmethod
+    def _get_non_negative_int(value: Any, default: int) -> int:
+        """Parse a non-negative integer from query params with fallback."""
+        try:
+            parsed = int(value)
+            if parsed >= 0:
+                return parsed
+        except (TypeError, ValueError):
+            pass
+        return default
+
+    @staticmethod
+    def _get_positive_int(value: Any, default: int) -> int:
+        """Parse a positive integer from query params with fallback."""
+        try:
+            parsed = int(value)
+            if parsed > 0:
+                return parsed
+        except (TypeError, ValueError):
+            pass
+        return default
 
 
 class EmbedTokenView(APIView):
