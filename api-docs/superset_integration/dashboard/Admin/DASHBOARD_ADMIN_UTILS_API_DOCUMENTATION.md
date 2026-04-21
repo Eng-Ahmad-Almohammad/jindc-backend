@@ -76,7 +76,34 @@ List dashboards available from Superset that are published but not yet published
 
 **Query Parameters:**
 
-None
+- `limit` (Integer)
+
+  - Maximum number of dashboards to return per request (Superset `page_size`)
+  - Optional; default **100**
+  - Must be a **positive** integer (`> 0`). Invalid or missing values fall back to the default
+
+- `offset` (Integer)
+
+  - Zero-based offset into the full result set, used with `limit` for pagination
+  - Optional; default **0**
+  - Must be a **non-negative** integer (`>= 0`). Invalid or missing values fall back to the default
+
+**Pagination behavior:**
+
+The backend calls the Superset list API with `page = offset // limit` and `page_size = limit`. For predictable “pages”, use `offset` values that are multiples of `limit` (e.g. `limit=50` and `offset=0`, `50`, `100`, …).
+
+**Example:**
+
+```http
+GET /api/v1/superset/admin/dashboards/available/?limit=50&offset=0
+```
+
+**Validation Rules:**
+
+#### Query parameter validation
+
+1. **limit**: If absent, not an integer, or `<= 0`, it defaults to **100**.
+2. **offset**: If absent, not an integer, or `< 0`, it defaults to **0**.
 
 **Response (200 OK):**
 
