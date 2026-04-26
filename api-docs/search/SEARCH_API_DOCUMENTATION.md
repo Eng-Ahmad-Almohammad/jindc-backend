@@ -156,10 +156,30 @@ Examples:
       "type": "dashboard",
       "title_en": "Economic Indicators Dashboard",
       "title_ar": "لوحة مؤشرات الاقتصاد",
-      "superset_dashboard_id_en": "123",
-      "superset_dashboard_id_ar": "123",
-      "embed_uuid_en": "abc-123-def-456",
-      "embed_uuid_ar": "abc-123-def-456",
+      "providers": [
+        {
+          "id": "01JDQKPROV0000000001",
+          "provider": "flourish",
+          "language": "en",
+          "embed_type": "script",
+          "external_id": null,
+          "embed_payload": {
+            "html": "<div class='flourish-embed'...></div><script src='https://public.flourish.studio/resources/embed.js'></script>"
+          },
+          "is_active": true
+        },
+        {
+          "id": "01JDQKPROV0000000002",
+          "provider": "superset",
+          "language": "en",
+          "embed_type": "token",
+          "external_id": "123",
+          "embed_payload": {
+            "embed_uuid": "abc-123-def-456"
+          },
+          "is_active": true
+        }
+      ],
       "is_published": true,
       "parent": {
         "id": "01J0TOPIC123456789",
@@ -336,10 +356,7 @@ Examples:
   - `rank` – Relevance score (only available for PostgreSQL full-text search).
   - `source` – Provider name that returned this result (`content_nodes`, `datasets`, `dashboards`, `kpis`, `kpi_with_trends`, `governorates`, `regions`, `districts`).
   - `superset_dataset_id` – Superset dataset ID (datasets only).
-  - `superset_dashboard_id_en` – Superset dashboard ID (dashboards only).
-  - `superset_dashboard_id_ar` – Superset dashboard ID (dashboards only).
-  - `embed_uuid_en` – Superset embed UUID for embedding (dashboards only, may be null).
-  - `embed_uuid_ar` – Superset embed UUID for embedding (dashboards only, may be null).
+  - `providers` – Array of active provider configs (dashboards only). Each item contains `id`, `provider`, `language`, `embed_type`, `external_id`, `embed_payload`, `is_active`. Use the `provider` and `language` fields to select the correct embed for each user's language. For Flourish configs (`embed_type: "script"`), inject `embed_payload.html`. For Superset configs (`embed_type: "token"`), use `embed_payload.embed_uuid` with the `/embed-token/` endpoint.
   - `is_published` – Publish status (datasets and dashboards only).
   - `icon`, `icon_color` – Icon information (KPIs and KPI With Trends only).
   - `unit_en`, `unit_ar` – Unit of measurement (KPIs and KPI With Trends only).
@@ -446,7 +463,7 @@ Searches the `Dataset` model (Superset datasets):
 
 ### `dashboards` Provider
 
-Searches the `Dashboard` model (Superset dashboards):
+Searches the `Dashboard` model (multi-BI dashboards):
 
 - **PostgreSQL**: Uses full-text search (FTS) combined with trigram word similarity for fuzzy matching.
 - **SQLite**: Uses `icontains` fallback; `rank` is always `null`.
@@ -455,7 +472,7 @@ Searches the `Dashboard` model (Superset dashboards):
 - Results include entity information: dashboard → entity (ContentNode, MainPage, Governorate, etc.).
 - For ContentNode entities, results include parent recursion: dashboard → folder → section → topic (if applicable).
 - Searches in: dashboard names (English/Arabic).
-- Returns `superset_dashboard_id` and `embed_uuid` (may be null) for embedding purposes.
+- Returns a `providers` array containing all active `DashboardProviderConfig` entries (Superset, Flourish, Metabase, Power BI). The legacy `superset_dashboard_id_en/ar` and `embed_uuid_en/ar` fields are **no longer returned**.
 
 ### `kpis` Provider
 
@@ -545,7 +562,7 @@ Additional providers can be registered in `search/providers/`.
 - [ ] On completion click, fill the search input with the selected text.
 - [ ] Then trigger the full search with the completed query.
 - [ ] Use the `source` field to distinguish between different result types in the UI.
-- [ ] For dashboards, use `embed_uuid` (if available) for embedding Superset dashboards.
+- [ ] For dashboards, inspect the `providers` array and select the config matching the user's language and your preferred provider (`flourish`, `superset`, etc.). For Flourish, inject `embed_payload.html`. For Superset, use `embed_payload.embed_uuid` with the `/embed-token/` endpoint.
 - [ ] For KPIs, display `icon`, `icon_color`, and `unit_en`/`unit_ar` for proper visualization.
 - [ ] For KPI With Trends, note that field names are `name_en`/`name_ar` (not `title_en`/`title_ar`).
 - [ ] For regions, display the `governorates` array to show all governorates in the region.

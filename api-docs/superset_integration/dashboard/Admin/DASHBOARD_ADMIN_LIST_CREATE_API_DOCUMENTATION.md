@@ -2,6 +2,8 @@
 
 This document describes the admin Dashboard list and create endpoints and their validation rules. Use this as a reference for frontend validation implementation.
 
+> **Breaking change (Multi-BI refactor):** The `superset_dashboard_id_en`, `superset_dashboard_id_ar`, `embed_uuid_en`, and `embed_uuid_ar` fields have been **removed** from all request and response bodies. They are replaced by the `providers` array, which supports multiple BI providers (Superset, Flourish, Metabase, Power BI).
+
 ## Base URL
 
 All endpoints are under `/api/v1/superset/` (exact base path may vary based on your Django URL configuration).
@@ -147,14 +149,13 @@ List all dashboards with pagination, filtering, and search capabilities. Returns
 2. **Workflow Status Filtering**:
 
    - `published`: includes latest published Dashboard versions only
-   - `draft`: includes Dashboards with no workflow instance and returned-to-submitter Dashboards (workflow status=`draft`)
+   - `draft`: includes Dashboards with no workflow instance and returned-to-submitter Dashboards
    - `submitted`: includes Dashboards with workflow status=`submitted`
    - `under_review`: includes Dashboards with workflow status in `active`, `paused`
    - `rejected`: includes Dashboards with workflow status=`cancelled`
 
 3. **Section Filtering**:
    - `section_id`: Filters dashboards by the section ContentNode they are placed on
-   - Only returns dashboards where `content_type` is ContentNode and `object_id` matches the section ID
 
 4. **Pagination**:
    - Uses limit/offset pagination
@@ -176,16 +177,25 @@ List all dashboards with pagination, filtering, and search capabilities. Returns
         "name_ar": "لوحة معلومات السكان",
         "description_en": "Dashboard showing population statistics",
         "description_ar": "لوحة معلومات تعرض إحصائيات السكان",
-        "superset_dashboard_id_en": "123",
-        "superset_dashboard_id_ar": null,
-        "embed_uuid_en": "abc123-def456-ghi789",
-        "embed_uuid_ar": "abc123-def456-ghi789",
+        "providers": [
+          {
+            "id": "01JDQKPROV0000000001",
+            "provider": "flourish",
+            "language": "en",
+            "embed_type": "script",
+            "external_id": null,
+            "embed_payload": {
+              "html": "<div class='flourish-embed'...></div><script src='https://public.flourish.studio/resources/embed.js'></script>"
+            },
+            "is_active": true,
+            "created_at": "2024-01-01T00:00:00Z",
+            "updated_at": "2024-01-01T00:00:00Z"
+          }
+        ],
         "status": "draft",
         "created_by": {
-          "id": "user123",
-          "username": "john.doe",
-          "first_name": "John",
-          "last_name": "Doe"
+          "email": "john.doe@example.com",
+          "full_name": "John Doe"
         },
         "shared_with_users": [],
         "entity_type": "section",
@@ -215,29 +225,13 @@ List all dashboards with pagination, filtering, and search capabilities. Returns
   - `name_ar`: String - Dashboard name in Arabic
   - `description_en`: String (nullable) - Dashboard description in English
   - `description_ar`: String (nullable) - Dashboard description in Arabic
-  - `superset_dashboard_id_en`: String - ID of the Superset dashboard (English)
-  - `superset_dashboard_id_ar`: String (nullable) - ID of the Superset dashboard (Arabic, optional)
-  - `embed_uuid_en`: String (nullable) - Superset embed UUID for embedding the dashboard
-  - `embed_uuid_ar`: String (nullable) - Superset embed UUID for embedding the dashboard
-  - `status`: String - Dashboard workflow status:
-    - `"draft"` when Dashboard has no workflow instance or was returned to submitter
-    - `"submitted"` when waiting for claim
-    - `"active"` / `"paused"` during review
-    - `"completed"` when published
-    - `"cancelled"` when rejected
-  - `created_by`: Object (nullable) - User who created the dashboard
-    - `id`: String - User ID
-    - `username`: String - Username
-    - `first_name`: String - First name
-    - `last_name`: String - Last name
-  - `shared_with_users`: Array - List of users who have access to this dashboard (when sharing is restricted)
-  - `entity_type`: String - Type of entity this dashboard belongs to: `"section"` (only sections are supported)
-  - `entity_id`: String - ID of the entity (section ContentNode ID)
-  - `entity_info`: Object (nullable) - Additional information about the entity
-    - `id`: String - Entity ID
-    - `type`: String - Entity type (e.g., `"section"`)
-    - `name_en`: String - Entity name in English
-    - `name_ar`: String - Entity name in Arabic
+  - `providers`: Array - Active provider configs for this dashboard (see [Provider Config Object](#provider-config-object))
+  - `status`: String - Dashboard workflow status
+  - `created_by`: Object (nullable) - User who created the dashboard (`email`, `full_name`)
+  - `shared_with_users`: Array - Users who have access when sharing is restricted
+  - `entity_type`: String - Type of entity (`"section"`, `"main"`, `"gov"`, etc.)
+  - `entity_id`: String - ID of the entity
+  - `entity_info`: Object (nullable) - Basic entity information
   - `created_at`: String - ISO 8601 datetime
   - `updated_at`: String - ISO 8601 datetime
 
@@ -251,7 +245,7 @@ List all dashboards with pagination, filtering, and search capabilities. Returns
 
 **Permission:** `superset_integration.dashboard.write_dashboard` with `EMPLOYEE` access context
 
-Create a new Dashboard with a section placement. The system will automatically enable embedding in Superset and fetch dashboard details if `superset_dashboard_id_en` is provided.
+Create a new Dashboard with a section placement and one or more provider configurations (e.g. Flourish script embeds, Superset token embeds).
 
 **Request Body:**
 
@@ -261,10 +255,26 @@ Create a new Dashboard with a section placement. The system will automatically e
   "name_ar": "لوحة معلومات السكان",
   "description_en": "Dashboard showing population statistics",
   "description_ar": "لوحة معلومات تعرض إحصائيات السكان",
-  "superset_dashboard_id_en": "123",
-  "superset_dashboard_id_ar": null,
   "entity_id": "01JDQKSECTION0000000001",
-  "shared_with_users": []
+  "shared_with_users": [],
+  "providers": [
+    {
+      "provider": "flourish",
+      "language": "en",
+      "embed_type": "script",
+      "embed_payload": {
+        "html": "<div class='flourish-embed flourish-chart' data-src='visualisation/123'></div><script src='https://public.flourish.studio/resources/embed.js'></script>"
+      }
+    },
+    {
+      "provider": "flourish",
+      "language": "ar",
+      "embed_type": "script",
+      "embed_payload": {
+        "html": "<div class='flourish-embed flourish-chart' data-src='visualisation/456'></div><script src='https://public.flourish.studio/resources/embed.js'></script>"
+      }
+    }
+  ]
 }
 ```
 
@@ -287,89 +297,46 @@ Create a new Dashboard with a section placement. The system will automatically e
 
   - Optional
   - Maximum length: 255 characters
-  - If not provided and `superset_dashboard_id_en` is provided, will be auto-filled from Superset dashboard title
-  - Error codes:
-    - `max_length`: "Ensure this field has no more than 255 characters."
 
 - `name_ar` (String)
 
   - Optional
   - Maximum length: 255 characters
-  - If not provided and `superset_dashboard_id_en` is provided, will default to `name_en`
-  - Error codes:
-    - `max_length`: "Ensure this field has no more than 255 characters."
 
 - `description_en` (String)
 
   - Optional
-  - Maximum length: 1000 characters
-  - Error codes:
-    - `max_length`: "Ensure this field has no more than 1000 characters."
 
 - `description_ar` (String)
 
   - Optional
-  - Maximum length: 1000 characters
-  - Error codes:
-    - `max_length`: "Ensure this field has no more than 1000 characters."
-
-- `superset_dashboard_id_en` (String, required)
-
-  - Required
-  - Must be a valid integer (Superset dashboard ID)
-  - Dashboard must exist in Superset
-  - Must be unique among published dashboards (no other published dashboard can use the same `superset_dashboard_id_en`)
-  - The system will:
-    - Validate the dashboard exists in Superset
-    - Enable embedding and generate `embed_uuid`
-  - Error codes:
-    - `required`: "This field is required."
-    - `invalid`: "Dashboard ID must be a valid integer." or "Dashboard not found in Superset" or "Another published dashboard already uses this Superset dashboard ID."
-
-- `superset_dashboard_id_ar` (String, optional)
-
-  - Optional
-  - Must be a valid integer (Superset dashboard ID) if provided
-  - Dashboard must exist in Superset
-  - Must be unique among published dashboards (no other published dashboard can use the same `superset_dashboard_id_ar`)
-  - Error codes:
-    - `invalid`: "Dashboard ID must be a valid integer." or "Dashboard not found in Superset" or "Another published dashboard already uses this Superset dashboard ID."
-    - Auto-fill `name_en` and `name_ar` if not provided
-  - Error codes:
-    - `invalid`: "Dashboard ID must be a valid integer." or "Dashboard not found in Superset" or "Another published dashboard already uses this Superset dashboard ID."
 
 - `shared_with_users` (Array)
-  - Optional
-  - Array of user IDs (strings)
-  - Users who will have access to this dashboard when sharing is restricted
-  - Mutually exclusive with `entity_id` placement (cannot have both entity placement and user sharing)
-  - Error codes:
-    - `invalid`: "Invalid user ID" (if user doesn't exist)
 
-#### Business Rules:
+  - Optional - array of user IDs (strings)
 
-1. **Entity Validation**:
+- `providers` (Array)
 
-   - `entity_id` must be a ContentNode with type `"section"`
-   - The section must be published (`is_published=True`)
-   - Each section can have only one dashboard (one-to-one relationship enforced)
+  - Optional - list of provider config objects (see below)
+  - Each item must have:
+    - `provider` (String, required): One of `"superset"`, `"flourish"`, `"metabase"`, `"power_bi"`
+    - `language` (String, required): Language code: `"en"`, `"ar"`, or `"multi"`
+    - `embed_type` (String, required): One of `"script"`, `"iframe"`, `"token"`
+    - `external_id` (String, optional): Provider-specific external ID (required for Superset: integer dashboard ID)
+    - `embed_payload` (Object, optional): Provider-specific payload
 
-2. **Superset Integration**:
+#### Provider-Specific Validation:
 
-   - If `superset_dashboard_id_en` is provided:
-     - System validates the dashboard exists in Superset
-     - System enables embedding and generates `embed_uuid`
-     - System auto-fills `name_en` from Superset dashboard title if not provided
-     - System auto-fills `name_ar` from `name_en` if not provided
+**Flourish (`provider: "flourish"`):**
+- `embed_payload.html` is **required** and must be non-empty
+- `embed_payload.html` must not exceed 10,000 characters
+- Any `<script src="...">` in the HTML must load from an approved Flourish domain: `public.flourish.studio`, `cdn.flourish.studio`, or `flo.uri.sh`
+- Scripts from unknown domains are rejected with error code `invalid`
 
-3. **Published Uniqueness**:
-   - No two published dashboards can have the same `superset_dashboard_id_en` or `superset_dashboard_id_ar`
-   - This check is performed during creation and update
-
-4. **User Sharing**:
-   - `shared_with_users` allows restricting dashboard access to specific users
-   - When `shared_with_users` is set, the dashboard is not placed on a section
-   - Mutually exclusive with `entity_id` placement
+**Superset (`provider: "superset"`):**
+- `external_id` is **required** and must be a valid integer (Superset dashboard ID)
+- The system validates the dashboard exists in Superset
+- The system calls Superset to enable embedding and stores the resulting `embed_uuid` in `embed_payload`
 
 **Response (201 Created):**
 
@@ -382,16 +349,25 @@ Create a new Dashboard with a section placement. The system will automatically e
     "name_ar": "لوحة معلومات السكان",
     "description_en": "Dashboard showing population statistics",
     "description_ar": "لوحة معلومات تعرض إحصائيات السكان",
-    "superset_dashboard_id_en": "123",
-  "superset_dashboard_id_ar": null,
-    "embed_uuid_en": "abc123-def456-ghi789",
-    "embed_uuid_ar": "abc123-def456-ghi789",
+    "providers": [
+      {
+        "id": "01JDQKPROV0000000001",
+        "provider": "flourish",
+        "language": "en",
+        "embed_type": "script",
+        "external_id": null,
+        "embed_payload": {
+          "html": "<div class='flourish-embed'...></div><script ...></script>"
+        },
+        "is_active": true,
+        "created_at": "2024-01-01T00:00:00Z",
+        "updated_at": "2024-01-01T00:00:00Z"
+      }
+    ],
     "status": "draft",
     "created_by": {
-      "id": "user123",
-      "username": "john.doe",
-      "first_name": "John",
-      "last_name": "Doe"
+      "email": "john.doe@example.com",
+      "full_name": "John Doe"
     },
     "shared_with_users": [],
     "entity_type": "section",
@@ -402,6 +378,8 @@ Create a new Dashboard with a section placement. The system will automatically e
       "name_en": "Demographics",
       "name_ar": "التركيبة السكانية"
     },
+    "version_number": 1,
+    "is_archived": false,
     "created_at": "2024-01-01T00:00:00Z",
     "updated_at": "2024-01-01T00:00:00Z"
   }
@@ -410,7 +388,7 @@ Create a new Dashboard with a section placement. The system will automatically e
 
 **Error Responses:**
 
-#### 400 Bad Request - Validation Error:
+#### 400 Bad Request - Missing entity_id:
 
 ```json
 {
@@ -428,7 +406,7 @@ Create a new Dashboard with a section placement. The system will automatically e
 }
 ```
 
-#### 400 Bad Request - Invalid Section:
+#### 400 Bad Request - Invalid Flourish script host:
 
 ```json
 {
@@ -437,16 +415,16 @@ Create a new Dashboard with a section placement. The system will automatically e
     "type": "validation_error",
     "errors": [
       {
-        "attr": "entity_id",
+        "attr": "embed_payload",
         "code": "invalid",
-        "detail": "ContentNode with id '01JDQKSECTION0000000001' is not a section"
+        "detail": "Script src 'https://evil.example.com/inject.js' is not from an approved Flourish domain. Allowed domains: cdn.flourish.studio, flo.uri.sh, public.flourish.studio."
       }
     ]
   }
 }
 ```
 
-#### 400 Bad Request - Unpublished Section:
+#### 400 Bad Request - Invalid Superset external_id:
 
 ```json
 {
@@ -455,16 +433,16 @@ Create a new Dashboard with a section placement. The system will automatically e
     "type": "validation_error",
     "errors": [
       {
-        "attr": "entity_id",
+        "attr": "external_id",
         "code": "invalid",
-        "detail": "Cannot create a dashboard under an unpublished section. The section must be published first."
+        "detail": "Dashboard not found in Superset (ID: 999)."
       }
     ]
   }
 }
 ```
 
-#### 400 Bad Request - Section Already Has Dashboard:
+#### 400 Bad Request - Unsupported provider:
 
 ```json
 {
@@ -473,86 +451,85 @@ Create a new Dashboard with a section placement. The system will automatically e
     "type": "validation_error",
     "errors": [
       {
-        "attr": "entity_id",
-        "code": "invalid",
-        "detail": "This section already has a dashboard. Each section can only have one dashboard."
+        "attr": "provider",
+        "code": "invalid_choice",
+        "detail": "\"unknown_bi\" is not a valid choice."
       }
     ]
   }
 }
 ```
 
-#### 400 Bad Request - Duplicate Published Dashboard ID:
-
-```json
-{
-  "success": false,
-  "error": {
-    "type": "validation_error",
-    "errors": [
-      {
-        "attr": "superset_dashboard_id_en",
-        "code": "invalid",
-        "detail": "Another published dashboard already uses this Superset dashboard ID."
-      }
-    ]
-  }
-}
-```
-
-#### 401 Unauthorized - Missing or invalid authentication:
+#### 401 Unauthorized:
 
 ```json
 {
   "success": false,
   "error": {
     "type": "client_error",
-    "errors": [
-      {
-        "attr": null,
-        "code": "authentication_failed",
-        "detail": "Authentication credentials were not provided."
-      }
-    ]
+    "errors": [{ "attr": null, "code": "authentication_failed", "detail": "Authentication credentials were not provided." }]
   }
 }
 ```
 
-#### 403 Forbidden - Missing permission:
+#### 403 Forbidden:
 
 ```json
 {
   "success": false,
   "error": {
     "type": "client_error",
-    "errors": [
-      {
-        "attr": null,
-        "code": "permission_denied",
-        "detail": "You do not have permission to perform this action."
-      }
-    ]
+    "errors": [{ "attr": null, "code": "permission_denied", "detail": "You do not have permission to perform this action." }]
   }
 }
 ```
 
-#### 500 Internal Server Error - Superset API failure:
+#### 500 Internal Server Error - Provider API failure:
 
 ```json
 {
   "success": false,
   "error": {
     "type": "server_error",
-    "errors": [
-      {
-        "attr": null,
-        "code": "server_error",
-        "detail": "Failed to publish dashboard: <error_message>"
-      }
-    ]
+    "errors": [{ "attr": null, "code": "server_error", "detail": "Failed to create dashboard: <error_message>" }]
   }
 }
 ```
+
+---
+
+## Provider Config Object
+
+The `providers` array in every dashboard response contains zero or more **active** provider config objects with the following shape:
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | String (ULID) | Unique identifier for this config row |
+| `provider` | String | Provider name: `"superset"`, `"flourish"`, `"metabase"`, `"power_bi"` |
+| `language` | String | Language scope: `"en"`, `"ar"`, or `"multi"` |
+| `embed_type` | String | Embed mechanism: `"script"`, `"iframe"`, or `"token"` |
+| `external_id` | String (nullable) | Provider-specific external identifier (e.g. Superset integer dashboard ID) |
+| `embed_payload` | Object | Provider-specific embed data (see below) |
+| `is_active` | Boolean | Always `true` in list/detail responses (inactive configs are excluded) |
+| `created_at` | String | ISO 8601 datetime |
+| `updated_at` | String | ISO 8601 datetime |
+
+### embed_payload shapes by provider
+
+**Flourish (`embed_type: "script"`):**
+```json
+{
+  "html": "<div class='flourish-embed flourish-chart' data-src='visualisation/123'></div><script src='https://public.flourish.studio/resources/embed.js'></script>"
+}
+```
+
+**Superset (`embed_type: "token"`):**
+```json
+{
+  "embed_uuid": "abc123-def456-ghi789"
+}
+```
+Use this `embed_uuid` with the `/embed-token/` endpoint to generate a Superset guest token.
 
 ---
 
@@ -562,90 +539,40 @@ Create a new Dashboard with a section placement. The system will automatically e
 
 ```javascript
 fetch("/api/v1/superset/admin/dashboards/?limit=10&offset=0", {
-  headers: {
-    Authorization: "Bearer <access_token>",
-  },
+  headers: { Authorization: "Bearer <access_token>" },
 })
-  .then((response) => response.json())
+  .then((r) => r.json())
   .then((data) => {
     console.log("Dashboards:", data.data.results);
     console.log("Total:", data.data.count);
   });
 ```
 
-### 2. Filter by Section
-
-```javascript
-const sectionId = "01JDQKSECTION0000000001";
-fetch(`/api/v1/superset/admin/dashboards/?section_id=${sectionId}`, {
-  headers: {
-    Authorization: "Bearer <access_token>",
-  },
-})
-  .then((response) => response.json())
-  .then((data) => {
-    console.log("Section dashboards:", data.data.results);
-  });
-```
-
-### 3. Filter by Workflow Status
-
-```javascript
-fetch("/api/v1/superset/admin/dashboards/?workflow_status=draft", {
-  headers: {
-    Authorization: "Bearer <access_token>",
-  },
-})
-  .then((response) => response.json())
-  .then((data) => {
-    console.log("Draft dashboards:", data.data.results);
-  });
-```
-
-### 4. Filter by Shared User
-
-```javascript
-const userId = "user123";
-fetch(`/api/v1/superset/admin/dashboards/?shared_with_user_id=${userId}`, {
-  headers: {
-    Authorization: "Bearer <access_token>",
-  },
-})
-  .then((response) => response.json())
-  .then((data) => {
-    console.log("Shared dashboards:", data.data.results);
-  });
-```
-
-### 5. Combined Filters
-
-```javascript
-fetch(
-  "/api/v1/superset/admin/dashboards/?section_id=01JDQKSECTION0000000001&workflow_status=draft&limit=20&offset=0",
-  {
-    headers: {
-      Authorization: "Bearer <access_token>",
-    },
-  }
-)
-  .then((response) => response.json())
-  .then((data) => {
-    console.log("Filtered dashboards:", data.data.results);
-  });
-```
-
-### 6. Create a Dashboard
+### 2. Create a Flourish Dashboard (English + Arabic)
 
 ```javascript
 const dashboardData = {
   name_en: "Population Dashboard",
   name_ar: "لوحة معلومات السكان",
-  description_en: "Dashboard showing population statistics",
-  description_ar: "لوحة معلومات تعرض إحصائيات السكان",
-  superset_dashboard_id_en: "123",
-  superset_dashboard_id_ar: null,
   entity_id: "01JDQKSECTION0000000001",
-  shared_with_users: [],
+  providers: [
+    {
+      provider: "flourish",
+      language: "en",
+      embed_type: "script",
+      embed_payload: {
+        html: "<div class='flourish-embed flourish-chart' data-src='visualisation/123'></div><script src='https://public.flourish.studio/resources/embed.js'></script>",
+      },
+    },
+    {
+      provider: "flourish",
+      language: "ar",
+      embed_type: "script",
+      embed_payload: {
+        html: "<div class='flourish-embed flourish-chart' data-src='visualisation/456'></div><script src='https://public.flourish.studio/resources/embed.js'></script>",
+      },
+    },
+  ],
 };
 
 fetch("/api/v1/superset/admin/dashboards/", {
@@ -656,24 +583,34 @@ fetch("/api/v1/superset/admin/dashboards/", {
   },
   body: JSON.stringify(dashboardData),
 })
-  .then((response) => response.json())
+  .then((r) => r.json())
   .then((data) => {
-    if (data.success) {
-      console.log("Dashboard created:", data.data);
-    } else {
-      console.error("Error:", data.error);
-    }
+    if (data.success) console.log("Dashboard created:", data.data);
+    else console.error("Error:", data.error);
   });
 ```
 
-### 7. Create Dashboard with Auto-filled Names
+### 3. Create a Superset Dashboard
 
 ```javascript
-// Only provide superset_dashboard_id_en and entity_id
-// System will auto-fill name_en and name_ar from Superset
 const dashboardData = {
-  superset_dashboard_id_en: "123",
+  name_en: "Economy Dashboard",
+  name_ar: "لوحة الاقتصاد",
   entity_id: "01JDQKSECTION0000000001",
+  providers: [
+    {
+      provider: "superset",
+      language: "en",
+      embed_type: "token",
+      external_id: "123", // Superset dashboard integer ID
+    },
+    {
+      provider: "superset",
+      language: "ar",
+      embed_type: "token",
+      external_id: "124",
+    },
+  ],
 };
 
 fetch("/api/v1/superset/admin/dashboards/", {
@@ -684,13 +621,10 @@ fetch("/api/v1/superset/admin/dashboards/", {
   },
   body: JSON.stringify(dashboardData),
 })
-  .then((response) => response.json())
+  .then((r) => r.json())
   .then((data) => {
-    if (data.success) {
-      console.log("Dashboard created with auto-filled names:", data.data);
-    } else {
-      console.error("Error:", data.error);
-    }
+    if (data.success) console.log("Dashboard created:", data.data);
+    else console.error("Error:", data.error);
   });
 ```
 
@@ -701,25 +635,10 @@ fetch("/api/v1/superset/admin/dashboards/", {
 1. All datetime fields are in ISO 8601 format (UTC)
 2. Dashboard IDs are ULIDs (Universally Unique Lexicographically Sortable Identifiers)
 3. The endpoint requires `EMPLOYEE` access context
-4. Permissions required:
-   - `superset_integration.dashboard.read_dashboard` for GET requests
-   - `superset_integration.dashboard.write_dashboard` for POST requests
-5. Response format uses limit/offset pagination
-6. Dashboard placement is restricted to sections only (`entity_type` must be `"section"`)
-7. The section must be published before a dashboard can be created on it
-8. `superset_dashboard_id_en` is required and must be unique among published dashboards
-9. `superset_dashboard_id_ar` is optional and must be unique among published dashboards if provided
-10. If `superset_dashboard_id_en` is provided, the system automatically enables embedding and generates `embed_uuid_en` / `embed_uuid_ar`
-11. `workflow_status` filter values:
-    - `published`: completed workflow
-    - `draft`: no workflow instance OR returned to submitter
-    - `submitted`: submitted and waiting to be claimed
-    - `under_review`: active or paused workflow
-    - `rejected`: cancelled workflow
-12. Dashboard visibility is controlled by `shared_with_users`:
-    - Empty `shared_with_users` means the dashboard is open to all users with read permission
-    - Non-empty `shared_with_users` restricts access to creator, shared users, and superusers
-13. All responses are wrapped by middleware:
-    - Success responses: `{success: true, data: ...}`
-    - Error responses: `{success: false, error: ...}`
-14. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
+4. Permissions: `read_dashboard` for GET, `write_dashboard` for POST
+5. `providers` array in the response shows **only active** configs (`is_active=true`)
+6. Provider configs are created and validated atomically with the dashboard in a single transaction
+7. **Flourish security**: script `src` attributes must come from an approved Flourish domain. Subdomain tricks (e.g. `public.flourish.studio.evil.com`) are rejected
+8. **Superset**: the system calls Superset's API to validate the dashboard and enable embedding; the resulting `embed_uuid` is stored in `embed_payload`
+9. Response format uses limit/offset pagination
+10. All responses are wrapped: `{success: true, data: ...}` or `{success: false, error: ...}`

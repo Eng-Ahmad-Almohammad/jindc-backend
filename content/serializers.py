@@ -31,21 +31,29 @@ def _get_published_dashboards_queryset(queryset: Any) -> Any:
 
 
 def _serialize_dashboard(dashboard: Any) -> dict:
-    """Serialize a Dashboard instance to a dictionary.
+    """Serialize a Dashboard instance to a provider-agnostic dictionary.
 
     Args:
         dashboard: Dashboard instance from superset_integration.models
 
     Returns:
-        Dictionary with dashboard fields: id, name_en, name_ar,
-        superset_dashboard_id_en, superset_dashboard_id_ar, is_published
+        Dictionary with dashboard fields: id, name_en, name_ar, providers, is_published
     """
+    configs = list(
+        dashboard.provider_configs.filter(is_active=True).values(
+            "id",
+            "provider",
+            "language",
+            "embed_type",
+            "external_id",
+            "embed_payload",
+        ),
+    )
     return {
         "id": dashboard.id,
         "name_en": dashboard.name_en,
         "name_ar": dashboard.name_ar,
-        "superset_dashboard_id_en": dashboard.superset_dashboard_id_en,
-        "superset_dashboard_id_ar": dashboard.superset_dashboard_id_ar,
+        "providers": configs,
         "is_published": dashboard.is_published,
     }
 

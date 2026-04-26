@@ -1594,13 +1594,38 @@ def _build_dashboard_payload_from_instance(
         "name_ar": instance.name_ar,
         "description_en": instance.description_en,
         "description_ar": instance.description_ar,
-        "superset_dashboard_id_en": instance.superset_dashboard_id_en,
-        "superset_dashboard_id_ar": instance.superset_dashboard_id_ar,
         "entity_id": instance.object_id,
         "shared_with_users": list(
             instance.shared_with_users.values_list("id", flat=True),
         ),
     }
+
+
+def _copy_provider_configs(source: Dashboard, target: Dashboard) -> None:
+    """Duplicate active DashboardProviderConfig rows from *source* to *target*.
+
+    Called during version creation so the new version inherits all provider
+    configs (Superset embed UUIDs, Flourish HTML snippets, etc.) from the
+    previous published version.
+    """
+    from superset_integration.models import DashboardProviderConfig
+
+    configs = source.provider_configs.filter(is_active=True)
+    DashboardProviderConfig.objects.bulk_create(
+        [
+            DashboardProviderConfig(
+                dashboard=target,
+                provider=cfg.provider,
+                language=cfg.language,
+                embed_type=cfg.embed_type,
+                external_id=cfg.external_id,
+                embed_payload=cfg.embed_payload,
+                is_active=True,
+            )
+            for cfg in configs
+        ],
+        ignore_conflicts=True,
+    )
 
 
 @transaction.atomic
@@ -1620,15 +1645,17 @@ def create_dashboard_version_for_update(
     payload = _build_dashboard_payload_from_instance(instance)
     payload.update(validated_data)
     payload.setdefault("entity_id", instance.object_id)
-    payload.setdefault("superset_dashboard_id_en", instance.superset_dashboard_id_en)
-    payload.setdefault("superset_dashboard_id_ar", instance.superset_dashboard_id_ar)
     shared_with_users = payload.get("shared_with_users")
     if isinstance(shared_with_users, list) and shared_with_users:
         first_item = shared_with_users[0]
         if hasattr(first_item, "id"):
             payload["shared_with_users"] = [
-                str(user.id) for user in shared_with_users if hasattr(user, "id")
+                str(u.id) for u in shared_with_users if hasattr(u, "id")
             ]
+
+    # Remove provider configs from payload — they are copied separately below
+    # to avoid re-running external API calls (Superset enable_embedding, etc.).
+    payload.pop("providers", None)
 
     if request is None:
 
@@ -1653,17 +1680,16 @@ def create_dashboard_version_for_update(
     new_dashboard.previous_version = instance
     new_dashboard.version_number = instance.version_number + 1
     new_dashboard.is_archived = False
-    new_dashboard.embed_uuid_en = instance.embed_uuid_en
-    new_dashboard.embed_uuid_ar = instance.embed_uuid_ar
     new_dashboard.save(
         update_fields=[
             "previous_version",
             "version_number",
             "is_archived",
-            "embed_uuid_en",
-            "embed_uuid_ar",
         ],
     )
+
+    # Copy provider configs from the previous version to the new version.
+    _copy_provider_configs(instance, new_dashboard)
 
     submit_content_to_workflow(new_dashboard, user, request=request)
 

@@ -601,7 +601,6 @@ class SupersetClient:
         params = {}
         if filters:
             params["q"] = json.dumps(filters)
-
         try:
             response = self.session.get(
                 dashboards_url,

@@ -91,7 +91,7 @@ class DashboardSearchProvider(BaseSearchProvider):
         is_published = val.lower() == "true" if isinstance(val, str) else bool(val)
         qs = self._apply_is_published_filter(qs, is_published)
         qs = self._apply_category_filter(qs, filters)
-        qs = qs.select_related("content_type")
+        qs = qs.select_related("content_type").prefetch_related("provider_configs")
         return [self._serialize_dashboard(d) for d in qs]
 
     def _apply_category_filter(
@@ -125,17 +125,24 @@ class DashboardSearchProvider(BaseSearchProvider):
         self: "DashboardSearchProvider",
         dashboard: Dashboard,
     ) -> Dict[str, Any]:
-        """Serialize a dashboard with entity information."""
+        """Serialize a dashboard with entity information and provider configs."""
         entity = getattr(dashboard, "entity", None)
+        configs = list(
+            dashboard.provider_configs.filter(is_active=True).values(
+                "id",
+                "provider",
+                "language",
+                "embed_type",
+                "external_id",
+                "embed_payload",
+            ),
+        )
         return {
             "id": dashboard.id,
             "type": "dashboard",
             "title_en": dashboard.name_en,
             "title_ar": dashboard.name_ar,
-            "superset_dashboard_id_en": dashboard.superset_dashboard_id_en,
-            "superset_dashboard_id_ar": dashboard.superset_dashboard_id_ar,
-            "embed_uuid_en": dashboard.embed_uuid_en,
-            "embed_uuid_ar": dashboard.embed_uuid_ar,
+            "providers": configs,
             "is_published": dashboard.is_published,
             "parent": self._serialize_entity(entity),
             "rank": getattr(dashboard, "total_rank", 0.0),
@@ -265,7 +272,7 @@ class DashboardSearchProvider(BaseSearchProvider):
         qs = self._apply_is_published_filter(qs, is_published)
 
         qs = self._apply_category_filter(qs, filters)
-        qs = qs.select_related("content_type")
+        qs = qs.select_related("content_type").prefetch_related("provider_configs")
         return qs.order_by("-total_rank")[:limit]
 
     # -------------------------------------------------------
@@ -288,7 +295,7 @@ class DashboardSearchProvider(BaseSearchProvider):
         qs = self._apply_is_published_filter(qs, is_published)
 
         qs = self._apply_category_filter(qs, filters)
-        qs = qs.select_related("content_type")
+        qs = qs.select_related("content_type").prefetch_related("provider_configs")
         return qs.order_by("-updated_at")[:limit]
 
     # -------------------------------------------------------
