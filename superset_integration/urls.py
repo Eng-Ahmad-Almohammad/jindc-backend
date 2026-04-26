@@ -9,6 +9,7 @@ from .views import (
     AvailableSectionsView,
     DashboardAdminListCreateView,
     DashboardAdminRetrieveUpdateDestroyView,
+    DashboardEmbedView,
     DashboardPublicDetailView,
     DashboardPublicListView,
     DashboardSubmitToWorkflowView,
@@ -109,6 +110,11 @@ urlpatterns = [
         "dashboards/<str:dashboard_id>/embed-token/",
         EmbedTokenView.as_view(),
         name="embed_token",
+    ),
+    path(
+        "dashboards/<str:dashboard_id>/embed/",
+        DashboardEmbedView.as_view(),
+        name="dashboard-embed",
     ),
     path(
         "dashboards/<str:id>/",

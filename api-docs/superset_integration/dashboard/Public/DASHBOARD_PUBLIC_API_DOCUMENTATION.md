@@ -2,6 +2,10 @@
 
 This document describes the public Dashboard endpoints and their validation rules. Use this as a reference for frontend validation implementation.
 
+> **Breaking change (Multi-BI refactor):** The `superset_dashboard_id_en`, `superset_dashboard_id_ar`, `embed_uuid_en`, and `embed_uuid_ar` fields have been **removed** from all response bodies. They are replaced by the `providers` array, which supports multiple BI providers (Superset, Flourish, Metabase, Power BI).
+>
+> A new dedicated endpoint `/dashboards/<id>/embed/` has been added that returns all active provider configs for a specific dashboard, allowing the frontend to render the correct embed for each provider and language.
+
 ## Base URL
 
 All endpoints are under `/api/v1/superset/` (exact base path may vary based on your Django URL configuration).
@@ -37,15 +41,13 @@ All API responses are wrapped by middleware in the following format:
 }
 ```
 
-The error format follows DRF Standardized Errors handler structure.
-
 ---
 
 ## Authentication Overview
 
-**This is a public endpoint - no authentication required.**
+**These are public endpoints — no authentication required.**
 
-All endpoints use `AllowAny` permission, meaning they can be accessed without authentication tokens. Only published dashboards with embed UUIDs are returned. Dashboards shared with specific users are excluded from public endpoints.
+All endpoints use `AllowAny` permission. Only published dashboards that have at least one active provider config and are not restricted to specific users are returned.
 
 ---
 
@@ -59,85 +61,22 @@ All endpoints use `AllowAny` permission, meaning they can be accessed without au
 
 **Permission:** None (public access)
 
-List all published dashboards. Returns only the latest published versions of dashboards that have embed UUIDs and are not restricted to specific users.
+List all published dashboards. Returns only the latest published versions of dashboards that have at least one active provider config and are not restricted to specific users.
 
 **Query Parameters:**
 
-#### Pagination Parameters:
-
-- `limit` (Integer)
-
-  - Maximum number of results to return
-  - Default: `20`
-  - Must be positive integer (> 0)
-  - If invalid or missing, defaults to 20
-
-- `offset` (Integer)
-  - Number of results to skip before starting to return results
-  - Default: `0`
-  - Must be non-negative integer (>= 0)
-  - If invalid or missing, defaults to 0
-
-#### Filter Parameters:
-
-- `node` (String)
-
-  - Filter dashboards by section ContentNode ID
-  - Optional
-  - Must be a valid ContentNode ID with type `"section"`
-  - Returns dashboards placed on the specified section
-  - No error codes (optional field)
-
-- `user` (String)
-  - Filter dashboards by creator user ID
-  - Optional
-  - Must be a valid user ID
-  - Returns dashboards created by the specified user
-  - No error codes (optional field)
-
-**Validation Rules:**
-
-#### Query Parameter Validation:
-
-1. **Pagination Validation**:
-
-   - `limit`: Must be positive integer. Invalid values default to 20
-   - `offset`: Must be non-negative integer. Invalid values default to 0
-
-2. **Filter Validation**:
-   - `node`: Must be a valid ContentNode ID with type `"section"` (if provided)
-   - `user`: Must be a valid user ID (if provided)
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `limit` | Integer | No | 20 | Max results to return |
+| `offset` | Integer | No | 0 | Results to skip |
+| `node` | String | No | — | Filter by section ContentNode ID |
+| `user` | String | No | — | Filter by creator user ID |
 
 #### Business Rules:
 
-1. **Published Dashboards Only**:
-
-   - Only returns dashboards that are published (workflow status=`completed`)
-   - Uses `get_latest_published_versions` to filter for latest published versions
-   - Excludes archived versions
-
-2. **Embed UUID Requirement**:
-
-   - Only returns dashboards that have a non-empty `embed_uuid`
-   - Dashboards without embed UUIDs cannot be embedded and are excluded
-
-3. **Public Access Only**:
-
-   - Only returns dashboards that are not restricted to specific users
-   - Excludes dashboards where `shared_with_users` is not empty
-   - Public dashboards are accessible to everyone
-
-4. **Section Filtering**:
-   - `node`: Filters dashboards by the section ContentNode they are placed on
-   - Only returns dashboards where `content_type` is ContentNode and `object_id` matches the section ID
-
-5. **User Filtering**:
-   - `user`: Filters dashboards by the creator (`created_by`)
-   - Useful for finding dashboards created by a specific user
-
-6. **Pagination**:
-   - Uses limit/offset pagination
-   - Response includes `count`, `next`, `previous`, and `results`
+1. **Published Dashboards Only**: workflow status=`completed`, latest version only
+2. **Active Provider Requirement**: Only dashboards with at least one `is_active=True` provider config are returned (replaces the old `embed_uuid` requirement)
+3. **Public Access Only**: Excludes dashboards where `shared_with_users` is not empty
 
 **Response (200 OK):**
 
@@ -155,16 +94,25 @@ List all published dashboards. Returns only the latest published versions of das
         "name_ar": "لوحة معلومات السكان",
         "description_en": "Dashboard showing population statistics",
         "description_ar": "لوحة معلومات تعرض إحصائيات السكان",
-        "superset_dashboard_id_en": "123",
-        "superset_dashboard_id_ar": null,
-        "embed_uuid_en": "abc123-def456-ghi789",
-        "embed_uuid_ar": "abc123-def456-ghi789",
+        "providers": [
+          {
+            "id": "01JDQKPROV0000000001",
+            "provider": "flourish",
+            "language": "en",
+            "embed_type": "script",
+            "external_id": null,
+            "embed_payload": {
+              "html": "<div class='flourish-embed flourish-chart' data-src='visualisation/123'></div><script src='https://public.flourish.studio/resources/embed.js'></script>"
+            },
+            "is_active": true,
+            "created_at": "2024-01-01T00:00:00Z",
+            "updated_at": "2024-01-01T00:00:00Z"
+          }
+        ],
         "status": "completed",
         "created_by": {
-          "id": "user123",
-          "username": "john.doe",
-          "first_name": "John",
-          "last_name": "Doe"
+          "email": "john.doe@example.com",
+          "full_name": "John Doe"
         },
         "shared_with_users": [],
         "entity_type": "section",
@@ -183,62 +131,6 @@ List all published dashboards. Returns only the latest published versions of das
 }
 ```
 
-**Field Descriptions:**
-
-- `count`: Integer - Total number of dashboards matching the filters
-- `next`: String (nullable) - URL to the next page of results, or `null` if no next page
-- `previous`: String (nullable) - URL to the previous page of results, or `null` if no previous page
-- `results`: Array - List of dashboard objects
-  - `id`: String (ULID) - Unique identifier for the dashboard
-  - `name_en`: String - Dashboard name in English
-  - `name_ar`: String - Dashboard name in Arabic
-  - `description_en`: String (nullable) - Dashboard description in English
-  - `description_ar`: String (nullable) - Dashboard description in Arabic
-  - `superset_dashboard_id_en`: String - ID of the Superset dashboard (English)
-  - `superset_dashboard_id_ar`: String (nullable) - ID of the Superset dashboard (Arabic, optional)
-  - `embed_uuid_en`: String (nullable) - Superset embed UUID for embedding the dashboard
-  - `embed_uuid_ar`: String (nullable) - Superset embed UUID for embedding the dashboard
-  - `status`: String - Dashboard workflow status (always `"completed"` for published dashboards)
-  - `created_by`: Object (nullable) - User who created the dashboard
-    - `id`: String - User ID
-    - `username`: String - Username
-    - `first_name`: String - First name
-    - `last_name`: String - Last name
-  - `shared_with_users`: Array - Always empty array for public dashboards (shared dashboards are excluded)
-  - `entity_type`: String - Type of entity this dashboard belongs to: `"section"` (only sections are supported)
-  - `entity_id`: String - ID of the entity (section ContentNode ID)
-  - `entity_info`: Object (nullable) - Additional information about the entity
-    - `id`: String - Entity ID
-    - `type`: String - Entity type (e.g., `"section"`)
-    - `name_en`: String - Entity name in English
-    - `name_ar`: String - Entity name in Arabic
-  - `created_at`: String - ISO 8601 datetime
-  - `updated_at`: String - ISO 8601 datetime
-
-**Error Responses:**
-
-#### 401 Unauthorized - Not applicable (public endpoint):
-
-This endpoint does not require authentication, so 401 errors should not occur.
-
-#### 500 Internal Server Error - Server error:
-
-```json
-{
-  "success": false,
-  "error": {
-    "type": "server_error",
-    "errors": [
-      {
-        "attr": null,
-        "code": "server_error",
-        "detail": "An error occurred while processing the request."
-      }
-    ]
-  }
-}
-```
-
 ---
 
 ### 2. Retrieve Dashboard
@@ -249,56 +141,15 @@ This endpoint does not require authentication, so 401 errors should not occur.
 
 **Permission:** None (public access)
 
-Retrieve a specific published dashboard by its ID. Returns only published dashboards with embed UUIDs.
+Retrieve a specific published dashboard by its ID, including all active provider configs.
 
 **Path Parameters:**
 
-- `id` (String, required)
-  - Dashboard ID (ULID format)
-  - Must be a valid Dashboard ID that exists in the system and is published
-  - Error codes:
-    - `not_found`: "Not found." (404)
+- `id` (String, required) — Dashboard ID (ULID format)
 
 **Response (200 OK):**
 
-```json
-{
-  "success": true,
-  "data": {
-    "id": "01JDQKDASH00000000001",
-    "name_en": "Population Dashboard",
-    "name_ar": "لوحة معلومات السكان",
-    "description_en": "Dashboard showing population statistics",
-    "description_ar": "لوحة معلومات تعرض إحصائيات السكان",
-    "superset_dashboard_id_en": "123",
-    "superset_dashboard_id_ar": "123",
-    "embed_uuid_en": "abc123-def456-ghi789",
-    "embed_uuid_ar": "abc123-def456-ghi789",
-    "status": "completed",
-    "created_by": {
-      "id": "user123",
-      "username": "john.doe",
-      "first_name": "John",
-      "last_name": "Doe"
-    },
-    "shared_with_users": [],
-    "entity_type": "section",
-    "entity_id": "01JDQKSECTION0000000001",
-    "entity_info": {
-      "id": "01JDQKSECTION0000000001",
-      "type": "section",
-      "name_en": "Demographics",
-      "name_ar": "التركيبة السكانية"
-    },
-    "created_at": "2024-01-01T00:00:00Z",
-    "updated_at": "2024-01-01T00:00:00Z"
-  }
-}
-```
-
-**Field Descriptions:**
-
-Same as the list endpoint. See [List Dashboards](#1-list-dashboards) for details.
+Same shape as a single item in the list response above.
 
 **Error Responses:**
 
@@ -309,13 +160,7 @@ Same as the list endpoint. See [List Dashboards](#1-list-dashboards) for details
   "success": false,
   "error": {
     "type": "client_error",
-    "errors": [
-      {
-        "attr": null,
-        "code": "not_found",
-        "detail": "Not found."
-      }
-    ]
+    "errors": [{ "attr": null, "code": "not_found", "detail": "Not found." }]
   }
 }
 ```
@@ -323,12 +168,95 @@ Same as the list endpoint. See [List Dashboards](#1-list-dashboards) for details
 This error occurs when:
 - The dashboard ID does not exist
 - The dashboard is not published (workflow status is not `completed`)
-- The dashboard does not have an embed UUID
-- The dashboard is restricted to specific users (`shared_with_users` is not empty)
+- The dashboard has no active provider configs
+- The dashboard is restricted to specific users
 
 ---
 
-### 3. Get Embed Token
+### 3. Get Dashboard Embed Configs
+
+**GET** `/dashboards/<dashboard_id>/embed/`
+
+**Authentication:** Not required (public endpoint)
+
+**Permission:** None (public access)
+
+Returns **all active provider configs** for a given published dashboard. The frontend uses this response to decide which embed to render for each provider and language combination.
+
+**Path Parameters:**
+
+- `dashboard_id` (String, required) — Dashboard ID (ULID format)
+
+**Response (200 OK):**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "01JDQKPROV0000000001",
+      "provider": "flourish",
+      "language": "en",
+      "embed_type": "script",
+      "external_id": null,
+      "embed_payload": {
+        "html": "<div class='flourish-embed flourish-chart' data-src='visualisation/123'></div><script src='https://public.flourish.studio/resources/embed.js'></script>"
+      },
+      "is_active": true,
+      "created_at": "2024-01-01T00:00:00Z",
+      "updated_at": "2024-01-01T00:00:00Z"
+    },
+    {
+      "id": "01JDQKPROV0000000002",
+      "provider": "superset",
+      "language": "en",
+      "embed_type": "token",
+      "external_id": "123",
+      "embed_payload": {
+        "embed_uuid": "abc123-def456-ghi789"
+      },
+      "is_active": true,
+      "created_at": "2024-01-01T00:00:00Z",
+      "updated_at": "2024-01-01T00:00:00Z"
+    }
+  ]
+}
+```
+
+**Field Descriptions:**
+
+- `provider`: `"superset"` | `"flourish"` | `"metabase"` | `"power_bi"`
+- `language`: `"en"` | `"ar"` | `"multi"`
+- `embed_type`: `"script"` | `"iframe"` | `"token"`
+- `external_id`: Provider-specific external ID (e.g. Superset integer dashboard ID); `null` for Flourish
+- `embed_payload`: Provider-specific data — see shapes below
+
+**embed_payload shapes:**
+
+| Provider | embed_type | Shape |
+|---|---|---|
+| `flourish` | `script` | `{ "html": "<div ...>...</div><script ...></script>" }` |
+| `superset` | `token` | `{ "embed_uuid": "abc123-def456-ghi789" }` — use with `/embed-token/` endpoint |
+| `metabase` | `iframe` | `{ "embed_url": "https://metabase.example.com/embed/...", "token": "..." }` |
+| `power_bi` | `iframe` | `{ "embed_url": "https://app.powerbi.com/reportEmbed?...", "token": "..." }` |
+
+**Error Responses:**
+
+#### 404 Not Found:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "client_error",
+    "errors": [{ "attr": null, "code": "not_found", "detail": "Not found." }]
+  }
+}
+```
+
+---
+
+### 4. Get Embed Token (Superset only)
 
 **GET** `/dashboards/<dashboard_id>/embed-token/`
 
@@ -336,15 +264,15 @@ This error occurs when:
 
 **Permission:** None (public access)
 
-Generate an embed token for a published dashboard. This token is required to embed the dashboard in an iframe or external application. The token can be used by both authenticated and anonymous users.
+Generate a Superset guest token for embedding a Superset dashboard. This endpoint is **Superset-specific** — for other providers (Flourish, Metabase, Power BI) use the `/embed/` endpoint instead.
+
+**Query Parameters:**
+
+- `language` (String, optional): `"en"` or `"ar"`. Selects which Superset provider config to use. Defaults to `"en"` if not provided.
 
 **Path Parameters:**
 
-- `dashboard_id` (String, required)
-  - Dashboard ID (ULID format)
-  - Must be a valid Dashboard ID that exists in the system and is published
-  - Error codes:
-    - `not_found`: "Not found." (404)
+- `dashboard_id` (String, required) — Dashboard ID (ULID format)
 
 **Response (200 OK):**
 
@@ -361,36 +289,19 @@ Generate an embed token for a published dashboard. This token is required to emb
 
 **Field Descriptions:**
 
-- `token`: String - JWT token for embedding the dashboard in Superset
-- `expires_at`: String - ISO 8601 datetime when the token expires
-- `dashboard_id`: String (ULID) - Dashboard ID for reference
+- `token`: JWT guest token for Superset embedding
+- `expires_at`: ISO 8601 datetime when the token expires
+- `dashboard_id`: ULID of the dashboard
 
 **Business Rules:**
 
-1. **Published Dashboard Only**:
-   - Only works for published dashboards (workflow status=`completed`)
-   - Uses `get_latest_published_versions` to ensure latest published version
-
-2. **Embed UUID Requirement**:
-   - Dashboard must have a non-empty `embed_uuid`
-   - Returns 400 Bad Request if embed UUID is missing
-
-3. **Public Access Only**:
-   - Only works for dashboards that are not restricted to specific users
-   - Excludes dashboards where `shared_with_users` is not empty
-
-4. **User Information**:
-   - For authenticated users: Uses actual user information (`username`, `user_id`)
-   - For anonymous users: Uses guest information (`username: "guest"`, `user_id: "guest"`)
-
-5. **Token Generation**:
-   - Token is generated by Superset API using `generate_guest_token`
-   - Token includes permissions to access the specific dashboard
-   - Token has an expiration time
+1. Only works for dashboards with an active Superset provider config (`provider="superset"`) for the requested language
+2. The system generates the guest token via the Superset API using the `embed_uuid` stored in the provider config's `embed_payload`
+3. For Flourish/Metabase/Power BI dashboards, do not call this endpoint — use the `/embed/` endpoint instead
 
 **Error Responses:**
 
-#### 400 Bad Request - Missing embed UUID:
+#### 400 Bad Request - No Superset provider config found:
 
 ```json
 {
@@ -401,27 +312,21 @@ Generate an embed token for a published dashboard. This token is required to emb
       {
         "attr": null,
         "code": "invalid",
-        "detail": "Dashboard does not have embed UUID. Please enable embedding first."
+        "detail": "No active Superset provider config found for this dashboard and language."
       }
     ]
   }
 }
 ```
 
-#### 404 Not Found - Dashboard does not exist or is not published:
+#### 404 Not Found - Dashboard not found or not published:
 
 ```json
 {
   "success": false,
   "error": {
     "type": "client_error",
-    "errors": [
-      {
-        "attr": null,
-        "code": "not_found",
-        "detail": "Not found."
-      }
-    ]
+    "errors": [{ "attr": null, "code": "not_found", "detail": "Not found." }]
   }
 }
 ```
@@ -433,13 +338,7 @@ Generate an embed token for a published dashboard. This token is required to emb
   "success": false,
   "error": {
     "type": "server_error",
-    "errors": [
-      {
-        "attr": null,
-        "code": "server_error",
-        "detail": "Failed to generate embed token: <error_message>"
-      }
-    ]
+    "errors": [{ "attr": null, "code": "server_error", "detail": "Failed to generate embed token: <error_message>" }]
   }
 }
 ```
@@ -451,146 +350,109 @@ Generate an embed token for a published dashboard. This token is required to emb
 ### 1. List All Published Dashboards
 
 ```javascript
-fetch("/api/v1/superset/dashboards/", {
-  method: "GET",
-})
-  .then((response) => response.json())
+fetch("/api/v1/superset/dashboards/")
+  .then((r) => r.json())
   .then((data) => {
     console.log("Dashboards:", data.data.results);
     console.log("Total:", data.data.count);
   });
 ```
 
-### 2. List Dashboards with Pagination
+### 2. Retrieve a Specific Dashboard
 
 ```javascript
-fetch("/api/v1/superset/dashboards/?limit=10&offset=0", {
-  method: "GET",
-})
-  .then((response) => response.json())
-  .then((data) => {
-    console.log("Dashboards:", data.data.results);
-    console.log("Next page:", data.data.next);
-  });
+fetch(`/api/v1/superset/dashboards/01JDQKDASH00000000001/`)
+  .then((r) => r.json())
+  .then((data) => console.log("Dashboard:", data.data));
 ```
 
-### 3. Filter Dashboards by Section
+### 3. Render a Flourish Embed
 
 ```javascript
-const sectionId = "01JDQKSECTION0000000001";
-fetch(`/api/v1/superset/dashboards/?node=${sectionId}`, {
-  method: "GET",
-})
-  .then((response) => response.json())
-  .then((data) => {
-    console.log("Section dashboards:", data.data.results);
-  });
-```
+async function renderFlourishDashboard(dashboardId, language = "en") {
+  const response = await fetch(`/api/v1/superset/dashboards/${dashboardId}/embed/`);
+  const { data } = await response.json();
 
-### 4. Filter Dashboards by Creator
+  // Find the Flourish script config for the requested language
+  const config = data.find(
+    (c) => c.provider === "flourish" && (c.language === language || c.language === "multi")
+  );
 
-```javascript
-const userId = "user123";
-fetch(`/api/v1/superset/dashboards/?user=${userId}`, {
-  method: "GET",
-})
-  .then((response) => response.json())
-  .then((data) => {
-    console.log("User dashboards:", data.data.results);
-  });
-```
-
-### 5. Retrieve a Specific Dashboard
-
-```javascript
-const dashboardId = "01JDQKDASH00000000001";
-fetch(`/api/v1/superset/dashboards/${dashboardId}/`, {
-  method: "GET",
-})
-  .then((response) => response.json())
-  .then((data) => {
-    console.log("Dashboard:", data.data);
-  });
-```
-
-### 6. Get Embed Token and Embed Dashboard
-
-```javascript
-const dashboardId = "01JDQKDASH00000000001";
-
-// Step 1: Get embed token
-fetch(`/api/v1/superset/dashboards/${dashboardId}/embed-token/`, {
-  method: "GET",
-})
-  .then((response) => response.json())
-  .then((data) => {
-    if (data.success) {
-      const token = data.data.token;
-      const embedUuid = data.data.dashboard_id;
-
-      // Step 2: Embed dashboard in iframe
-      const iframe = document.createElement("iframe");
-      iframe.src = `https://superset.example.com/superset/dashboard/${embedUuid}/?standalone=true&guest_token=${token}`;
-      iframe.width = "100%";
-      iframe.height = "600px";
-      document.body.appendChild(iframe);
-    }
-  });
-```
-
-### 7. Complete Dashboard Embedding Flow
-
-```javascript
-async function embedDashboard(dashboardId) {
-  try {
-    // Step 1: Get dashboard details
-    const dashboardResponse = await fetch(
-      `/api/v1/superset/dashboards/${dashboardId}/`
-    );
-    const dashboardData = await dashboardResponse.json();
-
-    if (!dashboardData.success) {
-      console.error("Dashboard not found");
-      return;
-    }
-
-    const dashboard = dashboardData.data;
-    console.log("Dashboard:", dashboard.name_en);
-
-    // Step 2: Get embed token
-    const tokenResponse = await fetch(
-      `/api/v1/superset/dashboards/${dashboardId}/embed-token/`
-    );
-    const tokenData = await tokenResponse.json();
-
-    if (!tokenData.success) {
-      console.error("Failed to get embed token");
-      return;
-    }
-
-    const token = tokenData.data.token;
-    const embedUuid = dashboard.embed_uuid;
-
-    // Step 3: Create iframe with embed URL
-    const iframe = document.createElement("iframe");
-    iframe.src = `https://superset.example.com/superset/dashboard/${embedUuid}/?standalone=true&guest_token=${token}`;
-    iframe.width = "100%";
-    iframe.height = "600px";
-    iframe.frameBorder = "0";
-    iframe.allowFullscreen = true;
-
-    // Step 4: Add iframe to page
-    const container = document.getElementById("dashboard-container");
-    container.appendChild(iframe);
-
-    console.log("Dashboard embedded successfully");
-  } catch (error) {
-    console.error("Error embedding dashboard:", error);
+  if (!config) {
+    console.warn("No Flourish embed found for language:", language);
+    return;
   }
+
+  // Inject the HTML (which contains both <div> and <script>)
+  const container = document.getElementById("dashboard-container");
+  container.innerHTML = config.embed_payload.html;
 }
 
-// Usage
-embedDashboard("01JDQKDASH00000000001");
+renderFlourishDashboard("01JDQKDASH00000000001", "en");
+```
+
+### 4. Render a Superset Embed
+
+```javascript
+async function renderSupersetDashboard(dashboardId, language = "en") {
+  // Step 1: Get embed configs
+  const embedRes = await fetch(`/api/v1/superset/dashboards/${dashboardId}/embed/`);
+  const { data: configs } = await embedRes.json();
+
+  const supersetConfig = configs.find(
+    (c) => c.provider === "superset" && c.language === language
+  );
+  if (!supersetConfig) {
+    console.warn("No Superset embed found for language:", language);
+    return;
+  }
+
+  const embedUuid = supersetConfig.embed_payload.embed_uuid;
+
+  // Step 2: Get guest token
+  const tokenRes = await fetch(
+    `/api/v1/superset/dashboards/${dashboardId}/embed-token/?language=${language}`
+  );
+  const { data: tokenData } = await tokenRes.json();
+
+  // Step 3: Create iframe
+  const iframe = document.createElement("iframe");
+  iframe.src = `https://superset.example.com/superset/dashboard/${embedUuid}/?standalone=true&guest_token=${tokenData.token}`;
+  iframe.width = "100%";
+  iframe.height = "600px";
+  document.getElementById("dashboard-container").appendChild(iframe);
+}
+
+renderSupersetDashboard("01JDQKDASH00000000001", "en");
+```
+
+### 5. Provider-Agnostic Embed Router
+
+```javascript
+async function embedDashboard(dashboardId, language = "en") {
+  const res = await fetch(`/api/v1/superset/dashboards/${dashboardId}/embed/`);
+  const { data: configs } = await res.json();
+
+  // Pick the best config for the requested language (prefer exact match, fall back to "multi")
+  const pick = (provider) =>
+    configs.find((c) => c.provider === provider && c.language === language) ||
+    configs.find((c) => c.provider === provider && c.language === "multi");
+
+  const flourishConfig = pick("flourish");
+  if (flourishConfig) {
+    document.getElementById("dashboard-container").innerHTML =
+      flourishConfig.embed_payload.html;
+    return;
+  }
+
+  const supersetConfig = pick("superset");
+  if (supersetConfig) {
+    await renderSupersetDashboard(dashboardId, language);
+    return;
+  }
+
+  console.warn("No supported embed config found for dashboard:", dashboardId);
+}
 ```
 
 ---
@@ -598,17 +460,12 @@ embedDashboard("01JDQKDASH00000000001");
 ## Notes
 
 1. All datetime fields are in ISO 8601 format (UTC)
-2. Dashboard IDs are ULIDs (Universally Unique Lexicographically Sortable Identifiers)
+2. Dashboard IDs are ULIDs
 3. **Public Access**: All endpoints are public and do not require authentication
 4. **Published Only**: Only published dashboards (workflow status=`completed`) are returned
-5. **Embed UUID Required**: Only dashboards with non-empty `embed_uuid` are returned
-6. **No User Sharing**: Dashboards restricted to specific users (`shared_with_users` is not empty) are excluded from public endpoints
-7. **Latest Versions**: Only the latest published versions are returned (archived versions are excluded)
-8. **Section Placement**: Dashboard placement is restricted to sections only (`entity_type` must be `"section"`)
-9. **Embed Token**: The embed token is a JWT token that expires after a certain time. Frontend should handle token expiration and refresh if needed
-10. **Superset Integration**: The embed token is generated by Superset API and includes permissions to access the specific dashboard
-11. Response format uses limit/offset pagination for list endpoint
-12. All responses are wrapped by middleware:
-    - Success responses: `{success: true, data: ...}`
-    - Error responses: `{success: false, error: ...}`
-13. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
+5. **Active Provider Requirement**: At least one active `DashboardProviderConfig` is required for a dashboard to appear in public endpoints
+6. **No User Sharing**: Dashboards restricted to specific users are excluded from public endpoints
+7. **Embed endpoint** (`/embed/`): Returns all provider configs for a dashboard — use this to decide which embed to render
+8. **Embed token** (`/embed-token/`): Superset-only, generates a JWT guest token for Superset iframes
+9. For Flourish dashboards, inject `embed_payload.html` directly — no token call is needed
+10. All responses are wrapped: `{success: true, data: ...}` or `{success: false, error: ...}`

@@ -2,6 +2,8 @@
 
 This document describes the admin Dashboard retrieve, update, and delete endpoints and their validation rules. Use this as a reference for frontend validation implementation.
 
+> **Breaking change (Multi-BI refactor):** The `superset_dashboard_id_en`, `superset_dashboard_id_ar`, `embed_uuid_en`, and `embed_uuid_ar` fields have been **removed** from all request and response bodies. They are replaced by the `providers` array, which supports multiple BI providers (Superset, Flourish, Metabase, Power BI).
+
 ## Base URL
 
 All endpoints are under `/api/v1/superset/` (exact base path may vary based on your Django URL configuration).
@@ -49,8 +51,7 @@ This API uses **JWT (JSON Web Tokens)** for authentication. All endpoints requir
 - **Access Context**: Must be `EMPLOYEE` context
 - **Permissions**:
   - `superset_integration.dashboard.read_dashboard` for GET requests
-  - `superset_integration.dashboard.write_dashboard` for PUT/PATCH requests
-  - `superset_integration.dashboard.write_dashboard` for DELETE requests
+  - `superset_integration.dashboard.write_dashboard` for PUT/PATCH/DELETE requests
 
 ### Authentication Header
 
@@ -72,13 +73,12 @@ Authorization: Bearer <access_token>
 
 **Permission:** `superset_integration.dashboard.read_dashboard` with `EMPLOYEE` access context
 
-Retrieve a specific Dashboard by its ID. Returns dashboard details including entity information and sharing settings.
+Retrieve a specific Dashboard by its ID. Returns dashboard details including all active provider configurations.
 
 **Path Parameters:**
 
 - `id` (String, required)
   - Dashboard ID (ULID format)
-  - Must be a valid Dashboard ID that exists in the system
   - Error codes:
     - `not_found`: "Not found." (404)
 
@@ -93,16 +93,38 @@ Retrieve a specific Dashboard by its ID. Returns dashboard details including ent
     "name_ar": "لوحة معلومات السكان",
     "description_en": "Dashboard showing population statistics",
     "description_ar": "لوحة معلومات تعرض إحصائيات السكان",
-    "superset_dashboard_id_en": "123",
-    "superset_dashboard_id_ar": null,
-    "embed_uuid_en": "abc123-def456-ghi789",
-    "embed_uuid_ar": "abc123-def456-ghi789",
+    "providers": [
+      {
+        "id": "01JDQKPROV0000000001",
+        "provider": "flourish",
+        "language": "en",
+        "embed_type": "script",
+        "external_id": null,
+        "embed_payload": {
+          "html": "<div class='flourish-embed'...></div><script src='https://public.flourish.studio/resources/embed.js'></script>"
+        },
+        "is_active": true,
+        "created_at": "2024-01-01T00:00:00Z",
+        "updated_at": "2024-01-01T00:00:00Z"
+      },
+      {
+        "id": "01JDQKPROV0000000002",
+        "provider": "superset",
+        "language": "en",
+        "embed_type": "token",
+        "external_id": "123",
+        "embed_payload": {
+          "embed_uuid": "abc123-def456-ghi789"
+        },
+        "is_active": true,
+        "created_at": "2024-01-01T00:00:00Z",
+        "updated_at": "2024-01-01T00:00:00Z"
+      }
+    ],
     "status": "draft",
     "created_by": {
-      "id": "user123",
-      "username": "john.doe",
-      "first_name": "John",
-      "last_name": "Doe"
+      "email": "john.doe@example.com",
+      "full_name": "John Doe"
     },
     "shared_with_users": [],
     "entity_type": "section",
@@ -113,6 +135,8 @@ Retrieve a specific Dashboard by its ID. Returns dashboard details including ent
       "name_en": "Demographics",
       "name_ar": "التركيبة السكانية"
     },
+    "version_number": 1,
+    "is_archived": false,
     "created_at": "2024-01-01T00:00:00Z",
     "updated_at": "2024-01-01T00:00:00Z"
   }
@@ -122,88 +146,27 @@ Retrieve a specific Dashboard by its ID. Returns dashboard details including ent
 **Field Descriptions:**
 
 - `id`: String (ULID) - Unique identifier for the dashboard
-- `name_en`: String - Dashboard name in English
-- `name_ar`: String - Dashboard name in Arabic
-- `description_en`: String (nullable) - Dashboard description in English
-- `description_ar`: String (nullable) - Dashboard description in Arabic
-- `superset_dashboard_id_en`: String - ID of the Superset dashboard (English)
-- `superset_dashboard_id_ar`: String (nullable) - ID of the Superset dashboard (Arabic, optional)
-- `embed_uuid_en`: String (nullable) - Superset embed UUID for embedding the dashboard
-- `embed_uuid_ar`: String (nullable) - Superset embed UUID for embedding the dashboard
-- `status`: String - Dashboard workflow status:
-  - `"draft"` when Dashboard has no workflow instance or was returned to submitter
-  - `"submitted"` when waiting for claim
-  - `"active"` / `"paused"` during review
-  - `"completed"` when published
-  - `"cancelled"` when rejected
-- `created_by`: Object (nullable) - User who created the dashboard
-  - `id`: String - User ID
-  - `username`: String - Username
-  - `first_name`: String - First name
-  - `last_name`: String - Last name
-- `shared_with_users`: Array - List of users who have access to this dashboard (when sharing is restricted)
-- `entity_type`: String - Type of entity this dashboard belongs to: `"section"` (only sections are supported)
-- `entity_id`: String - ID of the entity (section ContentNode ID)
-- `entity_info`: Object (nullable) - Additional information about the entity
-  - `id`: String - Entity ID
-  - `type`: String - Entity type (e.g., `"section"`)
-  - `name_en`: String - Entity name in English
-  - `name_ar`: String - Entity name in Arabic
-- `created_at`: String - ISO 8601 datetime
-- `updated_at`: String - ISO 8601 datetime
+- `name_en` / `name_ar`: String - Dashboard name
+- `description_en` / `description_ar`: String (nullable) - Dashboard description
+- `providers`: Array - Active provider configs (see [Provider Config Object](#provider-config-object))
+- `status`: String - Workflow status (`"draft"`, `"submitted"`, `"active"`, `"paused"`, `"completed"`, `"cancelled"`)
+- `created_by`: Object (nullable) - `{ email, full_name }`
+- `shared_with_users`: Array - Users with restricted access
+- `entity_type` / `entity_id` / `entity_info`: Entity placement info
+- `version_number`: Integer - Version number of this dashboard record
+- `is_archived`: Boolean - Whether this version has been archived
+- `created_at` / `updated_at`: ISO 8601 datetime
 
 **Error Responses:**
 
-#### 404 Not Found - Dashboard does not exist:
+#### 404 Not Found:
 
 ```json
 {
   "success": false,
   "error": {
     "type": "client_error",
-    "errors": [
-      {
-        "attr": null,
-        "code": "not_found",
-        "detail": "Not found."
-      }
-    ]
-  }
-}
-```
-
-#### 401 Unauthorized - Missing or invalid authentication:
-
-```json
-{
-  "success": false,
-  "error": {
-    "type": "client_error",
-    "errors": [
-      {
-        "attr": null,
-        "code": "authentication_failed",
-        "detail": "Authentication credentials were not provided."
-      }
-    ]
-  }
-}
-```
-
-#### 403 Forbidden - Missing permission:
-
-```json
-{
-  "success": false,
-  "error": {
-    "type": "client_error",
-    "errors": [
-      {
-        "attr": null,
-        "code": "permission_denied",
-        "detail": "You do not have permission to perform this action."
-      }
-    ]
+    "errors": [{ "attr": null, "code": "not_found", "detail": "Not found." }]
   }
 }
 ```
@@ -222,163 +185,54 @@ Retrieve a specific Dashboard by its ID. Returns dashboard details including ent
 
 Update a specific Dashboard. PUT requires all fields, PATCH allows partial updates.
 
-**Workflow rule:** Dashboard cannot be updated while workflow status is `submitted`, `active`, or `paused`. If the dashboard is published (workflow status=`completed`), updating it will create a new version.
+**Workflow rule:** Dashboard cannot be updated while workflow status is `submitted`, `active`, or `paused`. Updating a published dashboard (status=`completed`) creates a new version with the new provider configs.
 
-**Path Parameters:**
+**Important:** Sending a `providers` array on update **replaces all existing active provider configs** for the dashboard with the new list (previous configs are soft-deactivated). Omitting `providers` in a PATCH request preserves existing configs.
 
-- `id` (String, required)
-  - Dashboard ID (ULID format)
-  - Must be a valid Dashboard ID that exists in the system
-  - Error codes:
-    - `not_found`: "Not found." (404)
-
-**Request Body:**
-
-#### PUT (Full Update) - All fields required:
+**Request Body (PUT — all fields):**
 
 ```json
 {
   "name_en": "Updated Population Dashboard",
   "name_ar": "لوحة معلومات السكان المحدثة",
-  "description_en": "Updated dashboard showing population statistics",
-  "description_ar": "لوحة معلومات محدثة تعرض إحصائيات السكان",
-  "superset_dashboard_id_en": "123",
+  "description_en": "Updated description",
+  "description_ar": "وصف محدث",
   "entity_id": "01JDQKSECTION0000000001",
-  "shared_with_users": []
+  "shared_with_users": [],
+  "providers": [
+    {
+      "provider": "flourish",
+      "language": "en",
+      "embed_type": "script",
+      "embed_payload": {
+        "html": "<div class='flourish-embed'...></div><script src='https://public.flourish.studio/resources/embed.js'></script>"
+      }
+    }
+  ]
 }
 ```
 
-#### PATCH (Partial Update) - Only include fields to update:
+**Request Body (PATCH — partial):**
 
 ```json
 {
-  "name_en": "Updated Population Dashboard",
-  "description_en": "Updated dashboard showing population statistics"
+  "name_en": "Updated Population Dashboard"
 }
 ```
 
 **Validation Rules:**
 
-#### Required Fields (PUT only):
+Same provider-specific validation as the create endpoint applies when `providers` is included:
 
-- `entity_id` (String)
-
-  - Required for PUT, optional for PATCH
-  - Must be a valid ContentNode ID with type `"section"`
-  - The section must be published
-  - For PATCH: If not provided, the existing entity relationship is preserved
-  - Error codes:
-    - `required`: "Entity ID is required for full update (PUT)"
-    - `invalid`: "ContentNode with id '{entity_id}' is not a section" or "ContentNode with id '{entity_id}' not found" or "Cannot create a dashboard under an unpublished section. The section must be published first."
-
-#### Optional Fields:
-
-- `name_en` (String)
-
-  - Optional
-  - Maximum length: 255 characters
-  - Error codes:
-    - `max_length`: "Ensure this field has no more than 255 characters."
-
-- `name_ar` (String)
-
-  - Optional
-  - Maximum length: 255 characters
-  - Error codes:
-    - `max_length`: "Ensure this field has no more than 255 characters."
-
-- `description_en` (String)
-
-  - Optional
-  - Maximum length: 1000 characters
-  - Error codes:
-    - `max_length`: "Ensure this field has no more than 1000 characters."
-
-- `description_ar` (String)
-
-  - Optional
-  - Maximum length: 1000 characters
-  - Error codes:
-    - `max_length`: "Ensure this field has no more than 1000 characters."
-
-- `superset_dashboard_id_en` (String)
-
-  - Optional (for updates)
-  - Must be a valid integer (Superset dashboard ID)
-  - Dashboard must exist in Superset
-  - Must be unique among published dashboards (no other published dashboard can use the same `superset_dashboard_id_en`)
-  - Error codes:
-    - `invalid`: "Dashboard ID must be a valid integer." or "Dashboard not found in Superset" or "Another published dashboard already uses this Superset dashboard ID."
-
-- `superset_dashboard_id_ar` (String, optional)
-
-  - Optional
-  - Must be a valid integer (Superset dashboard ID) if provided
-  - Dashboard must exist in Superset
-  - Must be unique among published dashboards (no other published dashboard can use the same `superset_dashboard_id_ar`)
-  - Error codes:
-    - `invalid`: "Dashboard ID must be a valid integer." or "Dashboard not found in Superset" or "Another published dashboard already uses this Superset dashboard ID."
-
-- `shared_with_users` (Array)
-  - Optional
-  - Array of user IDs (strings)
-  - Users who will have access to this dashboard when sharing is restricted
-  - Mutually exclusive with `entity_id` placement (cannot have both entity placement and user sharing)
-  - Error codes:
-    - `invalid`: "Invalid user ID" (if user doesn't exist)
-
-#### Read-Only Fields (Cannot be updated):
-
-- `id` - Dashboard identifier
-- `created_at` - Creation timestamp
-- `updated_at` - Last update timestamp (automatically updated)
-- `embed_uuid` - Superset embed UUID (automatically generated when `superset_dashboard_id_en` is set)
+- **Flourish**: `embed_payload.html` required, max 10,000 chars, script src must come from approved Flourish domains
+- **Superset**: `external_id` required and must be a valid integer that exists in Superset
 
 #### Business Rules:
 
-1. **Workflow Lock Guards**:
-
-   - Dashboard cannot be updated if workflow status is `submitted`, `active`, or `paused`
-   - Returns 400 Bad Request with error code `workflow_locked` if attempted
-   - Error message: "Cannot update Dashboard while it is in workflow review. Withdraw or cancel the workflow first."
-
-2. **Versioning for Published Dashboards**:
-
-   - If workflow status is `completed` (published), updating the dashboard creates a new version
-   - The old version is archived (`is_archived=True`)
-   - The new version has incremented `version_number`
-   - The new version is submitted to workflow automatically
-
-3. **Entity Validation** (if `entity_id` is provided):
-
-   - `entity_id` must be a ContentNode with type `"section"`
-   - The section must be published (`is_published=True`)
-   - Each section can have only one dashboard (one-to-one relationship enforced)
-   - For PATCH: If `entity_id` is not provided, the existing entity relationship is preserved
-
-4. **Superset Integration** (if `superset_dashboard_id_en` is provided):
-
-   - System validates the dashboard exists in Superset
-   - System enables embedding and generates `embed_uuid` if not already set
-   - System does not auto-fill `name_en` or `name_ar` on update (only on create)
-
-5. **Published Uniqueness**:
-   - No two published dashboards can have the same `superset_dashboard_id_en` or `superset_dashboard_id_ar`
-   - This check is performed during update
-
-6. **User Sharing**:
-   - `shared_with_users` allows restricting dashboard access to specific users
-   - When `shared_with_users` is set, the dashboard is not placed on a section
-   - Mutually exclusive with `entity_id` placement
-
-7. **Partial Update (PATCH)**:
-   - Only provided fields are updated
-   - Omitted fields remain unchanged
-   - `entity_id` can be omitted to preserve existing entity relationship
-
-8. **Full Update (PUT)**:
-   - All fields must be provided
-   - Missing fields will cause validation errors
+1. **Workflow Lock**: Cannot update if status is `submitted`, `active`, or `paused`
+2. **Versioning**: If status is `completed`, updating creates a new version (old version archived)
+3. **Provider Replace**: Supplying `providers` deactivates all current active configs and creates new ones atomically
+4. **Partial Update (PATCH)**: Omitting `providers` leaves existing provider configs unchanged
 
 **Response (200 OK):**
 
@@ -389,18 +243,25 @@ Update a specific Dashboard. PUT requires all fields, PATCH allows partial updat
     "id": "01JDQKDASH00000000001",
     "name_en": "Updated Population Dashboard",
     "name_ar": "لوحة معلومات السكان المحدثة",
-    "description_en": "Updated dashboard showing population statistics",
-    "description_ar": "لوحة معلومات محدثة تعرض إحصائيات السكان",
-    "superset_dashboard_id_en": "123",
-    "superset_dashboard_id_ar": null,
-    "embed_uuid_en": "abc123-def456-ghi789",
-    "embed_uuid_ar": "abc123-def456-ghi789",
+    "providers": [
+      {
+        "id": "01JDQKPROV0000000003",
+        "provider": "flourish",
+        "language": "en",
+        "embed_type": "script",
+        "external_id": null,
+        "embed_payload": {
+          "html": "<div class='flourish-embed'...></div><script ...></script>"
+        },
+        "is_active": true,
+        "created_at": "2024-01-15T10:30:00Z",
+        "updated_at": "2024-01-15T10:30:00Z"
+      }
+    ],
     "status": "draft",
     "created_by": {
-      "id": "user123",
-      "username": "john.doe",
-      "first_name": "John",
-      "last_name": "Doe"
+      "email": "john.doe@example.com",
+      "full_name": "John Doe"
     },
     "shared_with_users": [],
     "entity_type": "section",
@@ -411,6 +272,8 @@ Update a specific Dashboard. PUT requires all fields, PATCH allows partial updat
       "name_en": "Demographics",
       "name_ar": "التركيبة السكانية"
     },
+    "version_number": 1,
+    "is_archived": false,
     "created_at": "2024-01-01T00:00:00Z",
     "updated_at": "2024-01-15T10:30:00Z"
   }
@@ -418,24 +281,6 @@ Update a specific Dashboard. PUT requires all fields, PATCH allows partial updat
 ```
 
 **Error Responses:**
-
-#### 400 Bad Request - Validation Error:
-
-```json
-{
-  "success": false,
-  "error": {
-    "type": "validation_error",
-    "errors": [
-      {
-        "attr": "name_en",
-        "code": "max_length",
-        "detail": "Ensure this field has no more than 255 characters."
-      }
-    ]
-  }
-}
-```
 
 #### 400 Bad Request - Workflow Locked:
 
@@ -455,7 +300,7 @@ Update a specific Dashboard. PUT requires all fields, PATCH allows partial updat
 }
 ```
 
-#### 400 Bad Request - Invalid Section:
+#### 400 Bad Request - Invalid Flourish script host:
 
 ```json
 {
@@ -464,83 +309,23 @@ Update a specific Dashboard. PUT requires all fields, PATCH allows partial updat
     "type": "validation_error",
     "errors": [
       {
-        "attr": "entity_id",
+        "attr": "embed_payload",
         "code": "invalid",
-        "detail": "ContentNode with id '01JDQKSECTION0000000001' is not a section"
+        "detail": "Script src 'https://evil.example.com/inject.js' is not from an approved Flourish domain."
       }
     ]
   }
 }
 ```
 
-#### 400 Bad Request - Duplicate Published Dashboard ID:
-
-```json
-{
-  "success": false,
-  "error": {
-    "type": "validation_error",
-    "errors": [
-      {
-        "attr": "superset_dashboard_id_en",
-        "code": "invalid",
-        "detail": "Another published dashboard already uses this Superset dashboard ID."
-      }
-    ]
-  }
-}
-```
-
-#### 404 Not Found - Dashboard does not exist:
+#### 404 Not Found:
 
 ```json
 {
   "success": false,
   "error": {
     "type": "client_error",
-    "errors": [
-      {
-        "attr": null,
-        "code": "not_found",
-        "detail": "Not found."
-      }
-    ]
-  }
-}
-```
-
-#### 401 Unauthorized - Missing or invalid authentication:
-
-```json
-{
-  "success": false,
-  "error": {
-    "type": "client_error",
-    "errors": [
-      {
-        "attr": null,
-        "code": "authentication_failed",
-        "detail": "Authentication credentials were not provided."
-      }
-    ]
-  }
-}
-```
-
-#### 403 Forbidden - Missing permission or not owner:
-
-```json
-{
-  "success": false,
-  "error": {
-    "type": "client_error",
-    "errors": [
-      {
-        "attr": null,
-        "code": "permission_denied",
-        "detail": "You do not have permission to perform this action."
-      }
-    ]
+    "errors": [{ "attr": null, "code": "not_found", "detail": "Not found." }]
   }
 }
 ```
@@ -555,21 +340,17 @@ Update a specific Dashboard. PUT requires all fields, PATCH allows partial updat
 
 **Permission:** `superset_integration.dashboard.write_dashboard` with `EMPLOYEE` access context
 
-Delete a specific Dashboard. The dashboard must not be in workflow review.
+Delete a specific Dashboard. The dashboard must not be in workflow review. All associated `DashboardProviderConfig` rows are cascade-deleted.
 
 **Workflow rule:** Dashboard cannot be deleted while workflow status is `submitted`, `active`, or `paused`.
 
 **Path Parameters:**
 
-- `id` (String, required)
-  - Dashboard ID (ULID format)
-  - Must be a valid Dashboard ID that exists in the system
-  - Error codes:
-    - `not_found`: "Not found." (404)
+- `id` (String, required) - Dashboard ID (ULID format)
 
 **Response (204 No Content):**
 
-No response body. Status code 204 indicates successful deletion.
+No response body.
 
 **Error Responses:**
 
@@ -591,58 +372,41 @@ No response body. Status code 204 indicates successful deletion.
 }
 ```
 
-#### 404 Not Found - Dashboard does not exist:
+#### 404 Not Found:
 
 ```json
 {
   "success": false,
   "error": {
     "type": "client_error",
-    "errors": [
-      {
-        "attr": null,
-        "code": "not_found",
-        "detail": "Not found."
-      }
-    ]
+    "errors": [{ "attr": null, "code": "not_found", "detail": "Not found." }]
   }
 }
 ```
 
-#### 401 Unauthorized - Missing or invalid authentication:
+---
 
+## Provider Config Object
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | String (ULID) | Unique identifier |
+| `provider` | String | `"superset"`, `"flourish"`, `"metabase"`, `"power_bi"` |
+| `language` | String | `"en"`, `"ar"`, or `"multi"` |
+| `embed_type` | String | `"script"`, `"iframe"`, or `"token"` |
+| `external_id` | String (nullable) | Provider-specific external ID |
+| `embed_payload` | Object | Provider-specific data (see shapes below) |
+| `is_active` | Boolean | Always `true` in responses |
+| `created_at` / `updated_at` | String | ISO 8601 datetime |
+
+**embed_payload for Flourish (`embed_type: "script"`):**
 ```json
-{
-  "success": false,
-  "error": {
-    "type": "client_error",
-    "errors": [
-      {
-        "attr": null,
-        "code": "authentication_failed",
-        "detail": "Authentication credentials were not provided."
-      }
-    ]
-  }
-}
+{ "html": "<div class='flourish-embed'...></div><script ...></script>" }
 ```
 
-#### 403 Forbidden - Missing permission or not owner:
-
+**embed_payload for Superset (`embed_type: "token"`):**
 ```json
-{
-  "success": false,
-  "error": {
-    "type": "client_error",
-    "errors": [
-      {
-        "attr": null,
-        "code": "permission_denied",
-        "detail": "You do not have permission to perform this action."
-      }
-    ]
-  }
-}
+{ "embed_uuid": "abc123-def456-ghi789" }
 ```
 
 ---
@@ -652,99 +416,75 @@ No response body. Status code 204 indicates successful deletion.
 ### 1. Retrieve a Dashboard
 
 ```javascript
-const dashboardId = "01JDQKDASH00000000001";
-fetch(`/api/v1/superset/admin/dashboards/${dashboardId}/`, {
-  headers: {
-    Authorization: "Bearer <access_token>",
-  },
+fetch(`/api/v1/superset/admin/dashboards/01JDQKDASH00000000001/`, {
+  headers: { Authorization: "Bearer <access_token>" },
 })
-  .then((response) => response.json())
-  .then((data) => {
-    console.log("Dashboard:", data.data);
-  });
+  .then((r) => r.json())
+  .then((data) => console.log("Dashboard:", data.data));
 ```
 
-### 2. Update Dashboard (Full Update - PUT)
+### 2. Partial Update (PATCH) — rename only
 
 ```javascript
-const dashboardId = "01JDQKDASH00000000001";
-const dashboardData = {
-  name_en: "Updated Population Dashboard",
-  name_ar: "لوحة معلومات السكان المحدثة",
-  description_en: "Updated dashboard showing population statistics",
-  description_ar: "لوحة معلومات محدثة تعرض إحصائيات السكان",
-  superset_dashboard_id_en: "123",
-  entity_id: "01JDQKSECTION0000000001",
-  shared_with_users: [],
-};
-
-fetch(`/api/v1/superset/admin/dashboards/${dashboardId}/`, {
-  method: "PUT",
-  headers: {
-    Authorization: "Bearer <access_token>",
-    "Content-Type": "application/json",
-  },
-  body: JSON.stringify(dashboardData),
-})
-  .then((response) => response.json())
-  .then((data) => {
-    if (data.success) {
-      console.log("Dashboard updated:", data.data);
-    } else {
-      console.error("Error:", data.error);
-    }
-  });
-```
-
-### 3. Update Dashboard (Partial Update - PATCH)
-
-```javascript
-const dashboardId = "01JDQKDASH00000000001";
-const dashboardData = {
-  name_en: "Updated Population Dashboard",
-  description_en: "Updated dashboard showing population statistics",
-};
-
-fetch(`/api/v1/superset/admin/dashboards/${dashboardId}/`, {
+fetch(`/api/v1/superset/admin/dashboards/01JDQKDASH00000000001/`, {
   method: "PATCH",
   headers: {
     Authorization: "Bearer <access_token>",
     "Content-Type": "application/json",
   },
-  body: JSON.stringify(dashboardData),
+  body: JSON.stringify({ name_en: "Updated Population Dashboard" }),
 })
-  .then((response) => response.json())
+  .then((r) => r.json())
   .then((data) => {
-    if (data.success) {
-      console.log("Dashboard updated:", data.data);
-    } else {
-      console.error("Error:", data.error);
-    }
+    if (data.success) console.log("Dashboard updated:", data.data);
+    else console.error("Error:", data.error);
+  });
+```
+
+### 3. Full Update (PUT) — replace providers
+
+```javascript
+const body = {
+  name_en: "Updated Population Dashboard",
+  name_ar: "لوحة معلومات السكان المحدثة",
+  entity_id: "01JDQKSECTION0000000001",
+  shared_with_users: [],
+  providers: [
+    {
+      provider: "flourish",
+      language: "en",
+      embed_type: "script",
+      embed_payload: {
+        html: "<div class='flourish-embed flourish-chart' data-src='visualisation/789'></div><script src='https://public.flourish.studio/resources/embed.js'></script>",
+      },
+    },
+  ],
+};
+
+fetch(`/api/v1/superset/admin/dashboards/01JDQKDASH00000000001/`, {
+  method: "PUT",
+  headers: {
+    Authorization: "Bearer <access_token>",
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify(body),
+})
+  .then((r) => r.json())
+  .then((data) => {
+    if (data.success) console.log("Dashboard updated:", data.data);
+    else console.error("Error:", data.error);
   });
 ```
 
 ### 4. Delete a Dashboard
 
 ```javascript
-const dashboardId = "01JDQKDASH00000000001";
-fetch(`/api/v1/superset/admin/dashboards/${dashboardId}/`, {
+fetch(`/api/v1/superset/admin/dashboards/01JDQKDASH00000000001/`, {
   method: "DELETE",
-  headers: {
-    Authorization: "Bearer <access_token>",
-  },
-})
-  .then((response) => {
-    if (response.status === 204) {
-      console.log("Dashboard deleted successfully");
-    } else {
-      return response.json();
-    }
-  })
-  .then((data) => {
-    if (data && !data.success) {
-      console.error("Error:", data.error);
-    }
-  });
+  headers: { Authorization: "Bearer <access_token>" },
+}).then((r) => {
+  if (r.status === 204) console.log("Dashboard deleted successfully");
+});
 ```
 
 ---
@@ -752,25 +492,11 @@ fetch(`/api/v1/superset/admin/dashboards/${dashboardId}/`, {
 ## Notes
 
 1. All datetime fields are in ISO 8601 format (UTC)
-2. Dashboard IDs are ULIDs (Universally Unique Lexicographically Sortable Identifiers)
-3. The endpoint requires `EMPLOYEE` access context
-4. Permissions required:
-   - `superset_integration.dashboard.read_dashboard` for GET requests
-   - `superset_integration.dashboard.write_dashboard` for PUT/PATCH/DELETE requests
-5. Dashboard placement is restricted to sections only (`entity_type` must be `"section"`)
-6. The section must be published before a dashboard can be created/updated on it
-7. `superset_dashboard_id_en` must be unique among published dashboards
-8. `superset_dashboard_id_ar` must be unique among published dashboards if provided
-9. **Workflow Lock Rules**:
-   - Dashboard cannot be updated or deleted if workflow status is `submitted`, `active`, or `paused`
-   - Returns 400 Bad Request with error code `workflow_locked` if attempted
-10. **Versioning Behavior**:
-    - If a published dashboard (workflow status=`completed`) is updated, a new version is created
-    - The old version is archived (`is_archived=True`)
-    - The new version has incremented `version_number`
-    - The new version is automatically submitted to workflow
-11. **Ownership**: Only the creator (`created_by`) or superusers can update/delete dashboards
-12. All responses are wrapped by middleware:
-    - Success responses: `{success: true, data: ...}`
-    - Error responses: `{success: false, error: ...}`
-13. Error format follows DRF Standardized Errors format with `type`, `errors` array containing `attr`, `code`, `detail`, and `type` for each error
+2. Dashboard IDs are ULIDs
+3. `EMPLOYEE` access context is required
+4. `providers` in responses always contains **only active** configs (`is_active=true`)
+5. Sending `providers` on PUT/PATCH replaces all active configs atomically (old ones are soft-deactivated, not hard-deleted)
+6. **Workflow Lock Rules**: Cannot update/delete if status is `submitted`, `active`, or `paused`
+7. **Versioning Behavior**: Updating a published dashboard creates a new version; the old version is archived
+8. Deletion cascade-removes all associated `DashboardProviderConfig` rows
+9. All responses are wrapped: `{success: true, data: ...}` or `{success: false, error: ...}`

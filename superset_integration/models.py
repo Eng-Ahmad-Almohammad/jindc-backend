@@ -167,6 +167,25 @@ class Dataset(BaseModel):
         except workflow_instance_model.DoesNotExist:
             return None
 
+    def get_column_mapping(self: "Dataset") -> dict:
+        """Return a mapping of column names to labels from selected_columns.
+
+        Returns:
+            Dict mapping 'name' -> 'label' for each column in selected_columns.
+            Returns empty dict if selected_columns is empty or invalid.
+        """
+        if not self.selected_columns:
+            return {}
+
+        mapping = {}
+        for col in self.selected_columns:
+            if isinstance(col, dict):
+                name = col.get("name")
+                label = col.get("label") or col.get("name", "")
+                if name:
+                    mapping[name] = label
+        return mapping
+
     def get_latest_published_version(self: "Dataset") -> "Dataset | None":
         """Get the latest published version (may be self or a newer version)."""
         newer_versions = self.next_versions.filter(is_archived=False).order_by(
@@ -196,25 +215,6 @@ class Dataset(BaseModel):
             for col in self.selected_columns
             if isinstance(col, dict) and "name" in col
         ]
-
-    def get_column_mapping(self: "Dataset") -> dict[str, str]:
-        """Get mapping of Superset column names to admin-defined labels.
-
-        Returns:
-            Dictionary mapping column name -> label.
-            If label is not provided, uses column name as label.
-        """
-        if not self.selected_columns or not isinstance(self.selected_columns, list):
-            return {}
-
-        mapping = {}
-        for col in self.selected_columns:
-            if isinstance(col, dict) and "name" in col:
-                name = col["name"]
-                label = col.get("label", name)  # Fallback to name if no label
-                mapping[name] = label
-
-        return mapping
 
     def get_column_label(self: "Dataset", column_name: str) -> str:
         """Get the admin-defined label for a column name.
@@ -257,6 +257,28 @@ class DatasetConfiguration(BaseModel):
     def __str__(self: "DatasetConfiguration") -> str:
         """Return string representation."""
         return f"Config for {self.dataset.name_en}"
+
+
+# ============================================================
+# =============== Provider Config Choices ====================
+# ============================================================
+
+
+class ProviderChoices(models.TextChoices):
+    """Supported BI dashboard providers."""
+
+    SUPERSET = "superset", _("Superset")
+    FLOURISH = "flourish", _("Flourish")
+    METABASE = "metabase", _("Metabase")
+    POWER_BI = "power_bi", _("Power BI")
+
+
+class EmbedTypeChoices(models.TextChoices):
+    """Mechanism used to embed the dashboard."""
+
+    SCRIPT = "script", _("Script Embed")
+    IFRAME = "iframe", _("iFrame Embed")
+    TOKEN = "token", _("Token-based Embed")
 
 
 # ============================================================
@@ -403,3 +425,94 @@ class Dashboard(MultiLangMixin, BaseModel):
             return self
 
         return None
+
+
+# ============================================================
+# =============== Dashboard Provider Config ==================
+# ============================================================
+
+
+class DashboardProviderConfig(BaseModel):
+    """Provider-specific embedding configuration for a Dashboard.
+
+    Each row represents a single provider+language combination, decoupling
+    the Dashboard model from any specific BI vendor.  For example, a dashboard
+    can have one Flourish script config for English and one for Arabic, or a
+    Superset token-based config per language.
+    """
+
+    dashboard = models.ForeignKey(
+        Dashboard,
+        on_delete=models.CASCADE,
+        related_name="provider_configs",
+        verbose_name=_("Dashboard"),
+    )
+    provider = models.CharField(
+        _("Provider"),
+        max_length=20,
+        choices=ProviderChoices.choices,
+    )
+    language = models.CharField(
+        _("Language"),
+        max_length=10,
+        default="multi",
+        help_text=_(
+            "Language code: 'en', 'ar', or 'multi' for language-neutral embeds.",
+        ),
+    )
+    embed_type = models.CharField(
+        _("Embed Type"),
+        max_length=20,
+        choices=EmbedTypeChoices.choices,
+    )
+    external_id = models.CharField(
+        _("External ID"),
+        max_length=255,
+        blank=True,
+        null=True,
+        help_text=_(
+            "Provider-specific identifier (e.g. Superset integer dashboard ID).",
+        ),
+    )
+    embed_payload = models.JSONField(
+        _("Embed Payload"),
+        default=dict,
+        blank=True,
+        help_text=_(
+            "Provider-specific embed data.  "
+            "Superset: {'embed_uuid': '...'}. "
+            "Flourish: {'html': '<div ...>...</div><script ...>'}. "
+            "Metabase/PowerBI: {'embed_url': '...', 'token': '...'}.",
+        ),
+    )
+    is_active = models.BooleanField(
+        _("Active"),
+        default=True,
+    )
+
+    class Meta:
+        """Meta options."""
+
+        verbose_name = _("Dashboard Provider Config")
+        verbose_name_plural = _("Dashboard Provider Configs")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("dashboard", "provider", "language"),
+                condition=models.Q(is_active=True),
+                name="unique_active_dashboard_provider_language",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["provider", "is_active"],
+                name="dpc_provider_active_idx",
+            ),
+            models.Index(
+                fields=["dashboard", "is_active"],
+                name="dpc_dashboard_active_idx",
+            ),
+        ]
+
+    def __str__(self: "DashboardProviderConfig") -> str:
+        """Return string representation."""
+        return f"{self.dashboard_id} [{self.provider}/{self.language}]"

@@ -4,12 +4,20 @@ import logging
 from typing import Any, Dict, Optional
 
 from django.contrib.contenttypes.models import ContentType
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
 from content.models import ContentNode
 from identity.models import User
-from superset_integration.models import Dashboard, Dataset, DatasetConfiguration
+from superset_integration.models import (
+    Dashboard,
+    DashboardProviderConfig,
+    Dataset,
+    DatasetConfiguration,
+    EmbedTypeChoices,
+    ProviderChoices,
+)
 from workflow.models import WorkflowExecutionStatusChoices
 from workflow.utils import get_latest_published_versions
 
@@ -683,8 +691,193 @@ class SyncResponseSerializer(serializers.Serializer):
 
 
 # ============================================================
+# =============== Dashboard Provider Config Serializers ======
+# ============================================================
+
+
+class DashboardProviderConfigSerializer(serializers.ModelSerializer):
+    """Read serializer for DashboardProviderConfig (used in list/detail responses)."""
+
+    class Meta:
+        """Meta options."""
+
+        model = DashboardProviderConfig
+        fields = [
+            "id",
+            "provider",
+            "language",
+            "embed_type",
+            "external_id",
+            "embed_payload",
+            "is_active",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = fields
+
+
+class DashboardProviderConfigWriteSerializer(serializers.Serializer):
+    """Write serializer for a single provider config submitted during dashboard create/update."""
+
+    provider = serializers.ChoiceField(choices=ProviderChoices.choices)
+    language = serializers.CharField(
+        max_length=10,
+        default="multi",
+        help_text=_("Language code: 'en', 'ar', or 'multi'."),
+    )
+    embed_type = serializers.ChoiceField(choices=EmbedTypeChoices.choices)
+    external_id = serializers.CharField(
+        max_length=255,
+        required=False,
+        allow_blank=True,
+        allow_null=True,
+    )
+    embed_payload = serializers.DictField(
+        required=False,
+        default=dict,
+        help_text=_(
+            "Provider-specific payload. "
+            "Flourish: {'html': '...'}. "
+            "Superset: not required (auto-generated from external_id). "
+            "Metabase/Power BI: {'embed_url': '...'}.",
+        ),
+    )
+
+    # Maps each provider to its required embed_type and any required payload keys.
+    _PROVIDER_RULES: dict = {
+        ProviderChoices.SUPERSET: {
+            "embed_type": EmbedTypeChoices.TOKEN,
+            "requires_external_id": True,
+            "required_payload_keys": [],
+        },
+        ProviderChoices.FLOURISH: {
+            "embed_type": EmbedTypeChoices.SCRIPT,
+            "requires_external_id": False,
+            "required_payload_keys": ["html"],
+        },
+        ProviderChoices.METABASE: {
+            "embed_type": EmbedTypeChoices.IFRAME,
+            "requires_external_id": False,
+            "required_payload_keys": ["embed_url"],
+        },
+        ProviderChoices.POWER_BI: {
+            "embed_type": EmbedTypeChoices.IFRAME,
+            "requires_external_id": False,
+            "required_payload_keys": ["embed_url"],
+        },
+    }
+
+    def validate(
+        self: "DashboardProviderConfigWriteSerializer",
+        attrs: dict,
+    ) -> dict:
+        """Enforce provider-specific embed_type and required field rules."""
+        provider = attrs.get("provider")
+        embed_type = attrs.get("embed_type")
+        ext_raw = attrs.get("external_id")
+        external_id = "" if ext_raw is None else str(ext_raw).strip()
+        embed_payload = attrs.get("embed_payload") or {}
+
+        rules = self._PROVIDER_RULES.get(provider)
+        if rules is None:
+            return attrs
+
+        required_embed_type = rules["embed_type"]
+        if embed_type != required_embed_type:
+            raise serializers.ValidationError(
+                {
+                    "embed_type": [
+                        _(
+                            "'%(provider)s' provider requires embed_type "
+                            "'%(required)s', got '%(given)s'.",
+                        )
+                        % {
+                            "provider": provider,
+                            "required": required_embed_type,
+                            "given": embed_type,
+                        },
+                    ],
+                },
+            )
+
+        if rules["requires_external_id"] and not external_id.strip():
+            raise serializers.ValidationError(
+                {
+                    "external_id": [
+                        _(
+                            "'%(provider)s' provider requires external_id "
+                            "(the provider's integer dashboard ID).",
+                        )
+                        % {"provider": provider},
+                    ],
+                },
+            )
+
+        for key in rules["required_payload_keys"]:
+            raw = embed_payload.get(key)
+            if isinstance(raw, str):
+                nonempty = bool(raw.strip())
+            elif raw is None:
+                nonempty = False
+            else:
+                # JSON may send numbers or other primitives; avoid .strip() on non-str.
+                nonempty = bool(str(raw).strip())
+
+            if not nonempty:
+                raise serializers.ValidationError(
+                    {
+                        "embed_payload": [
+                            _(
+                                "'%(provider)s' provider requires "
+                                "embed_payload['%(key)s'] to be present and non-empty.",
+                            )
+                            % {"provider": provider, "key": key},
+                        ],
+                    },
+                )
+
+        return attrs
+
+
+# ============================================================
 # =============== Dashboard Serializers ======================
 # ============================================================
+
+
+def _get_entity_type(content_type: Any, entity: Any) -> str:
+    """Resolve the entity type label from content_type and entity."""
+    if content_type.model == "mainpage":
+        return "main"
+    if content_type.model == "governorate":
+        return "gov"
+    if content_type.model == "contentnode":
+        if hasattr(entity, "type"):
+            return entity.type
+        return "unknown"
+    return content_type.model
+
+
+def _get_entity_info(content_type: Any, entity: Any) -> dict | None:
+    """Serialise basic entity information for dashboard responses."""
+    if entity is None:
+        return None
+    if content_type.model == "mainpage":
+        return {"id": str(entity.id), "type": "mainpage"}
+    if content_type.model == "governorate":
+        return {
+            "id": str(entity.id),
+            "code": entity.code,
+            "name_en": entity.name_en,
+            "name_ar": entity.name_ar,
+        }
+    if content_type.model == "contentnode":
+        return {
+            "id": str(entity.id),
+            "type": entity.type,
+            "name_en": entity.name_en,
+            "name_ar": entity.name_ar,
+        }
+    return None
 
 
 class DashboardListSerializer(serializers.ModelSerializer):
@@ -696,6 +889,7 @@ class DashboardListSerializer(serializers.ModelSerializer):
     status = serializers.SerializerMethodField()
     created_by = UserSerializer(read_only=True)
     shared_with_users = UserSerializer(many=True, read_only=True)
+    providers = serializers.SerializerMethodField()
 
     class Meta:
         """Meta options."""
@@ -707,10 +901,7 @@ class DashboardListSerializer(serializers.ModelSerializer):
             "name_ar",
             "description_en",
             "description_ar",
-            "superset_dashboard_id_en",
-            "superset_dashboard_id_ar",
-            "embed_uuid_en",
-            "embed_uuid_ar",
+            "providers",
             "status",
             "created_by",
             "shared_with_users",
@@ -724,50 +915,26 @@ class DashboardListSerializer(serializers.ModelSerializer):
 
     def get_entity_type(self: "DashboardListSerializer", obj: Dashboard) -> str:
         """Get the type of entity this Dashboard belongs to."""
-        content_type = obj.content_type
-        if content_type.model == "mainpage":
-            return "main"
-        elif content_type.model == "governorate":
-            return "gov"
-        elif content_type.model == "contentnode":
-            # Check if it's a topic, section, or folder
-            entity = obj.entity
-            if hasattr(entity, "type"):
-                return entity.type  # "topic", "section", or "folder"
-            return "unknown"
-        return content_type.model
+        return _get_entity_type(obj.content_type, obj.entity)
 
     def get_entity_info(self: "DashboardListSerializer", obj: Dashboard) -> dict | None:
         """Get basic information about the entity."""
-        entity = obj.entity
-        if entity is None:
-            return None
-
-        content_type = obj.content_type
-        if content_type.model == "mainpage":
-            return {
-                "id": str(entity.id),
-                "type": "mainpage",
-            }
-        elif content_type.model == "governorate":
-            return {
-                "id": str(entity.id),
-                "code": entity.code,
-                "name_en": entity.name_en,
-                "name_ar": entity.name_ar,
-            }
-        elif content_type.model == "contentnode":
-            return {
-                "id": str(entity.id),
-                "type": entity.type,
-                "name_en": entity.name_en,
-                "name_ar": entity.name_ar,
-            }
-        return None
+        return _get_entity_info(obj.content_type, obj.entity)
 
     def get_status(self: "DashboardListSerializer", obj: Dashboard) -> str | None:
         """Get workflow status for dashboard."""
         return obj.workflow_status or WorkflowExecutionStatusChoices.DRAFT
+
+    def get_providers(
+        self: "DashboardListSerializer",
+        obj: Dashboard,
+    ) -> list[dict]:
+        """Return active provider configs for this dashboard."""
+        configs = obj.provider_configs.filter(is_active=True).order_by(
+            "provider",
+            "language",
+        )
+        return DashboardProviderConfigSerializer(configs, many=True).data
 
 
 class DashboardDetailSerializer(serializers.ModelSerializer):
@@ -779,6 +946,7 @@ class DashboardDetailSerializer(serializers.ModelSerializer):
     status = serializers.SerializerMethodField()
     created_by = UserSerializer(read_only=True)
     shared_with_users = UserSerializer(many=True, read_only=True)
+    providers = serializers.SerializerMethodField()
 
     class Meta:
         """Meta options."""
@@ -790,16 +958,15 @@ class DashboardDetailSerializer(serializers.ModelSerializer):
             "name_ar",
             "description_en",
             "description_ar",
-            "superset_dashboard_id_en",
-            "superset_dashboard_id_ar",
-            "embed_uuid_en",
-            "embed_uuid_ar",
+            "providers",
             "status",
             "created_by",
             "shared_with_users",
             "entity_type",
             "entity_id",
             "entity_info",
+            "version_number",
+            "is_archived",
             "created_at",
             "updated_at",
         ]
@@ -807,56 +974,33 @@ class DashboardDetailSerializer(serializers.ModelSerializer):
 
     def get_entity_type(self: "DashboardDetailSerializer", obj: Dashboard) -> str:
         """Get the type of entity this Dashboard belongs to."""
-        content_type = obj.content_type
-        if content_type.model == "mainpage":
-            return "main"
-        elif content_type.model == "governorate":
-            return "gov"
-        elif content_type.model == "contentnode":
-            entity = obj.entity
-            if hasattr(entity, "type"):
-                return entity.type
-            return "unknown"
-        return content_type.model
+        return _get_entity_type(obj.content_type, obj.entity)
 
     def get_entity_info(
         self: "DashboardDetailSerializer",
         obj: Dashboard,
     ) -> dict | None:
         """Get basic information about the entity."""
-        entity = obj.entity
-        if entity is None:
-            return None
-
-        content_type = obj.content_type
-        if content_type.model == "mainpage":
-            return {
-                "id": str(entity.id),
-                "type": "mainpage",
-            }
-        elif content_type.model == "governorate":
-            return {
-                "id": str(entity.id),
-                "code": entity.code,
-                "name_en": entity.name_en,
-                "name_ar": entity.name_ar,
-            }
-        elif content_type.model == "contentnode":
-            return {
-                "id": str(entity.id),
-                "type": entity.type,
-                "name_en": entity.name_en,
-                "name_ar": entity.name_ar,
-            }
-        return None
+        return _get_entity_info(obj.content_type, obj.entity)
 
     def get_status(self: "DashboardDetailSerializer", obj: Dashboard) -> str | None:
         """Get workflow status for dashboard."""
         return obj.workflow_status or WorkflowExecutionStatusChoices.DRAFT
 
+    def get_providers(
+        self: "DashboardDetailSerializer",
+        obj: Dashboard,
+    ) -> list[dict]:
+        """Return active provider configs for this dashboard."""
+        configs = obj.provider_configs.filter(is_active=True).order_by(
+            "provider",
+            "language",
+        )
+        return DashboardProviderConfigSerializer(configs, many=True).data
+
 
 class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
-    """Serializer for creating and updating Dashboards with direct entity relationship."""
+    """Serializer for creating and updating Dashboards with provider configs."""
 
     entity_id = serializers.CharField(
         required=False,
@@ -873,6 +1017,16 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
         queryset=User.objects.all(),
         required=False,
     )
+    providers = DashboardProviderConfigWriteSerializer(
+        many=True,
+        required=False,
+        write_only=True,
+        help_text=_(
+            "List of provider-specific embed configs to attach to this dashboard. "
+            "Each entry specifies a provider (e.g. 'flourish', 'superset'), "
+            "a language ('en', 'ar', 'multi'), an embed_type, and provider-specific payload.",
+        ),
+    )
 
     class Meta:
         """Meta options."""
@@ -883,28 +1037,23 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
             "name_ar",
             "description_en",
             "description_ar",
-            "superset_dashboard_id_en",
-            "superset_dashboard_id_ar",
             "entity_id",
             "shared_with_users",
+            "providers",
         ]
 
     def validate(
         self: "DashboardCreateUpdateSerializer",
         attrs: dict,
     ) -> dict:
-        """Validate entity_id is a section and that the section is published."""
+        """Validate entity_id is a published section."""
         entity_id = attrs.get("entity_id")
         is_create = self.instance is None
         is_partial_update = self.instance is not None and self.partial
 
-        # For partial updates (PATCH), if entity_id is not provided, skip validation
-        # This allows partial updates like just updating is_published
         if is_partial_update and entity_id is None:
-            # This is a partial update without changing entity_id, skip entity validation
             return attrs
 
-        # For create (POST) and full update (PUT), entity_id is required
         if not entity_id:
             if is_create:
                 raise serializers.ValidationError(
@@ -914,16 +1063,12 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
                         ],
                     },
                 )
-            else:
-                # PUT request without entity_id
-                raise serializers.ValidationError(
-                    {"entity_id": [_("Entity ID is required for full update (PUT)")]},
-                )
+            raise serializers.ValidationError(
+                {"entity_id": [_("Entity ID is required for full update (PUT)")]},
+            )
 
-        # Get section entity and content_type
         try:
             entity = ContentNode.objects.get(id=entity_id)
-            # Verify it's a section
             if entity.type != "section":
                 raise serializers.ValidationError(
                     {
@@ -932,7 +1077,6 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
                         ],
                     },
                 )
-            # Validate that section is published
             if not entity.is_published:
                 raise serializers.ValidationError(
                     {
@@ -946,87 +1090,44 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
                 )
         except ContentNode.DoesNotExist:
             raise serializers.ValidationError(
-                {"entity_id": [_("ContentNode with id '{entity_id}' not found")]},
+                {"entity_id": [_(f"ContentNode with id '{entity_id}' not found")]},
             )
-        content_type = ContentType.objects.get_for_model(ContentNode)
 
-        # Store entity info in attrs for use in create/update
+        content_type = ContentType.objects.get_for_model(ContentNode)
         attrs["_entity"] = entity
         attrs["_content_type"] = content_type
-
         return attrs
 
-    def _validate_dashboard_id(
+    def _apply_provider_services(
         self: "DashboardCreateUpdateSerializer",
-        value: str | None,
-        field_name: str,
-    ) -> str | None:
-        """Helper method to validate a dashboard ID exists in Superset."""
-        if not value:
-            return value
+        providers_data: list[dict],
+    ) -> list[dict]:
+        """Run each provider's validate_config + prepare_embed_payload.
 
-        from .superset_client import SupersetClientManager
+        Returns a list of enriched provider dicts (with embed_payload resolved).
+        """
+        from .providers import ProviderServiceFactory
 
-        try:
-            # Convert string to int for Superset API call
-            dashboard_id = int(value)
-        except (ValueError, TypeError):
-            raise serializers.ValidationError(
-                {field_name: [_("Dashboard ID must be a valid integer.")]},
-            )
+        enriched = []
+        for config_data in providers_data:
+            service = ProviderServiceFactory.get_service(config_data["provider"])
+            service.validate_config(config_data)
+            prepared_payload = service.prepare_embed_payload(config_data)
+            enriched.append({**config_data, "embed_payload": prepared_payload})
+        return enriched
 
-        try:
-            SupersetClientManager.get_dashboard_by_id(dashboard_id)
-        except Exception as exc:  # pragma: no cover - relies on external service
-            raise serializers.ValidationError(
-                {field_name: [_("Dashboard not found in Superset")]},
-            ) from exc
-
-        return value
-
-    def validate_superset_dashboard_id_en(
-        self: "DashboardCreateUpdateSerializer",
-        value: str,
-    ) -> str:
-        """Ensure the English dashboard exists in Superset."""
-        validated_value = self._validate_dashboard_id(value, "superset_dashboard_id_en")
-        if not validated_value:
-            raise serializers.ValidationError(
-                {"superset_dashboard_id_en": [_("This field is required.")]},
-            )
-
-        return validated_value
-
-    def validate_superset_dashboard_id_ar(
-        self: "DashboardCreateUpdateSerializer",
-        value: str | None,
-    ) -> str | None:
-        """Ensure the Arabic dashboard exists in Superset (if provided)."""
-        if not value:
-            return value
-
-        validated_value = self._validate_dashboard_id(value, "superset_dashboard_id_ar")
-
-        return validated_value
-
+    @transaction.atomic
     def create(
         self: "DashboardCreateUpdateSerializer",
         validated_data: dict,
     ) -> Dashboard:
-        """Create Dashboard with direct entity relationship."""
-        # Extract entity info
-        validated_data.pop(
-            "entity_id",
-            None,
-        )  # Remove entity_id if present (not stored in model)
+        """Create Dashboard and its provider configs atomically."""
+        providers_data = validated_data.pop("providers", [])
+        validated_data.pop("entity_id", None)
         shared_with_users = validated_data.pop("shared_with_users", [])
         entity = validated_data.pop("_entity")
         content_type = validated_data.pop("_content_type")
 
-        # Dashboard IDs are validated in validate_superset_dashboard_id_en/ar methods
-        # No need to re-validate here
-
-        # Set entity relationship
         validated_data["content_type"] = content_type
         validated_data["object_id"] = str(entity.id)
         request = self.context.get("request")
@@ -1036,45 +1137,75 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
         validated_data.setdefault("is_archived", False)
         validated_data.setdefault("previous_version", None)
 
-        # Create the Dashboard
         dashboard = Dashboard.objects.create(**validated_data)
         if shared_with_users:
             dashboard.shared_with_users.set(shared_with_users)
 
+        if providers_data:
+            enriched = self._apply_provider_services(providers_data)
+            DashboardProviderConfig.objects.bulk_create(
+                [
+                    DashboardProviderConfig(
+                        dashboard=dashboard,
+                        provider=p["provider"],
+                        language=p.get("language", "multi"),
+                        embed_type=p["embed_type"],
+                        external_id=p.get("external_id") or None,
+                        embed_payload=p.get("embed_payload", {}),
+                        is_active=True,
+                    )
+                    for p in enriched
+                ],
+            )
+
         return dashboard
 
+    @transaction.atomic
     def update(
         self: "DashboardCreateUpdateSerializer",
         instance: Dashboard,
         validated_data: dict,
     ) -> Dashboard:
-        """Update Dashboard mutable fields."""
-        # Only allow updating specific fields
+        """Update Dashboard mutable fields and replace provider configs."""
+        providers_data = validated_data.pop("providers", None)
+
         allowed_fields = [
             "name_en",
             "name_ar",
             "description_en",
             "description_ar",
-            "superset_dashboard_id_en",
-            "superset_dashboard_id_ar",
         ]
-
-        # Filter validated_data to only include allowed fields
         filtered_data = {k: v for k, v in validated_data.items() if k in allowed_fields}
-
-        # Remove place and entity_id if they were provided (not allowed in update)
-        filtered_data.pop("place", None)
         filtered_data.pop("entity_id", None)
         filtered_data.pop("_entity", None)
         filtered_data.pop("_content_type", None)
         shared_with_users = validated_data.get("shared_with_users")
 
-        # Update only allowed Dashboard fields
         for attr, value in filtered_data.items():
             setattr(instance, attr, value)
         instance.save()
+
         if shared_with_users is not None:
             instance.shared_with_users.set(shared_with_users)
+
+        if providers_data is not None:
+            enriched = self._apply_provider_services(providers_data)
+            # Deactivate existing configs then create new ones
+            instance.provider_configs.filter(is_active=True).update(is_active=False)
+            DashboardProviderConfig.objects.bulk_create(
+                [
+                    DashboardProviderConfig(
+                        dashboard=instance,
+                        provider=p["provider"],
+                        language=p.get("language", "multi"),
+                        embed_type=p["embed_type"],
+                        external_id=p.get("external_id") or None,
+                        embed_payload=p.get("embed_payload", {}),
+                        is_active=True,
+                    )
+                    for p in enriched
+                ],
+            )
 
         return instance
 
