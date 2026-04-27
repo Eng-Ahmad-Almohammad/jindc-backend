@@ -55,7 +55,7 @@ def test_search_uses_postgres_backend(monkeypatch, provider):
             "description_en": "Overview",
             "description_ar": "نظرة عامة",
             "parent": None,
-            "rank": getattr(node, "rank", None),
+            "rank": getattr(node, "total_rank", 0.0),
         }
     ]
 
@@ -91,7 +91,13 @@ def test_search_sqlite_filters_and_serializes_parents(monkeypatch, provider):
         "search.providers.content_nodes.connection", SimpleNamespace(vendor="sqlite")
     )
 
-    results = provider.search("traffic", limit=5, type="section")
+    # Without workflow, published-only search returns nothing; test SQLite text matching.
+    results = provider.search(
+        "traffic",
+        limit=5,
+        type="section",
+        is_published="false",
+    )
 
     assert len(results) == 1
     result = results[0]
@@ -100,7 +106,12 @@ def test_search_sqlite_filters_and_serializes_parents(monkeypatch, provider):
     assert result["parent"]["parent"] is None
 
     # When filtering by folder type we should retrieve the nested folder and its parent chain
-    folder_results = provider.search("reports", limit=5, type="folder")
+    folder_results = provider.search(
+        "reports",
+        limit=5,
+        type="folder",
+        is_published="false",
+    )
     assert len(folder_results) == 1
     folder_result = folder_results[0]
     assert folder_result["id"] == folder.id

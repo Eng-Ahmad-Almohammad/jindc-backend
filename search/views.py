@@ -94,7 +94,11 @@ class AutocompleteView(APIView):
         except ValueError:
             limit = 5
 
+        filters = {}
+        if "categories" in request.query_params:
+            filters["categories"] = request.query_params["categories"]
+
         service = SearchService()
-        completions = service.autocomplete(query=query, limit=limit)
+        completions = service.autocomplete(query=query, limit=limit, **filters)
 
         return Response({"completions": completions})

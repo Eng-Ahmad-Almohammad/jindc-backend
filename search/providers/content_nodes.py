@@ -1,6 +1,5 @@
 """Content node search provider."""
 
-import re
 from typing import Any, Dict, Optional
 
 from django.contrib.contenttypes.models import ContentType
@@ -11,7 +10,13 @@ from django.db.models.functions import Coalesce
 from django.db.models.query import QuerySet
 
 from content.models import ContentNode
-from search.utils import get_descendant_node_ids
+from search.utils import (
+    build_language_queries,
+    contains_arabic,
+    get_descendant_node_ids,
+    is_short_arabic_query,
+    sanitize_search_text,
+)
 from workflow.models import WorkflowExecutionStatusChoices, WorkflowInstance
 from workflow.utils import get_latest_published_versions
 
@@ -122,16 +127,13 @@ class ContentNodeSearchProvider(BaseSearchProvider):
         limit: int = 10,
         **filters: dict,
     ) -> QuerySet[ContentNode]:
-        sanitized = re.sub(r"[!&|:<']", "", query).strip()
-        if not sanitized:
+        query_en, query_ar, raw_query_en, raw_query_ar = build_language_queries(query)
+        if not query_en and not query_ar:
             return ContentNode.objects.none()
 
-        # 1. FTS Query - use prefix search for words > 3 chars to reduce noise
-        terms = sanitized.split()
-        raw_query = " & ".join(f"{t}:*" if len(t) > 3 else t for t in terms)
-
-        search_query_en = SearchQuery(raw_query, config="english", search_type="raw")
-        search_query_ar = SearchQuery(raw_query, config="arabic", search_type="raw")
+        # 1. FTS Query - use language-specific normalization and prefix rules
+        search_query_en = SearchQuery(raw_query_en, config="english", search_type="raw")
+        search_query_ar = SearchQuery(raw_query_ar, config="arabic", search_type="raw")
 
         search_vector_en = SearchVector(
             "name_en",
@@ -157,12 +159,12 @@ class ContentNodeSearchProvider(BaseSearchProvider):
                 output_field=FloatField(),
             ),
             word_sim_ar=Coalesce(
-                TrigramWordSimilarity(query, "name_ar"),
+                TrigramWordSimilarity(query_ar, "name_ar"),
                 0.0,
                 output_field=FloatField(),
             ),
             word_sim_en=Coalesce(
-                TrigramWordSimilarity(query, "name_en"),
+                TrigramWordSimilarity(query_en, "name_en"),
                 0.0,
                 output_field=FloatField(),
             ),
@@ -175,15 +177,40 @@ class ContentNodeSearchProvider(BaseSearchProvider):
             ),
         )
 
-        # 3. Filtering - higher threshold to filter out prefix-only matches
-        similarity_threshold = 0.6
+        # 3. Filtering - Arabic uses lower gates for partial phrase matching in descriptions.
+        similarity_threshold_en = 0.6
+        if is_short_arabic_query(query):
+            similarity_threshold_ar = 0.75
+        else:
+            similarity_threshold_ar = 0.35 if contains_arabic(query) else 0.6
+        rank_threshold_ar = 0.03 if contains_arabic(query) else 0.1
 
-        qs = qs.filter(
-            Q(rank_ar__gt=0.1)
+        # Pass if any signal is strong (bilingual: rarely all four are high at once).
+        filter_q = (
+            Q(rank_ar__gt=rank_threshold_ar)
             | Q(rank_en__gt=0.1)
-            | Q(word_sim_ar__gt=similarity_threshold)
-            | Q(word_sim_en__gt=similarity_threshold)  # noqa: C812
+            | Q(word_sim_ar__gt=similarity_threshold_ar)
+            | Q(word_sim_en__gt=similarity_threshold_en)  # noqa: C812
         )
+        if contains_arabic(query):
+            fallback_query_ar = sanitize_search_text(query)
+            # Fallback for Arabic partial phrase tails like "الت" in "مستوى التعليم"
+            # when tsquery parsing/stemming is too strict.
+            filter_q |= Q(name_ar__icontains=fallback_query_ar) | Q(
+                description_ar__icontains=fallback_query_ar,
+            )
+            # Extra fallback: if UI sends a shortened last token (e.g. "مستوى ت"),
+            # require matches for meaningful tokens to preserve recall.
+            token_q = Q()
+            meaningful_tokens = [
+                token for token in fallback_query_ar.split() if len(token) >= 2
+            ]
+            for token in meaningful_tokens:
+                token_q &= Q(name_ar__icontains=token) | Q(description_ar__icontains=token)
+            if meaningful_tokens:
+                filter_q |= token_q
+
+        qs = qs.filter(filter_q)
 
         val = filters.get("is_published", True)
         is_published = val.lower() == "true" if isinstance(val, str) else bool(val)
