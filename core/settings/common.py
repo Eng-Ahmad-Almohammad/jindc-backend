@@ -102,6 +102,8 @@ if env("USE_MINIO"):
     INSTALLED_APPS.append("storages")
 
 MIDDLEWARE = [
+    # Must be first: assigns X-Request-ID to every request for log correlation.
+    "core.logging.middleware.CorrelationIdMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -111,6 +113,8 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "allauth.account.middleware.AccountMiddleware",
     "identity.middleware.AccessContextMiddleware",  # Extract access_context from JWT
+    # Placed after auth so user_id is already resolved when logging starts.
+    "core.logging.middleware.RequestLoggingMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.locale.LocaleMiddleware",  # for translation

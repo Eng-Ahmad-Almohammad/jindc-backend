@@ -1,0 +1,118 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+  log_level: warn
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: ${LOKI_URL:-http://loki:3100}/loki/api/v1/push
+    # Batch and timeout settings for reliable delivery
+    batchwait: 1s
+    batchsize: 102400   # 100 KB
+    timeout: 10s
+    backoff_config:
+      min_period: 500ms
+      max_period: 5m
+      max_retries: 10
+
+scrape_configs:
+  # -----------------------------------------------------------------------
+  # Docker container logs — matches services defined in docker-compose.yml
+  # -----------------------------------------------------------------------
+  - job_name: jindc_docker
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+        refresh_interval: 10s
+        filters:
+          # Only scrape containers belonging to the jindc stack
+          - name: label
+            values:
+              - com.docker.compose.project=jindc-backend-valid
+
+    relabel_configs:
+      # Use the Docker Compose service name as the Loki "service" label
+      - source_labels: [__meta_docker_container_label_com_docker_compose_service]
+        target_label: service
+
+      # Record the container name for multi-replica identification
+      - source_labels: [__meta_docker_container_name]
+        regex: "/(.*)"
+        target_label: container
+
+      # Drop containers that have opted out of log scraping
+      - source_labels: [__meta_docker_container_label_promtail_scrape]
+        regex: "false"
+        action: drop
+
+    pipeline_stages:
+      # ---- 1. Parse the raw JSON log line emitted by the Django app ----
+      - json:
+          expressions:
+            level: level
+            logger: logger
+            event: event
+            request_id: request_id
+            user_id: user_id
+            service: service
+            env: env
+
+      # ---- 2. Promote ONLY low-cardinality keys to Loki stream labels ----
+      # High-cardinality fields (request_id, user_id, path, …) stay inside
+      # the log line body where they are searchable via `| json` in LogQL.
+      - labels:
+          level:
+          service:
+          env:
+
+      # ---- 3. Parse the timestamp from the JSON body ----
+      - timestamp:
+          source: timestamp
+          format: "2006-01-02T15:04:05.999999Z"
+          fallback_formats:
+            - "2006-01-02T15:04:05Z"
+            - RFC3339Nano
+            - RFC3339
+
+      # ---- 4. Drop DEBUG lines in production to control storage cost ----
+      # Remove or adjust this stage for staging/dev environments.
+      - match:
+          selector: '{env="production"}'
+          stages:
+            - drop:
+                source: level
+                value: DEBUG
+
+  # -----------------------------------------------------------------------
+  # Static file scraping fallback (when Docker socket is not available,
+  # e.g. bare-metal deployments writing logs to /var/log/jindc/)
+  # -----------------------------------------------------------------------
+  - job_name: jindc_files
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: jindc_backend
+          service: jindc-backend
+          env: ${ENV:-production}
+          __path__: /var/log/jindc/*.log
+
+    pipeline_stages:
+      - json:
+          expressions:
+            level: level
+            service: service
+            env: env
+
+      - labels:
+          level:
+          service:
+          env:
+
+      - timestamp:
+          source: timestamp
+          format: "2006-01-02T15:04:05.999999Z"
+          fallback_formats:
+            - RFC3339Nano
+            - RFC3339

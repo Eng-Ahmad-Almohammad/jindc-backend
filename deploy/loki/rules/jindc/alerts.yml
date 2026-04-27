@@ -1,0 +1,145 @@
+groups:
+  # -----------------------------------------------------------------------
+  # Error rate alerts
+  # -----------------------------------------------------------------------
+  - name: jindc_error_rate
+    interval: 1m
+    rules:
+      - alert: HighErrorRate
+        expr: |
+          sum(rate({service="jindc-backend", env="production", level="ERROR"}[5m])) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "High ERROR log rate on jindc-backend"
+          description: >
+            More than 0.5 ERROR logs/second over the last 5 minutes.
+            Check the Logs panel in Grafana for details.
+            LogQL: {service="jindc-backend", env="production", level="ERROR"}
+
+      - alert: CriticalLogDetected
+        expr: |
+          sum(count_over_time({service="jindc-backend", env="production", level="CRITICAL"}[1m])) > 0
+        for: 0m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "CRITICAL log emitted on jindc-backend"
+          description: >
+            A CRITICAL-level log has been emitted. This typically indicates a
+            service-impacting failure requiring immediate attention.
+            LogQL: {service="jindc-backend", env="production", level="CRITICAL"}
+
+  # -----------------------------------------------------------------------
+  # Authentication alerts
+  # -----------------------------------------------------------------------
+  - name: jindc_auth
+    interval: 1m
+    rules:
+      - alert: AuthFailureSpike
+        expr: |
+          sum(
+            count_over_time(
+              {service="jindc-backend", env="production"} |= `"event":"auth.login_failed"` [5m]
+            )
+          ) > 20
+        for: 5m
+        labels:
+          severity: warning
+          team: security
+        annotations:
+          summary: "Spike in login failures — possible brute-force attack"
+          description: >
+            More than 20 auth.login_failed events in 5 minutes.
+            Investigate source IPs and user accounts in the Auth Failures panel.
+
+  # -----------------------------------------------------------------------
+  # Workflow alerts
+  # -----------------------------------------------------------------------
+  - name: jindc_workflow
+    interval: 1m
+    rules:
+      - alert: WorkflowTransitionFailures
+        expr: |
+          sum(
+            count_over_time(
+              {service="jindc-backend", env="production"} |= `"event":"workflow.transition.failed"` [10m]
+            )
+          ) > 5
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "Repeated workflow transition failures"
+          description: >
+            More than 5 workflow.transition.failed events in 10 minutes.
+            Check the Workflow Transitions panel for the affected instances.
+
+  # -----------------------------------------------------------------------
+  # Celery / background job alerts
+  # -----------------------------------------------------------------------
+  - name: jindc_celery
+    interval: 1m
+    rules:
+      - alert: CeleryTaskFailures
+        expr: |
+          sum(
+            count_over_time(
+              {service="jindc-backend", env="production"} |= `"event":"celery.task.failed"` [5m]
+            )
+          ) > 3
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "Multiple Celery task failures detected"
+          description: >
+            More than 3 celery.task.failed events in 5 minutes.
+            Check the Background Jobs panel and task logs for stack traces.
+
+      - alert: CeleryTaskRetryStorm
+        expr: |
+          sum(
+            count_over_time(
+              {service="jindc-backend", env="production"} |= `"event":"celery.task.retry"` [5m]
+            )
+          ) > 10
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "Celery tasks retrying excessively"
+          description: >
+            More than 10 celery.task.retry events in 5 minutes, which may
+            indicate a dependency (database, external API) is unavailable.
+
+  # -----------------------------------------------------------------------
+  # Request latency alerts
+  # -----------------------------------------------------------------------
+  - name: jindc_latency
+    interval: 1m
+    rules:
+      - alert: SlowResponses
+        expr: |
+          quantile_over_time(
+            0.95,
+            {service="jindc-backend", env="production"} |= `"event":"http.request.completed"`
+            | json
+            | unwrap duration_ms [5m]
+          ) > 3000
+        for: 5m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "P95 response time exceeded 3 s"
+          description: >
+            The 95th percentile request duration has been above 3000 ms for
+            the last 5 minutes. Check for slow database queries or external
+            API calls.
