@@ -1,6 +1,5 @@
 """KPI search provider."""
 
-import re
 from typing import Any, Dict, Optional
 
 from django.contrib.contenttypes.models import ContentType
@@ -15,7 +14,13 @@ from kpi.models import KPI, KPIPlacement
 from workflow.models import WorkflowExecutionStatusChoices, WorkflowInstance
 from workflow.utils import get_latest_published_versions
 
-from ..utils import get_descendant_node_ids
+from ..utils import (
+    build_language_queries,
+    contains_arabic,
+    get_descendant_node_ids,
+    is_short_arabic_query,
+    sanitize_search_text,
+)
 from .base import BaseSearchProvider
 
 
@@ -219,24 +224,23 @@ class KPISearchProvider(BaseSearchProvider):
         limit: int = 10,
         **filters: dict,
     ) -> QuerySet[KPI]:
-        sanitized = re.sub(r"[!&|:<']", "", query).strip()
-        if not sanitized:
+        query_en, query_ar, raw_query_en, raw_query_ar = build_language_queries(query)
+        if not query_en and not query_ar:
             return KPI.objects.none()
 
-        # 1. FTS Query - use prefix search for words > 3 chars to reduce noise from "ال"
-        terms = sanitized.split()
-        raw_query = " & ".join(f"{t}:*" if len(t) > 3 else t for t in terms)
+        # 1. FTS Query - use language-specific normalization and prefix rules
+        search_query_en = SearchQuery(raw_query_en, config="english", search_type="raw")
+        search_query_ar = SearchQuery(raw_query_ar, config="arabic", search_type="raw")
 
-        search_query_en = SearchQuery(raw_query, config="english", search_type="raw")
-        search_query_ar = SearchQuery(raw_query, config="arabic", search_type="raw")
-
-        search_vector_en = SearchVector("name_en", weight="A") + SearchVector(
+        search_vector_en = SearchVector("name_en", weight="A", config="english") + SearchVector(
             "description_en",
             weight="B",
+            config="english",
         )
-        search_vector_ar = SearchVector("name_ar", weight="A") + SearchVector(
+        search_vector_ar = SearchVector("name_ar", weight="A", config="arabic") + SearchVector(
             "description_ar",
             weight="B",
+            config="arabic",
         )
 
         # 2. Annotation with Coalesce to prevent NULL issues in total_rank
@@ -252,12 +256,12 @@ class KPISearchProvider(BaseSearchProvider):
                 output_field=FloatField(),
             ),
             word_sim_ar=Coalesce(
-                TrigramWordSimilarity(query, "name_ar"),
+                TrigramWordSimilarity(query_ar, "name_ar"),
                 0.0,
                 output_field=FloatField(),
             ),
             word_sim_en=Coalesce(
-                TrigramWordSimilarity(query, "name_en"),
+                TrigramWordSimilarity(query_en, "name_en"),
                 0.0,
                 output_field=FloatField(),
             ),
@@ -274,14 +278,31 @@ class KPISearchProvider(BaseSearchProvider):
         # - TrigramWordSimilarity of 0.2857 = only prefix match (e.g., "ال" matching "الكرك")
         # - TrigramWordSimilarity of 0.5+ = actual word match
         # - Use 0.4 threshold to filter out prefix-only matches but catch real word matches
-        similarity_threshold = 0.6
+        similarity_threshold_en = 0.6
+        if is_short_arabic_query(query):
+            similarity_threshold_ar = 0.75
+        else:
+            similarity_threshold_ar = 0.35 if contains_arabic(query) else 0.6
 
-        qs = qs.filter(
+        filter_q = (
             Q(rank_ar__gt=0.1)
             | Q(rank_en__gt=0.1)
-            | Q(word_sim_ar__gt=similarity_threshold)
-            | Q(word_sim_en__gt=similarity_threshold)  # noqa: C812
+            | Q(word_sim_ar__gt=similarity_threshold_ar)
+            | Q(word_sim_en__gt=similarity_threshold_en)  # noqa: C812
         )
+        if contains_arabic(query):
+            fallback_query_ar = sanitize_search_text(query)
+            fallback_q = Q(name_ar__icontains=fallback_query_ar) | Q(
+                description_ar__icontains=fallback_query_ar,
+            )
+            tokens = [token for token in fallback_query_ar.split() if len(token) >= 2]
+            token_q = Q()
+            for token in tokens:
+                token_q &= Q(name_ar__icontains=token) | Q(description_ar__icontains=token)
+            if tokens:
+                fallback_q |= token_q
+            filter_q |= fallback_q
+        qs = qs.filter(filter_q)
 
         val = filters.get("is_published", True)
         is_published = val.lower() == "true" if isinstance(val, str) else bool(val)

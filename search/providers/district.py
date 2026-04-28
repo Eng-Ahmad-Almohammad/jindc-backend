@@ -1,6 +1,5 @@
 """District search provider."""
 
-import re
 from typing import Any, Dict, Optional
 
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramWordSimilarity
@@ -11,6 +10,12 @@ from django.db.models.query import QuerySet
 
 from content.models import District
 
+from ..utils import (
+    build_language_queries,
+    contains_arabic,
+    is_short_arabic_query,
+    sanitize_search_text,
+)
 from .base import BaseSearchProvider
 
 
@@ -96,16 +101,13 @@ class DistrictSearchProvider(BaseSearchProvider):
         **filters: dict,
     ) -> QuerySet[District]:
         """Search districts using PostgreSQL full-text search."""
-        sanitized = re.sub(r"[!&|:<']", "", query).strip()
-        if not sanitized:
+        query_en, query_ar, raw_query_en, raw_query_ar = build_language_queries(query)
+        if not query_en and not query_ar:
             return District.objects.none()
 
-        # 1. FTS Query - use prefix search for words > 3 chars
-        terms = sanitized.split()
-        raw_query = " & ".join(f"{t}:*" if len(t) > 3 else t for t in terms)
-
-        search_query_en = SearchQuery(raw_query, config="english", search_type="raw")
-        search_query_ar = SearchQuery(raw_query, config="arabic", search_type="raw")
+        # 1. FTS Query - use language-specific normalization and prefix rules
+        search_query_en = SearchQuery(raw_query_en, config="english", search_type="raw")
+        search_query_ar = SearchQuery(raw_query_ar, config="arabic", search_type="raw")
 
         search_vector_en = SearchVector(
             "name_en",
@@ -131,12 +133,12 @@ class DistrictSearchProvider(BaseSearchProvider):
                 output_field=FloatField(),
             ),
             word_sim_ar=Coalesce(
-                TrigramWordSimilarity(query, "name_ar"),
+                TrigramWordSimilarity(query_ar, "name_ar"),
                 0.0,
                 output_field=FloatField(),
             ),
             word_sim_en=Coalesce(
-                TrigramWordSimilarity(query, "name_en"),
+                TrigramWordSimilarity(query_en, "name_en"),
                 0.0,
                 output_field=FloatField(),
             ),
@@ -149,15 +151,32 @@ class DistrictSearchProvider(BaseSearchProvider):
             ),
         )
 
-        # 3. Filtering - higher threshold to filter out prefix-only matches
-        similarity_threshold = 0.6
+        # 3. Filtering - Arabic uses lower trigram threshold due to orthographic variance.
+        similarity_threshold_en = 0.6
+        if is_short_arabic_query(query):
+            similarity_threshold_ar = 0.75
+        else:
+            similarity_threshold_ar = 0.35 if contains_arabic(query) else 0.6
 
-        qs = qs.filter(
+        filter_q = (
             Q(rank_ar__gt=0.1)
             | Q(rank_en__gt=0.1)
-            | Q(word_sim_ar__gt=similarity_threshold)
-            | Q(word_sim_en__gt=similarity_threshold)  # noqa: C812
+            | Q(word_sim_ar__gt=similarity_threshold_ar)
+            | Q(word_sim_en__gt=similarity_threshold_en)  # noqa: C812
         )
+        if contains_arabic(query):
+            fallback_query_ar = sanitize_search_text(query)
+            fallback_q = Q(name_ar__icontains=fallback_query_ar) | Q(
+                description_ar__icontains=fallback_query_ar,
+            )
+            tokens = [token for token in fallback_query_ar.split() if len(token) >= 2]
+            token_q = Q()
+            for token in tokens:
+                token_q &= Q(name_ar__icontains=token) | Q(description_ar__icontains=token)
+            if tokens:
+                fallback_q |= token_q
+            filter_q |= fallback_q
+        qs = qs.filter(filter_q)
 
         qs = qs.select_related("governorate", "governorate__region")
         return qs.order_by("-total_rank")[:limit]

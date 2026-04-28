@@ -1,12 +1,11 @@
 """KPI With Trends search provider."""
 
-import re
 from typing import Any, Dict, Optional
 
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector, TrigramWordSimilarity
 from django.db import connection
-from django.db.models import F, FloatField, Q
+from django.db.models import F, FloatField, Prefetch, Q
 from django.db.models.functions import Coalesce
 from django.db.models.query import QuerySet
 
@@ -14,7 +13,13 @@ from kpi.models import KPIWithTrends, KPIWithTrendsPlacement
 from workflow.models import WorkflowExecutionStatusChoices, WorkflowInstance
 from workflow.utils import get_latest_published_versions
 
-from ..utils import get_descendant_node_ids
+from ..utils import (
+    build_language_queries,
+    contains_arabic,
+    get_descendant_node_ids,
+    is_short_arabic_query,
+    sanitize_search_text,
+)
 from .base import BaseSearchProvider
 
 
@@ -22,6 +27,23 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
     """KPI With Trends search provider."""
 
     name: str = "kpi_with_trends"
+
+    @staticmethod
+    def _get_category_scope_ids(filters: dict) -> set[str] | None:
+        """Resolve category IDs plus descendants from request filters."""
+        if "categories" not in filters:
+            return None
+
+        category_ids = [
+            cat_id.strip()
+            for cat_id in filters["categories"].split(",")
+            if cat_id.strip()
+        ]
+        if not category_ids:
+            return None
+
+        descendant_ids = get_descendant_node_ids(category_ids)
+        return set(category_ids) | descendant_ids
 
     @staticmethod
     def _apply_is_published_filter(
@@ -60,43 +82,41 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
         filters: dict,
     ) -> QuerySet[KPIWithTrends]:
         """Filter KPIWithTrends by category (topic/section) placement."""
-        if "categories" not in filters:
+        all_node_ids = self._get_category_scope_ids(filters)
+        if all_node_ids is None:
             return qs
 
-        category_ids = [
-            cat_id.strip()
-            for cat_id in filters["categories"].split(",")
-            if cat_id.strip()
-        ]
-        if not category_ids:
-            return qs
-
-        # Include both the category nodes AND their descendants
-        descendant_ids = get_descendant_node_ids(category_ids)
-        all_node_ids = set(category_ids) | descendant_ids
-
-        kpi_ids = KPIWithTrendsPlacement.objects.filter(
-            topic_id__in=all_node_ids,
-        ).values_list("kpi_with_trends_id", flat=True)
-
-        if not kpi_ids:
-            return qs.none()
-
-        return qs.filter(id__in=kpi_ids)
+        return qs.filter(placements__topic_id__in=all_node_ids).distinct()
 
     def _serialize_kpi_with_trends(
         self: "KPIWithTrendsSearchProvider",
         kpi: KPIWithTrends,
     ) -> Dict[str, Any]:
         """Serialize a KPI With Trends with placement and topic information."""
-        placement = kpi.placements.first()
+        placement = None
+        matched_placements = getattr(kpi, "matched_placements", None)
+        if matched_placements:
+            placement = matched_placements[0]
+        elif hasattr(kpi, "_prefetched_objects_cache") and "placements" in getattr(
+            kpi,
+            "_prefetched_objects_cache",
+            {},
+        ):
+            placements = kpi._prefetched_objects_cache.get("placements", [])
+            placement = placements[0] if placements else None
+        else:
+            placement = kpi.placements.select_related("topic").first()
         parent = None
         topic = None
 
         if placement:
-            parent = self._serialize_entity(placement.place)
             if placement.topic:
                 topic = self._serialize_topic(placement.topic)
+                # When a KPI is associated with a topic/section, expose that as the
+                # primary parent context for search results.
+                parent = topic
+            else:
+                parent = self._serialize_entity(placement.place)
 
         return {
             "id": str(kpi.id),
@@ -203,16 +223,13 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
         **filters: dict,
     ) -> QuerySet[KPIWithTrends]:
         """Search KPI With Trends using PostgreSQL full-text search."""
-        sanitized = re.sub(r"[!&|:<']", "", query).strip()
-        if not sanitized:
+        query_en, query_ar, raw_query_en, raw_query_ar = build_language_queries(query)
+        if not query_en and not query_ar:
             return KPIWithTrends.objects.none()
 
-        # 1. FTS Query - use prefix search for words > 3 chars
-        terms = sanitized.split()
-        raw_query = " & ".join(f"{t}:*" if len(t) > 3 else t for t in terms)
-
-        search_query_en = SearchQuery(raw_query, config="english", search_type="raw")
-        search_query_ar = SearchQuery(raw_query, config="arabic", search_type="raw")
+        # 1. FTS Query - use language-specific normalization and prefix rules
+        search_query_en = SearchQuery(raw_query_en, config="english", search_type="raw")
+        search_query_ar = SearchQuery(raw_query_ar, config="arabic", search_type="raw")
 
         search_vector_en = (
             SearchVector("name_en", weight="A", config="english")
@@ -238,12 +255,12 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
                 output_field=FloatField(),
             ),
             word_sim_ar=Coalesce(
-                TrigramWordSimilarity(query, "name_ar"),
+                TrigramWordSimilarity(query_ar, "name_ar"),
                 0.0,
                 output_field=FloatField(),
             ),
             word_sim_en=Coalesce(
-                TrigramWordSimilarity(query, "name_en"),
+                TrigramWordSimilarity(query_en, "name_en"),
                 0.0,
                 output_field=FloatField(),
             ),
@@ -256,21 +273,56 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
             ),
         )
 
-        # 3. Filtering - higher threshold to filter out prefix-only matches
-        similarity_threshold = 0.6
+        # 3. Filtering - Arabic uses lower trigram threshold due to orthographic variance.
+        similarity_threshold_en = 0.6
+        if is_short_arabic_query(query):
+            similarity_threshold_ar = 0.75
+        else:
+            similarity_threshold_ar = 0.35 if contains_arabic(query) else 0.6
 
-        qs = qs.filter(
+        filter_q = (
             Q(rank_ar__gt=0.1)
             | Q(rank_en__gt=0.1)
-            | Q(word_sim_ar__gt=similarity_threshold)
-            | Q(word_sim_en__gt=similarity_threshold)  # noqa: C812
+            | Q(word_sim_ar__gt=similarity_threshold_ar)
+            | Q(word_sim_en__gt=similarity_threshold_en)  # noqa: C812
         )
-
+        if contains_arabic(query):
+            fallback_query_ar = sanitize_search_text(query)
+            fallback_q = (
+                Q(name_ar__icontains=fallback_query_ar)
+                | Q(description_ar__icontains=fallback_query_ar)
+                | Q(source_ar__icontains=fallback_query_ar)
+            )
+            tokens = [token for token in fallback_query_ar.split() if len(token) >= 2]
+            token_q = Q()
+            for token in tokens:
+                token_q &= (
+                    Q(name_ar__icontains=token)
+                    | Q(description_ar__icontains=token)
+                    | Q(source_ar__icontains=token)
+                )
+            if tokens:
+                fallback_q |= token_q
+            filter_q |= fallback_q
+        qs = qs.filter(filter_q)
         val = filters.get("is_published", True)
         is_published = val.lower() == "true" if isinstance(val, str) else bool(val)
         qs = self._apply_is_published_filter(qs, is_published)
 
+        category_scope_ids = self._get_category_scope_ids(filters)
         qs = self._apply_category_filter(qs, filters)
+        if category_scope_ids is not None:
+            qs = qs.prefetch_related(
+                Prefetch(
+                    "placements",
+                    queryset=KPIWithTrendsPlacement.objects.filter(
+                        topic_id__in=category_scope_ids,
+                    ).select_related("topic"),
+                    to_attr="matched_placements",
+                ),
+            )
+        else:
+            qs = qs.prefetch_related(Prefetch("placements", queryset=KPIWithTrendsPlacement.objects.select_related("topic")))
         return qs.order_by("-total_rank")[:limit]
 
     # -------------------------------------------------------
@@ -296,7 +348,20 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
         is_published = val.lower() == "true" if isinstance(val, str) else bool(val)
         qs = self._apply_is_published_filter(qs, is_published)
 
+        category_scope_ids = self._get_category_scope_ids(filters)
         qs = self._apply_category_filter(qs, filters)
+        if category_scope_ids is not None:
+            qs = qs.prefetch_related(
+                Prefetch(
+                    "placements",
+                    queryset=KPIWithTrendsPlacement.objects.filter(
+                        topic_id__in=category_scope_ids,
+                    ).select_related("topic"),
+                    to_attr="matched_placements",
+                ),
+            )
+        else:
+            qs = qs.prefetch_related(Prefetch("placements", queryset=KPIWithTrendsPlacement.objects.select_related("topic")))
         return qs.order_by("-updated_at")[:limit]
 
     # -------------------------------------------------------
