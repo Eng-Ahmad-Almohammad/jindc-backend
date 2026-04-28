@@ -1,5 +1,7 @@
 """Views for CMS policies endpoints."""
 
+import logging
+
 from rest_framework import status
 from rest_framework.generics import ListAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.permissions import AllowAny, BasePermission
@@ -13,6 +15,8 @@ from audit.services import log as audit_log
 from cms.policies.models import PolicyPage
 from cms.policies.serializers import PolicyPageAdminSerializer, PolicyPageListSerializer, PolicyPageSerializer
 from identity.permissions import HasPermissionWithContext
+
+logger = logging.getLogger(__name__)
 
 
 class PolicyPageListView(ListAPIView):
@@ -64,6 +68,13 @@ class PolicyPageAdminListCreateView(APIView):
         """List all policies (admin)."""
         qs = PolicyPage.objects.all().order_by("-created_at")
         data = PolicyPageSerializer(qs, many=True).data
+        logger.info(
+            "Policy page list retrieved",
+            extra={
+                "event": "cms.policy.list.retrieved",
+                "result_count": len(data),
+            },
+        )
         return Response(data)
 
     def post(self: "PolicyPageAdminListCreateView", request: Request) -> Response:
@@ -74,6 +85,14 @@ class PolicyPageAdminListCreateView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         obj = serializer.save()
+        logger.info(
+            "Policy page created",
+            extra={
+                "event": "cms.policy.created",
+                "policy_id": str(obj.id),
+                "slug": obj.slug,
+            },
+        )
 
         audit_log(
             actor=request.user,
@@ -116,6 +135,15 @@ class PolicyPageAdminDetailView(RetrieveUpdateDestroyAPIView):
             _snapshot_before,
             build_audit_snapshot(serializer.instance),
         )
+        logger.info(
+            "Policy page updated",
+            extra={
+                "event": "cms.policy.updated",
+                "policy_id": str(serializer.instance.id),
+                "slug": serializer.instance.slug,
+                "changed_fields_count": len(_da),
+            },
+        )
         audit_log(
             actor=self.request.user,
             action="updated",
@@ -132,6 +160,14 @@ class PolicyPageAdminDetailView(RetrieveUpdateDestroyAPIView):
     ) -> None:
         """Delete policy page and log audit event."""
         _snapshot_before = build_audit_snapshot(instance)
+        logger.info(
+            "Policy page deleted",
+            extra={
+                "event": "cms.policy.deleted",
+                "policy_id": str(instance.id),
+                "slug": instance.slug,
+            },
+        )
         audit_log(
             actor=self.request.user,
             action="deleted",

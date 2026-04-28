@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from django.db.models import QuerySet
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
@@ -22,6 +24,8 @@ from notifications.serializers import (
     NotificationSerializer,
 )
 from notifications.services import get_user_preferences
+
+logger = logging.getLogger(__name__)
 
 
 class NotificationPagination(LimitOffsetPagination):
@@ -86,6 +90,15 @@ class NotificationMarkReadView(APIView):
             read_at=timezone.now(),
             updated_at=timezone.now(),
         )
+        logger.info(
+            "Notifications marked as read",
+            extra={
+                "event": "notifications.mark_read.completed",
+                "user_id": str(request.user.id),
+                "mark_all": bool(validated.get("mark_all")),
+                "updated_count": updated_count,
+            },
+        )
         return Response({"updated": updated_count})
 
 
@@ -100,6 +113,14 @@ class UnreadNotificationCountView(APIView):
             user=request.user,
             is_read=False,
         ).count()
+        logger.info(
+            "Unread notification count retrieved",
+            extra={
+                "event": "notifications.unread_count.retrieved",
+                "user_id": str(request.user.id),
+                "unread_count": count,
+            },
+        )
         return Response({"count": count})
 
 
@@ -124,12 +145,21 @@ class DeviceTokenView(APIView):
         serializer = DeviceTokenRegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        DeviceToken.objects.update_or_create(
+        _, created = DeviceToken.objects.update_or_create(
             token=data["token"],
             defaults={
                 "user": request.user,
                 "platform": data["platform"],
                 "is_active": True,
+            },
+        )
+        logger.info(
+            "Device token upserted",
+            extra={
+                "event": "notifications.device_token.upserted",
+                "user_id": str(request.user.id),
+                "platform": data["platform"],
+                "created": created,
             },
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -138,8 +168,16 @@ class DeviceTokenView(APIView):
         """Mark a device token inactive (logout / token refresh invalidation)."""
         serializer = DeviceTokenUnregisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        DeviceToken.objects.filter(
+        updated_count = DeviceToken.objects.filter(
             user=request.user,
             token=serializer.validated_data["token"],
         ).update(is_active=False)
+        logger.info(
+            "Device token deactivated",
+            extra={
+                "event": "notifications.device_token.deactivated",
+                "user_id": str(request.user.id),
+                "updated_count": updated_count,
+            },
+        )
         return Response(status=status.HTTP_204_NO_CONTENT)

@@ -1,5 +1,6 @@
 """Utils related to files functionality like validation file."""
 
+import logging
 from pathlib import Path
 from typing import IO, Optional
 
@@ -8,6 +9,8 @@ from django.utils.translation import gettext_lazy as _
 
 from utils.constants import FRIENDLY_FILE_TYPE_MIME_MAP
 from utils.exceptions import FileSizeExceededError, InvalidFileTypeError
+
+logger = logging.getLogger(__name__)
 
 
 def validate_file_by_size_and_mime_type(
@@ -39,6 +42,15 @@ def validate_file_by_size_and_mime_type(
 
     # Check file size
     if file.size > max_size_mb * 1024 * 1024:
+        logger.warning(
+            "File validation failed: size exceeded",
+            extra={
+                "event": "utils.file.validation.failed.size_exceeded",
+                "file_name": getattr(file, "name", None),
+                "max_size_mb": max_size_mb,
+                "file_size_bytes": getattr(file, "size", None),
+            },
+        )
         raise FileSizeExceededError(max_size_mb)
 
     # Build allowed MIME types map
@@ -63,6 +75,16 @@ def validate_file_by_size_and_mime_type(
     )
 
     if not is_valid:
+        logger.warning(
+            "File validation failed: invalid file type",
+            extra={
+                "event": "utils.file.validation.failed.invalid_type",
+                "file_name": getattr(file, "name", None),
+                "allowed_types": allowed_types,
+                "content_type": content_type,
+                "detected_mime": getattr(kind, "mime", None),
+            },
+        )
         raise InvalidFileTypeError(allowed_types)
 
 
@@ -89,6 +111,13 @@ def _build_allowed_mime_types(allowed_types: list[str]) -> list[str]:
             invalid_types.append(file_type)
 
     if invalid_types:
+        logger.warning(
+            "File validation failed: unsupported allowed_types provided",
+            extra={
+                "event": "utils.file.validation.failed.invalid_allowed_types",
+                "invalid_types": invalid_types,
+            },
+        )
         raise ValueError(
             _("Invalid file types passed: %(types)s")
             % {"types": ", ".join(invalid_types)},
@@ -166,6 +195,14 @@ def _is_csv_file(file_extension: str, content_type: str | None, content: bytes) 
         decoded = content.decode("utf-8", errors="ignore").strip()
         return _validate_csv_content(decoded)
     except Exception:
+        logger.exception(
+            "CSV content validation failed during decode/parse",
+            extra={
+                "event": "utils.file.csv_validation.failed.exception",
+                "file_extension": file_extension,
+                "content_type": content_type,
+            },
+        )
         return False
 
 

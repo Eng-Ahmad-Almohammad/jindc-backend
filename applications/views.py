@@ -1,5 +1,6 @@
 """Views for the applications app."""
 
+import logging
 from typing import Any
 
 from django.utils.translation import gettext_lazy as _
@@ -49,6 +50,8 @@ from audit.services import log as audit_log
 from identity.models import Role
 from identity.permissions import HasAccessContext, HasPermissionWithContext
 from workflow.services import submit_content_to_workflow
+
+logger = logging.getLogger(__name__)
 
 # Role.name max_length=500; reserve space for "Directorate Manager of " / "Department Manager of "
 _MANAGER_ROLE_PREFIX_LEN = 24  # "Directorate Manager of "
@@ -190,6 +193,15 @@ class ServiceApplicationListCreateView(ListCreateAPIView):
         ).data
         combined = list(researcher_data) + list(request_data_data)
         combined.sort(key=lambda x: x.get("created_at") or "", reverse=True)
+        logger.info(
+            "Combined service applications listed",
+            extra={
+                "event": "applications.service_application.list.combined",
+                "researcher_count": len(researcher_data),
+                "request_data_count": len(request_data_data),
+                "total_count": len(combined),
+            },
+        )
         return Response(combined)
 
     def create(
@@ -200,6 +212,14 @@ class ServiceApplicationListCreateView(ListCreateAPIView):
     ) -> Response:
         """Create researcher or request_data application based on application_type in body."""
         app_type = _get_application_type_param(request)
+        logger.info(
+            "Service application create started",
+            extra={
+                "event": "applications.service_application.create.started",
+                "application_type": app_type or "researcher",
+                "actor_user_id": str(getattr(request.user, "id", "")),
+            },
+        )
         if app_type == "request_data":
             serializer = RequestDataApplicationCreateSerializer(
                 data=request.data,
@@ -207,7 +227,23 @@ class ServiceApplicationListCreateView(ListCreateAPIView):
             )
             serializer.is_valid(raise_exception=True)
             application = serializer.save()
+            logger.info(
+                "Service application saved",
+                extra={
+                    "event": "applications.service_application.create.saved",
+                    "application_id": str(application.id),
+                    "application_type": "request_data",
+                },
+            )
             submit_content_to_workflow(application, request.user, request=request)
+            logger.info(
+                "Service application workflow submitted",
+                extra={
+                    "event": "applications.service_application.workflow.submitted",
+                    "application_id": str(application.id),
+                    "application_type": "request_data",
+                },
+            )
             audit_log(
                 actor=request.user,
                 action="submitted",
@@ -228,7 +264,23 @@ class ServiceApplicationListCreateView(ListCreateAPIView):
             )
             serializer.is_valid(raise_exception=True)
             application = serializer.save()
+            logger.info(
+                "Service application saved",
+                extra={
+                    "event": "applications.service_application.create.saved",
+                    "application_id": str(application.id),
+                    "application_type": "researcher",
+                },
+            )
             submit_content_to_workflow(application, request.user, request=request)
+            logger.info(
+                "Service application workflow submitted",
+                extra={
+                    "event": "applications.service_application.workflow.submitted",
+                    "application_id": str(application.id),
+                    "application_type": "researcher",
+                },
+            )
             audit_log(
                 actor=request.user,
                 action="submitted",
@@ -272,6 +324,14 @@ class ServiceApplicationDetailView(RetrieveAPIView):
             return obj
         from rest_framework.exceptions import NotFound
 
+        logger.warning(
+            "Service application detail access denied or not found",
+            extra={
+                "event": "applications.service_application.detail.denied",
+                "application_id": str(pk),
+                "actor_user_id": str(getattr(user, "id", "")),
+            },
+        )
         raise NotFound()
 
     def retrieve(
@@ -333,6 +393,13 @@ class DirectorateListCreateView(ListCreateAPIView):
     def perform_create(self: "DirectorateListCreateView", serializer: Any) -> None:
         """Create directorate then a role 'Directorate Manager of {name_en}' and link it."""
         directorate = serializer.save()
+        logger.info(
+            "Directorate created",
+            extra={
+                "event": "applications.directorate.created",
+                "directorate_id": str(directorate.id),
+            },
+        )
         max_en_len = _MANAGER_ROLE_NAME_MAX - _MANAGER_ROLE_PREFIX_LEN
         role_name = f"Directorate Manager of {directorate.name_en[:max_en_len]}"
         role_name_ar = _directorate_manager_role_name_ar(directorate.name_ar)
@@ -405,10 +472,12 @@ class DirectorateDetailView(RetrieveUpdateAPIView):
         old_is_active = instance.is_active
         _snapshot_before = build_audit_snapshot(instance)
         super().perform_update(serializer)
+        departments_updated_count = 0
+        roles_renamed_count = 0
         if old_is_active and not instance.is_active:
-            instance.departments.update(is_active=False)
+            departments_updated_count = instance.departments.update(is_active=False)
         elif not old_is_active and instance.is_active:
-            instance.departments.update(is_active=True)
+            departments_updated_count = instance.departments.update(is_active=True)
         new_name_en = instance.name_en
         if old_name_en != new_name_en:
             max_en_len = _MANAGER_ROLE_NAME_MAX - _MANAGER_ROLE_PREFIX_LEN
@@ -418,6 +487,7 @@ class DirectorateDetailView(RetrieveUpdateAPIView):
             ):
                 role.name = new_dir_role_name
                 role.save()
+                roles_renamed_count += 1
                 break
             new_auditor_name = _data_auditor_role_name_en(new_name_en)
             for role in instance.roles.filter(
@@ -425,6 +495,7 @@ class DirectorateDetailView(RetrieveUpdateAPIView):
             ):
                 role.name = new_auditor_name
                 role.save()
+                roles_renamed_count += 1
                 break
             for department in instance.departments.all():
                 new_dept_role_name = _department_manager_role_name(
@@ -436,6 +507,7 @@ class DirectorateDetailView(RetrieveUpdateAPIView):
                 ):
                     role.name = new_dept_role_name
                     role.save()
+                    roles_renamed_count += 1
                     break
         if old_name_ar != instance.name_ar:
             new_mgr_ar = _directorate_manager_role_name_ar(instance.name_ar)
@@ -444,6 +516,7 @@ class DirectorateDetailView(RetrieveUpdateAPIView):
             ):
                 role.name_ar = new_mgr_ar
                 role.save(update_fields=["name_ar", "updated_at"])
+                roles_renamed_count += 1
                 break
             new_auditor_ar = _data_auditor_role_name_ar(instance.name_ar)
             for role in instance.roles.filter(
@@ -451,7 +524,20 @@ class DirectorateDetailView(RetrieveUpdateAPIView):
             ):
                 role.name_ar = new_auditor_ar
                 role.save(update_fields=["name_ar", "updated_at"])
+                roles_renamed_count += 1
                 break
+        logger.info(
+            "Directorate updated",
+            extra={
+                "event": "applications.directorate.updated",
+                "directorate_id": str(instance.id),
+                "name_en_changed": old_name_en != instance.name_en,
+                "name_ar_changed": old_name_ar != instance.name_ar,
+                "active_changed": old_is_active != instance.is_active,
+                "departments_updated_count": departments_updated_count,
+                "roles_renamed_count": roles_renamed_count,
+            },
+        )
         _db, _da = diff_snapshots(_snapshot_before, build_audit_snapshot(instance))
         audit_log(
             actor=getattr(self.request, "user", None),
@@ -509,6 +595,15 @@ class DepartmentListCreateView(ListCreateAPIView):
             },
         )
         department.roles.add(role)
+        logger.info(
+            "Department created",
+            extra={
+                "event": "applications.department.created",
+                "department_id": str(department.id),
+                "directorate_id": str(department.directorate_id),
+                "manager_role_created": bool(role),
+            },
+        )
         audit_log(
             actor=getattr(self.request, "user", None),
             action="created",
@@ -548,6 +643,7 @@ class DepartmentDetailView(RetrieveUpdateAPIView):
         _snapshot_before = build_audit_snapshot(instance)
         super().perform_update(serializer)
         new_name_en = instance.name_en
+        role_renamed = False
         if old_name_en != new_name_en:
             new_role_name = _department_manager_role_name(
                 new_name_en,
@@ -556,7 +652,17 @@ class DepartmentDetailView(RetrieveUpdateAPIView):
             for role in instance.roles.filter(name__startswith=_DEPT_MANAGER_PREFIX):
                 role.name = new_role_name
                 role.save()
+                role_renamed = True
                 break
+        logger.info(
+            "Department updated",
+            extra={
+                "event": "applications.department.updated",
+                "department_id": str(instance.id),
+                "name_changed": old_name_en != new_name_en,
+                "role_renamed": role_renamed,
+            },
+        )
         _db, _da = diff_snapshots(_snapshot_before, build_audit_snapshot(instance))
         audit_log(
             actor=getattr(self.request, "user", None),
@@ -657,7 +763,33 @@ class ExternalEntityExcelApplicationListCreateView(ListCreateAPIView):
     ) -> None:
         """Create application, attach templates, start workflow, and audit."""
         application = serializer.save()
-        submit_content_to_workflow(application, self.request.user, request=self.request)
+        logger.info(
+            "External excel application created",
+            extra={
+                "event": "applications.external_excel.created",
+                "application_id": str(application.id),
+                "directorate_id": str(application.directorate_id),
+            },
+        )
+        try:
+            submit_content_to_workflow(application, self.request.user, request=self.request)
+            logger.info(
+                "External excel application workflow submitted",
+                extra={
+                    "event": "applications.external_excel.workflow.submitted",
+                    "application_id": str(application.id),
+                },
+            )
+        except Exception:
+            logger.error(
+                "Failed to submit external excel application to workflow",
+                extra={
+                    "event": "applications.external_excel.workflow.submit_failed",
+                    "application_id": str(application.id),
+                },
+                exc_info=True,
+            )
+            raise
         audit_log(
             actor=self.request.user,
             action="submitted",

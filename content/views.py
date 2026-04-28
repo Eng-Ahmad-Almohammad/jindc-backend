@@ -1,5 +1,6 @@
 """Views for content app API endpoints."""
 
+import logging
 from typing import Any
 
 from django.contrib.contenttypes.models import ContentType
@@ -52,6 +53,8 @@ from .serializers import (
     TopicFollowListSerializer,
     TopicMetadataSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 _NODE_TYPE_TO_AUDIT_MODULE = {
     "topic": AuditModuleChoices.TOPIC,
@@ -518,6 +521,15 @@ class ContentNodeAdminListCreateView(BaseContentNodeTypedView, ListCreateAPIView
                 {"type": [_("Invalid content node type.")]},
                 code="invalid_type",
             )
+        logger.info(
+            "Content node created",
+            extra={
+                "event": "content.node.created",
+                "node_id": str(node.id),
+                "node_type": node_type,
+                "parent_id": str(node.parent_id) if node.parent_id else None,
+            },
+        )
         audit_log(
             actor=self.request.user,
             action="created",
@@ -605,6 +617,15 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
                     serializer.validated_data,
                     request=request,
                 )
+                logger.info(
+                    "Content node version created from published node update",
+                    extra={
+                        "event": "content.node.version_created_for_update",
+                        "source_node_id": str(instance.id),
+                        "new_node_id": str(new_node.id),
+                        "node_type": self.get_node_type(),
+                    },
+                )
                 detail_serializer = ContentNodeDetailSerializer(new_node)
                 return Response(detail_serializer.data, status=status.HTTP_200_OK)
 
@@ -613,6 +634,15 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
                 WorkflowExecutionStatusChoices.ACTIVE,
                 WorkflowExecutionStatusChoices.PAUSED,
             ]:
+                logger.warning(
+                    "Content node update blocked by active workflow",
+                    extra={
+                        "event": "content.node.update.blocked.workflow_active",
+                        "node_id": str(instance.id),
+                        "node_type": self.get_node_type(),
+                        "workflow_status": workflow_instance.status,
+                    },
+                )
                 raise ValidationError(
                     {
                         "detail": _(
@@ -635,6 +665,15 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
         _db, _da = diff_snapshots(
             _snapshot_before,
             build_audit_snapshot(updated_instance),
+        )
+        logger.info(
+            "Content node updated",
+            extra={
+                "event": "content.node.updated",
+                "node_id": str(updated_instance.id),
+                "node_type": self.get_node_type(),
+                "changed_fields_count": len(_da),
+            },
         )
         audit_log(
             actor=request.user,
@@ -689,6 +728,15 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
             WorkflowExecutionStatusChoices.ACTIVE,
             WorkflowExecutionStatusChoices.PAUSED,
         ]:
+            logger.warning(
+                "Content node delete blocked by active workflow",
+                extra={
+                    "event": "content.node.delete.blocked.workflow_active",
+                    "node_id": str(instance.id),
+                    "node_type": instance.type,
+                    "workflow_status": workflow_instance.status,
+                },
+            )
             raise ValidationError(
                 {
                     "detail": _(
@@ -709,6 +757,14 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
             # Block if any newer version in the chain is currently under review
             blocking_instance = check_active_workflow_in_version_chain(instance)
             if blocking_instance:
+                logger.warning(
+                    "Content node delete blocked by newer version in active workflow",
+                    extra={
+                        "event": "content.node.delete.blocked.active_version_in_chain",
+                        "node_id": str(instance.id),
+                        "node_type": instance.type,
+                    },
+                )
                 raise ValidationError(
                     (
                         "Cannot delete published ContentNode version while a newer version "
@@ -718,6 +774,14 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
                 )
             # Block if there is any newer, non-archived version (draft or otherwise)
             if has_newer_unarchived_version_in_chain(instance):
+                logger.warning(
+                    "Content node delete blocked by newer draft version",
+                    extra={
+                        "event": "content.node.delete.blocked.newer_draft",
+                        "node_id": str(instance.id),
+                        "node_type": instance.type,
+                    },
+                )
                 raise ValidationError(
                     {
                         "detail": _(
@@ -738,6 +802,15 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
                 else child_blocking_instance.object_id
             )
 
+            logger.warning(
+                "Content node delete blocked by child in active workflow",
+                extra={
+                    "event": "content.node.delete.blocked.child_in_workflow",
+                    "node_id": str(instance.id),
+                    "node_type": instance.type,
+                    "child_object_id": str(child_blocking_instance.object_id),
+                },
+            )
             raise ValidationError(
                 {
                     "detail": _(
@@ -758,6 +831,20 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
                 getattr(related, "name_en", None) or str(related)
                 if related
                 else related_blocking_instance.object_id
+            )
+            logger.warning(
+                "Content node delete blocked by related content in active workflow",
+                extra={
+                    "event": "content.node.delete.blocked.related_content_in_workflow",
+                    "node_id": str(instance.id),
+                    "node_type": instance.type,
+                    "related_object_id": str(related_blocking_instance.object_id),
+                    "related_content_type": (
+                        related_blocking_instance.content_type.model
+                        if related_blocking_instance.content_type
+                        else None
+                    ),
+                },
             )
             raise ValidationError(
                 {
@@ -783,6 +870,14 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
             request=request,
             content_object=instance,
             data_before=build_audit_snapshot(instance),
+        )
+        logger.info(
+            "Content node deleted",
+            extra={
+                "event": "content.node.deleted",
+                "node_id": str(instance.id),
+                "node_type": instance.type,
+            },
         )
 
         return super().destroy(request, *args, **kwargs)
@@ -814,6 +909,14 @@ class ContentNodeSubmitToWorkflowView(BaseContentNodeTypedView, APIView):
             is_archived=False,
         ).first()
         if not node:
+            logger.warning(
+                "Content node workflow submit failed: node not found",
+                extra={
+                    "event": "content.node.workflow_submit.failed.not_found",
+                    "node_id": str(id),
+                    "node_type": self.get_node_type(),
+                },
+            )
             raise ValidationError(
                 {"id": ["Content node not found."]},
                 code="not_found",
@@ -821,6 +924,14 @@ class ContentNodeSubmitToWorkflowView(BaseContentNodeTypedView, APIView):
 
         self.check_object_permissions(request, node)
         submit_content_to_workflow(node, request.user, request=request)
+        logger.info(
+            "Content node submitted to workflow",
+            extra={
+                "event": "content.node.workflow_submitted",
+                "node_id": str(node.id),
+                "node_type": self.get_node_type(),
+            },
+        )
         audit_log(
             actor=request.user,
             action="submitted_to_workflow",

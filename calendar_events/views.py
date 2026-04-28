@@ -1,6 +1,7 @@
 """Views for calendar event endpoints."""
 
 from datetime import datetime
+import logging
 from typing import Any, Dict, List
 
 from django.db.models import Exists, OuterRef, QuerySet
@@ -32,6 +33,8 @@ from calendar_events.serializers import (
 from calendar_events.tasks import delete_file_from_storage
 from calendar_events.utils import build_calendar_ics, generate_occurrences, parse_datetime
 from identity.permissions import HasAccessContext, HasPermissionWithContext
+
+logger = logging.getLogger(__name__)
 
 
 class CalendarEventListView(ListAPIView):
@@ -136,9 +139,28 @@ class CalendarEventListView(ListAPIView):
             page = self.paginate_queryset(all_occurrences)
             if page is not None:
                 serialized_data = self._serialize_occurrences(page)
+                logger.info(
+                    "Calendar events listed with occurrence expansion",
+                    extra={
+                        "event": "calendar_events.list.expanded",
+                        "from_date": from_date.isoformat(),
+                        "to_date": to_date.isoformat(),
+                        "total_occurrences": len(all_occurrences),
+                        "page_count": len(page),
+                    },
+                )
                 return self.get_paginated_response(serialized_data)
 
             serialized_data = self._serialize_occurrences(all_occurrences)
+            logger.info(
+                "Calendar events listed with occurrence expansion",
+                extra={
+                    "event": "calendar_events.list.expanded",
+                    "from_date": from_date.isoformat(),
+                    "to_date": to_date.isoformat(),
+                    "total_occurrences": len(all_occurrences),
+                },
+            )
             return Response(serialized_data)
         else:
             # No date range provided - return events as-is without expansion
@@ -156,7 +178,21 @@ class CalendarEventListView(ListAPIView):
                     item["occurrence_date"] = item.get("event_date")
 
             if page is not None:
+                logger.info(
+                    "Calendar events listed without expansion",
+                    extra={
+                        "event": "calendar_events.list.raw",
+                        "page_count": len(page),
+                    },
+                )
                 return self.get_paginated_response(serialized_data)
+            logger.info(
+                "Calendar events listed without expansion",
+                extra={
+                    "event": "calendar_events.list.raw",
+                    "result_count": len(serialized_data),
+                },
+            )
             return Response(serialized_data)
 
 
@@ -302,6 +338,15 @@ class CalendarEventAdminListCreateView(ListCreateAPIView):
     ) -> None:
         """Create calendar event and log audit."""
         event = serializer.save()
+        logger.info(
+            "Calendar event created",
+            extra={
+                "event": "calendar_events.admin.created",
+                "calendar_event_id": str(event.id),
+                "is_recurring": bool(event.is_recurring),
+                "recurrence": event.recurrence,
+            },
+        )
         audit_log(
             actor=self.request.user,
             action="created",
@@ -381,6 +426,7 @@ class CalendarEventAdminDetailView(RetrieveUpdateDestroyAPIView):
 
         instance.refresh_from_db()
         _db, _da = diff_snapshots(_snapshot_before, build_audit_snapshot(instance))
+        image_changed = False
         audit_log(
             actor=request.user,
             action="updated",
@@ -399,6 +445,17 @@ class CalendarEventAdminDetailView(RetrieveUpdateDestroyAPIView):
             # If image changed (or was cleared), delete the old image asynchronously
             if old_image_path != new_image_path:
                 delete_file_from_storage.delay(old_image_path)
+                image_changed = True
+
+        logger.info(
+            "Calendar event updated",
+            extra={
+                "event": "calendar_events.admin.updated",
+                "calendar_event_id": str(instance.id),
+                "changed_fields_count": len(_da),
+                "image_changed": image_changed,
+            },
+        )
 
         return response
 
@@ -428,6 +485,15 @@ class CalendarEventAdminDetailView(RetrieveUpdateDestroyAPIView):
         # Delete the image asynchronously
         if image_path:
             delete_file_from_storage.delay(image_path)
+
+        logger.info(
+            "Calendar event deleted",
+            extra={
+                "event": "calendar_events.admin.deleted",
+                "calendar_event_id": str(instance.id),
+                "had_image": bool(image_path),
+            },
+        )
 
         return response
 
@@ -469,7 +535,16 @@ class CalendarEventReminderListCreateView(ListCreateAPIView):
         serializer: CalendarEventReminderSerializer,
     ) -> None:
         """Create reminder for current user."""
-        serializer.save(user=self.request.user)
+        reminder = serializer.save(user=self.request.user)
+        logger.info(
+            "Calendar event reminder created",
+            extra={
+                "event": "calendar_events.reminder.created",
+                "reminder_id": str(reminder.id),
+                "calendar_event_id": str(reminder.calendar_event_id),
+                "reminder_offset": reminder.reminder_offset,
+            },
+        )
 
 
 class CalendarEventReminderDetailView(RetrieveDestroyAPIView):
@@ -504,6 +579,27 @@ class CalendarEventReminderDetailView(RetrieveDestroyAPIView):
             )
             .order_by("-created_at")
         )
+
+    def destroy(
+        self: "CalendarEventReminderDetailView",
+        request: Request,
+        *args: object,
+        **kwargs: object,
+    ) -> Response:
+        """Delete reminder and emit a structured lifecycle log."""
+        reminder = self.get_object()
+        reminder_id = str(reminder.id)
+        calendar_event_id = str(reminder.calendar_event_id)
+        response = super().destroy(request, *args, **kwargs)
+        logger.info(
+            "Calendar event reminder deleted",
+            extra={
+                "event": "calendar_events.reminder.deleted",
+                "reminder_id": reminder_id,
+                "calendar_event_id": calendar_event_id,
+            },
+        )
+        return response
 
 
 class CalendarEventICSFeedView(View):

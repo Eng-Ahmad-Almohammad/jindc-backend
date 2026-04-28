@@ -1,6 +1,7 @@
 """Views for workflow app."""
 
 import csv
+import logging
 from typing import Any
 
 from django.contrib.contenttypes.models import ContentType
@@ -72,6 +73,8 @@ from workflow.services import (
     unclaim_workflow_item,
 )
 
+logger = logging.getLogger(__name__)
+
 
 class IsSuperUser(BasePermission):
     """Permission class that checks if user is a superuser."""
@@ -111,6 +114,18 @@ class WorkflowListCreateView(ListCreateAPIView):
             ),
         ]
 
+    def perform_create(self: "WorkflowListCreateView", serializer: WorkflowSerializer) -> None:
+        """Create workflow and emit lifecycle log."""
+        workflow = serializer.save()
+        logger.info(
+            "Workflow created",
+            extra={
+                "event": "workflow.view.workflow.created",
+                "workflow_id": str(workflow.id),
+                "actor_id": str(self.request.user.id),
+            },
+        )
+
 
 class WorkflowDetailView(RetrieveUpdateDestroyAPIView):
     """Retrieve, update, or delete a workflow.
@@ -134,6 +149,24 @@ class WorkflowDetailView(RetrieveUpdateDestroyAPIView):
             ]
         return [IsSuperUser()]
 
+    def update(
+        self: "WorkflowDetailView",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Update workflow and emit lifecycle log."""
+        response = super().update(request, *args, **kwargs)
+        logger.info(
+            "Workflow updated",
+            extra={
+                "event": "workflow.view.workflow.updated",
+                "workflow_id": str(self.get_object().id),
+                "actor_id": str(request.user.id),
+            },
+        )
+        return response
+
     def destroy(
         self: "WorkflowDetailView",
         request: Request,
@@ -154,6 +187,13 @@ class WorkflowDetailView(RetrieveUpdateDestroyAPIView):
         ).exists()
 
         if active_instances:
+            logger.warning(
+                "Workflow delete blocked due to active instances",
+                extra={
+                    "event": "workflow.view.workflow.delete.blocked.active_instances",
+                    "workflow_id": str(instance.id),
+                },
+            )
             raise serializers.ValidationError(
                 {
                     "error": (
@@ -166,7 +206,16 @@ class WorkflowDetailView(RetrieveUpdateDestroyAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        return super().destroy(request, *args, **kwargs)
+        response = super().destroy(request, *args, **kwargs)
+        logger.info(
+            "Workflow deleted",
+            extra={
+                "event": "workflow.view.workflow.deleted",
+                "workflow_id": str(instance.id),
+                "actor_id": str(request.user.id),
+            },
+        )
+        return response
 
 
 class StepListCreateView(ListCreateAPIView):
@@ -193,6 +242,19 @@ class StepListCreateView(ListCreateAPIView):
             ]
         return [IsSuperUser()]
 
+    def perform_create(self: "StepListCreateView", serializer: StepSerializer) -> None:
+        """Create step and emit lifecycle log."""
+        step = serializer.save()
+        logger.info(
+            "Workflow step created",
+            extra={
+                "event": "workflow.view.step.created",
+                "step_id": str(step.id),
+                "workflow_id": str(step.workflow_id),
+                "actor_id": str(self.request.user.id),
+            },
+        )
+
 
 class StepDetailView(RetrieveUpdateDestroyAPIView):
     """Retrieve, update, or delete a step.
@@ -216,6 +278,24 @@ class StepDetailView(RetrieveUpdateDestroyAPIView):
             ]
         return [IsSuperUser()]
 
+    def update(
+        self: "StepDetailView",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Update step and emit lifecycle log."""
+        response = super().update(request, *args, **kwargs)
+        logger.info(
+            "Workflow step updated",
+            extra={
+                "event": "workflow.view.step.updated",
+                "step_id": str(self.get_object().id),
+                "actor_id": str(request.user.id),
+            },
+        )
+        return response
+
     def destroy(
         self: "StepDetailView",
         request: Request,
@@ -226,6 +306,14 @@ class StepDetailView(RetrieveUpdateDestroyAPIView):
         instance = self.get_object()
 
         if instance.is_initial:
+            logger.warning(
+                "Workflow step delete blocked for initial step",
+                extra={
+                    "event": "workflow.view.step.delete.blocked.initial_step",
+                    "step_id": str(instance.id),
+                    "workflow_id": str(instance.workflow_id),
+                },
+            )
             return Response(
                 {
                     "error": (
@@ -238,7 +326,16 @@ class StepDetailView(RetrieveUpdateDestroyAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        return super().destroy(request, *args, **kwargs)
+        response = super().destroy(request, *args, **kwargs)
+        logger.info(
+            "Workflow step deleted",
+            extra={
+                "event": "workflow.view.step.deleted",
+                "step_id": str(instance.id),
+                "actor_id": str(request.user.id),
+            },
+        )
+        return response
 
 
 class ActionListCreateView(ListCreateAPIView):
@@ -265,6 +362,19 @@ class ActionListCreateView(ListCreateAPIView):
             ]
         return [IsSuperUser()]
 
+    def perform_create(self: "ActionListCreateView", serializer: ActionSerializer) -> None:
+        """Create action and emit lifecycle log."""
+        action = serializer.save()
+        logger.info(
+            "Workflow action created",
+            extra={
+                "event": "workflow.view.action_definition.created",
+                "action_id": str(action.id),
+                "step_id": str(action.step_id),
+                "actor_id": str(self.request.user.id),
+            },
+        )
+
 
 class ActionDetailView(RetrieveUpdateDestroyAPIView):
     """Retrieve, update, or delete an action.
@@ -287,6 +397,43 @@ class ActionDetailView(RetrieveUpdateDestroyAPIView):
                 ),
             ]
         return [IsSuperUser()]
+
+    def update(
+        self: "ActionDetailView",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Update action and emit lifecycle log."""
+        response = super().update(request, *args, **kwargs)
+        logger.info(
+            "Workflow action updated",
+            extra={
+                "event": "workflow.view.action_definition.updated",
+                "action_id": str(self.get_object().id),
+                "actor_id": str(request.user.id),
+            },
+        )
+        return response
+
+    def destroy(
+        self: "ActionDetailView",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Delete action and emit lifecycle log."""
+        instance = self.get_object()
+        response = super().destroy(request, *args, **kwargs)
+        logger.info(
+            "Workflow action deleted",
+            extra={
+                "event": "workflow.view.action_definition.deleted",
+                "action_id": str(instance.id),
+                "actor_id": str(request.user.id),
+            },
+        )
+        return response
 
 
 class ContentWorkflowMappingListCreateView(ListAPIView):
@@ -337,6 +484,24 @@ class ContentWorkflowMappingDetailView(RetrieveUpdateAPIView):
                 ),
             ]
         return [IsSuperUser()]
+
+    def update(
+        self: "ContentWorkflowMappingDetailView",
+        request: Request,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
+        """Update mapping and emit lifecycle log."""
+        response = super().update(request, *args, **kwargs)
+        logger.info(
+            "Content workflow mapping updated",
+            extra={
+                "event": "workflow.view.content_workflow_mapping.updated",
+                "mapping_id": str(self.get_object().id),
+                "actor_id": str(request.user.id),
+            },
+        )
+        return response
 
 
 class WorkflowReviewPoolView(ListAPIView):
@@ -447,6 +612,14 @@ class WorkflowClaimView(APIView):
             workflow_instance,
             request.user,
             request=request,
+        )
+        logger.info(
+            "Workflow claim request completed",
+            extra={
+                "event": "workflow.view.claim.completed",
+                "workflow_instance_id": str(updated_instance.id),
+                "actor_id": str(request.user.id),
+            },
         )
         return Response(
             WorkflowInstanceSerializer(updated_instance).data,
@@ -618,6 +791,14 @@ class WorkflowUnclaimView(APIView):
             request.user,
             request=request,
         )
+        logger.info(
+            "Workflow unclaim request completed",
+            extra={
+                "event": "workflow.view.unclaim.completed",
+                "workflow_instance_id": str(updated_instance.id),
+                "actor_id": str(request.user.id),
+            },
+        )
         return Response(
             WorkflowInstanceSerializer(updated_instance).data,
             status=status.HTTP_200_OK,
@@ -658,6 +839,15 @@ class WorkflowActionView(APIView):
             serializer.validated_data.get("notes"),
             payload=payload or None,
             request=request,
+        )
+        logger.info(
+            "Workflow action request completed",
+            extra={
+                "event": "workflow.view.action.completed",
+                "workflow_instance_id": str(updated_instance.id),
+                "actor_id": str(request.user.id),
+                "action_execution_id": str(serializer.validated_data["action_id"]),
+            },
         )
         return Response(
             WorkflowInstanceSerializer(updated_instance).data,
@@ -722,6 +912,14 @@ class WorkflowAuditLogView(APIView):
         try:
             content_type_obj = ContentType.objects.get(model=content_type.lower())
         except ContentType.DoesNotExist:
+            logger.warning(
+                "Workflow audit log request failed: invalid content type",
+                extra={
+                    "event": "workflow.view.audit_log.failed.invalid_content_type",
+                    "content_type": content_type,
+                    "object_id": str(object_id),
+                },
+            )
             return Response(
                 {
                     "detail": _(
@@ -745,6 +943,14 @@ class WorkflowAuditLogView(APIView):
         )
 
         if not workflow_instance:
+            logger.warning(
+                "Workflow audit log request failed: workflow instance not found",
+                extra={
+                    "event": "workflow.view.audit_log.failed.workflow_not_found",
+                    "content_type": content_type.lower(),
+                    "object_id": str(object_id),
+                },
+            )
             return Response(
                 {
                     "detail": _(
@@ -757,6 +963,14 @@ class WorkflowAuditLogView(APIView):
         # Get audit logs
         audit_logs = self._get_audit_logs(workflow_instance)
         serializer = WorkflowAuditLogSerializer(audit_logs, many=True)
+        logger.info(
+            "Workflow audit log retrieved",
+            extra={
+                "event": "workflow.view.audit_log.retrieved",
+                "workflow_instance_id": str(workflow_instance.id),
+                "entries_count": len(serializer.data),
+            },
+        )
 
         return Response(
             {
@@ -906,6 +1120,13 @@ class WorkflowReopenTargetsView(APIView):
             content_object,
             (ResearcherApplication, RequestDataApplication),
         ):
+            logger.warning(
+                "Workflow reopen targets failed: underlying application missing",
+                extra={
+                    "event": "workflow.view.reopen_targets.failed.application_missing",
+                    "workflow_instance_id": str(workflow_instance.id),
+                },
+            )
             return Response(
                 {
                     "detail": _(
@@ -919,6 +1140,14 @@ class WorkflowReopenTargetsView(APIView):
             WorkflowExecutionStatusChoices.COMPLETED,
             WorkflowExecutionStatusChoices.REJECTED,
         ):
+            logger.warning(
+                "Workflow reopen targets failed: invalid workflow status",
+                extra={
+                    "event": "workflow.view.reopen_targets.failed.invalid_status",
+                    "workflow_instance_id": str(workflow_instance.id),
+                    "status": workflow_instance.status,
+                },
+            )
             return Response(
                 {"detail": _("Only completed or rejected workflows can be reopened.")},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -926,6 +1155,14 @@ class WorkflowReopenTargetsView(APIView):
 
         steps = get_reopen_target_steps(workflow_instance)
         serializer = ReopenTargetStepSerializer(steps, many=True)
+        logger.info(
+            "Workflow reopen targets retrieved",
+            extra={
+                "event": "workflow.view.reopen_targets.retrieved",
+                "workflow_instance_id": str(workflow_instance.id),
+                "targets_count": len(serializer.data),
+            },
+        )
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
@@ -1030,6 +1267,13 @@ class WorkflowReopenView(APIView):
             content_object,
             (ResearcherApplication, RequestDataApplication),
         ):
+            logger.warning(
+                "Workflow reopen request failed: underlying application missing",
+                extra={
+                    "event": "workflow.view.reopen.failed.application_missing",
+                    "workflow_instance_id": str(workflow_instance.id),
+                },
+            )
             return Response(
                 {
                     "detail": _(
@@ -1047,6 +1291,17 @@ class WorkflowReopenView(APIView):
             request.user,
             notes=serializer.validated_data.get("notes", ""),
             request=request,
+        )
+        logger.info(
+            "Workflow reopen request completed",
+            extra={
+                "event": "workflow.view.reopen.completed",
+                "workflow_instance_id": str(updated_instance.id),
+                "actor_id": str(request.user.id),
+                "target_step_execution_id": str(
+                    serializer.validated_data["target_step_execution_id"],
+                ),
+            },
         )
         return Response(
             WorkflowInstanceSerializer(updated_instance).data,

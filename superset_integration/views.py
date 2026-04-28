@@ -104,6 +104,17 @@ class AvailableChartsView(APIView):
                 page=page["page"],
                 page_size=page["page_size"],
             )
+            logger.info(
+                "Available Superset charts retrieved",
+                extra={
+                    "event": "superset_integration.charts.available.retrieved",
+                    "chart_type": chart_type,
+                    "page": page["page"],
+                    "page_size": page["page_size"],
+                    "search_term": search_term,
+                    "result_count": len(superset_response.get("result", [])),
+                },
+            )
 
             # Format and return response using REST framework pagination format
             return self._format_response(
@@ -112,6 +123,14 @@ class AvailableChartsView(APIView):
                 request,
             )
         except Exception as exc:  # pragma: no cover - relies on external service
+            logger.exception(
+                "Failed to fetch available Superset charts",
+                extra={
+                    "event": "superset_integration.charts.available.failed",
+                    "chart_type": chart_type,
+                    "search_term": search_term,
+                },
+            )
             return Response(
                 {"error": f"Failed to fetch charts: {exc}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -305,6 +324,16 @@ class AvailableDatasetsView(APIView):
             ]
 
             serializer = SupersetDatasetSerializer(available, many=True)
+            logger.info(
+                "Available Superset datasets retrieved",
+                extra={
+                    "event": "superset_integration.datasets.available.retrieved",
+                    "page": page,
+                    "page_size": page_size,
+                    "search_term": search_term,
+                    "result_count": len(available),
+                },
+            )
             return Response(
                 {
                     "page": page,
@@ -314,6 +343,12 @@ class AvailableDatasetsView(APIView):
                 },
             )
         except Exception as exc:  # pragma: no cover - relies on external service
+            logger.exception(
+                "Failed to fetch available Superset datasets",
+                extra={
+                    "event": "superset_integration.datasets.available.failed",
+                },
+            )
             return Response(
                 {"error": f"Failed to fetch datasets: {exc}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -396,6 +431,13 @@ class DatasetColumnsView(APIView):
         try:
             dataset_details = SupersetClientManager.get_dataset_by_id(superset_id)
         except Exception as exc:  # pragma: no cover - relies on external service
+            logger.exception(
+                "Failed to fetch Superset dataset columns",
+                extra={
+                    "event": "superset_integration.dataset.columns.failed",
+                    "superset_id": superset_id,
+                },
+            )
             return Response(
                 {"error": f"Failed to fetch dataset details: {exc}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -412,6 +454,14 @@ class DatasetColumnsView(APIView):
             {
                 "superset_id": superset_id,
                 "columns": column_names,
+            },
+        )
+        logger.info(
+            "Superset dataset columns retrieved",
+            extra={
+                "event": "superset_integration.dataset.columns.retrieved",
+                "superset_id": superset_id,
+                "columns_count": len(column_names),
             },
         )
         return Response(serializer.data)
@@ -481,6 +531,14 @@ class DatasetAdminListCreateView(ListCreateAPIView):
         )
         serializer.is_valid(raise_exception=True)
         dataset = serializer.save()
+        logger.info(
+            "Dataset created",
+            extra={
+                "event": "superset_integration.dataset.created",
+                "dataset_id": str(dataset.id),
+                "superset_dataset_id": dataset.superset_dataset_id,
+            },
+        )
         audit_log(
             actor=request.user,
             action="created",
@@ -574,6 +632,14 @@ class DatasetAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                     validated_data=serializer.validated_data,
                     request=request,
                 )
+                logger.info(
+                    "Dataset version created from published update",
+                    extra={
+                        "event": "superset_integration.dataset.version_created_for_update",
+                        "source_dataset_id": str(instance.id),
+                        "new_dataset_id": str(new_dataset.id),
+                    },
+                )
                 detail_serializer = DatasetDetailSerializer(new_dataset)
                 return Response(detail_serializer.data, status=status.HTTP_200_OK)
 
@@ -582,6 +648,14 @@ class DatasetAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                 WorkflowExecutionStatusChoices.ACTIVE,
                 WorkflowExecutionStatusChoices.PAUSED,
             ]:
+                logger.warning(
+                    "Dataset update blocked by active workflow",
+                    extra={
+                        "event": "superset_integration.dataset.update.blocked.workflow_locked",
+                        "dataset_id": str(instance.id),
+                        "workflow_status": workflow_instance.status,
+                    },
+                )
                 raise ValidationError(
                     {
                         "detail": _(
@@ -604,6 +678,14 @@ class DatasetAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
         _db, _da = diff_snapshots(
             _snapshot_before,
             build_audit_snapshot(updated_instance),
+        )
+        logger.info(
+            "Dataset updated",
+            extra={
+                "event": "superset_integration.dataset.updated",
+                "dataset_id": str(updated_instance.id),
+                "changed_fields_count": len(_da),
+            },
         )
         audit_log(
             actor=request.user,
@@ -637,6 +719,14 @@ class DatasetAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
             WorkflowExecutionStatusChoices.ACTIVE,
             WorkflowExecutionStatusChoices.PAUSED,
         ]:
+            logger.warning(
+                "Dataset delete blocked by active workflow",
+                extra={
+                    "event": "superset_integration.dataset.delete.blocked.workflow_locked",
+                    "dataset_id": str(instance.id),
+                    "workflow_status": workflow_instance.status,
+                },
+            )
             raise ValidationError(
                 {
                     "detail": _(
@@ -654,6 +744,13 @@ class DatasetAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
         ):
             blocking_instance = check_active_workflow_in_version_chain(instance)
             if blocking_instance:
+                logger.warning(
+                    "Dataset delete blocked by active newer version in workflow",
+                    extra={
+                        "event": "superset_integration.dataset.delete.blocked.active_version_in_chain",
+                        "dataset_id": str(instance.id),
+                    },
+                )
                 raise ValidationError(
                     {
                         "detail": _(
@@ -671,6 +768,13 @@ class DatasetAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
             request=request,
             content_object=instance,
             data_before=build_audit_snapshot(instance),
+        )
+        logger.info(
+            "Dataset deleted",
+            extra={
+                "event": "superset_integration.dataset.deleted",
+                "dataset_id": str(instance.id),
+            },
         )
         return super().destroy(request, *args, **kwargs)
 
@@ -696,6 +800,13 @@ class DatasetSubmitToWorkflowView(APIView):
         dataset = get_object_or_404(Dataset, id=id)
         self.check_object_permissions(request, dataset)
         submit_content_to_workflow(dataset, request.user, request=request)
+        logger.info(
+            "Dataset submitted to workflow",
+            extra={
+                "event": "superset_integration.dataset.workflow_submitted",
+                "dataset_id": str(dataset.id),
+            },
+        )
         audit_log(
             actor=request.user,
             action="submitted_to_workflow",
@@ -782,6 +893,13 @@ class DatasetDataView(APIView):
             try:
                 superset_id = int(dataset.superset_dataset_id)
             except (ValueError, TypeError) as e:
+                logger.warning(
+                    "Dataset data fetch failed: invalid Superset dataset ID",
+                    extra={
+                        "event": "superset_integration.dataset.data.failed.invalid_superset_id",
+                        "dataset_id": str(dataset.id),
+                    },
+                )
                 return Response(
                     {"error": f"Invalid Superset dataset ID: {str(e)}"},
                     status=status.HTTP_400_BAD_REQUEST,
@@ -838,11 +956,30 @@ class DatasetDataView(APIView):
             else:
                 mapped_data = superset_data
 
+            result_size = len(mapped_data) if isinstance(mapped_data, list) else 1
+            logger.info(
+                "Dataset data retrieved",
+                extra={
+                    "event": "superset_integration.dataset.data.retrieved",
+                    "dataset_id": str(dataset.id),
+                    "superset_dataset_id": dataset.superset_dataset_id,
+                    "limit": limit,
+                    "offset": offset,
+                    "result_size": result_size,
+                },
+            )
             return Response(mapped_data)
 
-        except Exception as e:
+        except Exception as exc:
+            logger.exception(
+                "Failed to fetch dataset data",
+                extra={
+                    "event": "superset_integration.dataset.data.failed",
+                    "dataset_id": str(dataset_id),
+                },
+            )
             return Response(
-                {"error": f"Failed to fetch dataset data: {str(e)}"},
+                {"error": f"Failed to fetch dataset data: {str(exc)}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -964,11 +1101,24 @@ class DashboardAdminListCreateView(ListCreateAPIView):
 
         try:
             dashboard = serializer.save()
+            logger.info(
+                "Dashboard created",
+                extra={
+                    "event": "superset_integration.dashboard.created",
+                    "dashboard_id": str(dashboard.id),
+                },
+            )
         except ValidationError:
             raise
-        except Exception as e:
+        except Exception as exc:
+            logger.exception(
+                "Failed to create dashboard",
+                extra={
+                    "event": "superset_integration.dashboard.create.failed",
+                },
+            )
             return Response(
-                {"error": _(f"Failed to create dashboard: {str(e)}")},
+                {"error": _(f"Failed to create dashboard: {str(exc)}")},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -1161,6 +1311,14 @@ class DashboardAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                     validated_data=serializer.validated_data,
                     request=request,
                 )
+                logger.info(
+                    "Dashboard version created from published update",
+                    extra={
+                        "event": "superset_integration.dashboard.version_created_for_update",
+                        "source_dashboard_id": str(instance.id),
+                        "new_dashboard_id": str(new_dashboard.id),
+                    },
+                )
                 detail_serializer = DashboardDetailSerializer(new_dashboard)
                 return Response(detail_serializer.data, status=status.HTTP_200_OK)
 
@@ -1169,6 +1327,14 @@ class DashboardAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                 WorkflowExecutionStatusChoices.ACTIVE,
                 WorkflowExecutionStatusChoices.PAUSED,
             ]:
+                logger.warning(
+                    "Dashboard update blocked by active workflow",
+                    extra={
+                        "event": "superset_integration.dashboard.update.blocked.workflow_locked",
+                        "dashboard_id": str(instance.id),
+                        "workflow_status": workflow_instance.status,
+                    },
+                )
                 raise ValidationError(
                     {
                         "detail": _(
@@ -1191,6 +1357,14 @@ class DashboardAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
         _db, _da = diff_snapshots(
             _snapshot_before,
             build_audit_snapshot(updated_instance),
+        )
+        logger.info(
+            "Dashboard updated",
+            extra={
+                "event": "superset_integration.dashboard.updated",
+                "dashboard_id": str(updated_instance.id),
+                "changed_fields_count": len(_da),
+            },
         )
         audit_log(
             actor=request.user,
@@ -1227,6 +1401,14 @@ class DashboardAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
             WorkflowExecutionStatusChoices.ACTIVE,
             WorkflowExecutionStatusChoices.PAUSED,
         ]:
+            logger.warning(
+                "Dashboard delete blocked by active workflow",
+                extra={
+                    "event": "superset_integration.dashboard.delete.blocked.workflow_locked",
+                    "dashboard_id": str(instance.id),
+                    "workflow_status": workflow_instance.status,
+                },
+            )
             raise ValidationError(
                 {
                     "detail": _(
@@ -1244,6 +1426,13 @@ class DashboardAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
         ):
             blocking_instance = check_active_workflow_in_version_chain(instance)
             if blocking_instance:
+                logger.warning(
+                    "Dashboard delete blocked by active newer version in workflow",
+                    extra={
+                        "event": "superset_integration.dashboard.delete.blocked.active_version_in_chain",
+                        "dashboard_id": str(instance.id),
+                    },
+                )
                 raise ValidationError(
                     {
                         "detail": _(
@@ -1261,6 +1450,13 @@ class DashboardAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
             request=request,
             content_object=instance,
             data_before=build_audit_snapshot(instance),
+        )
+        logger.info(
+            "Dashboard deleted",
+            extra={
+                "event": "superset_integration.dashboard.deleted",
+                "dashboard_id": str(instance.id),
+            },
         )
         return super().destroy(request, *args, **kwargs)
 
@@ -1286,6 +1482,13 @@ class DashboardSubmitToWorkflowView(APIView):
         dashboard = get_object_or_404(Dashboard, id=id)
         self.check_object_permissions(request, dashboard)
         submit_content_to_workflow(dashboard, request.user, request=request)
+        logger.info(
+            "Dashboard submitted to workflow",
+            extra={
+                "event": "superset_integration.dashboard.workflow_submitted",
+                "dashboard_id": str(dashboard.id),
+            },
+        )
         audit_log(
             actor=request.user,
             action="submitted_to_workflow",
@@ -1360,11 +1563,26 @@ class AvailableDashboardsView(APIView):
                 "page_size": limit,
             }
             dashboards = SupersetClientManager.list_dashboards(filters)
+            logger.info(
+                "Available Superset dashboards retrieved",
+                extra={
+                    "event": "superset_integration.dashboards.available.retrieved",
+                    "limit": limit,
+                    "offset": offset,
+                    "result_count": len(dashboards),
+                },
+            )
             serializer = SupersetDashboardSerializer(dashboards, many=True)
             return Response(serializer.data)
-        except Exception as e:
+        except Exception as exc:
+            logger.exception(
+                "Failed to fetch available Superset dashboards",
+                extra={
+                    "event": "superset_integration.dashboards.available.failed",
+                },
+            )
             return Response(
-                {"error": f"Failed to fetch dashboards: {str(e)}"},
+                {"error": f"Failed to fetch dashboards: {str(exc)}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -1470,11 +1688,27 @@ class EmbedTokenView(APIView):
                 user_info,
             )
             response_serializer = EmbedTokenSerializer(token_data)
+            logger.info(
+                "Superset embed token generated",
+                extra={
+                    "event": "superset_integration.embed_token.generated",
+                    "dashboard_id": str(dashboard.id),
+                    "language": lang,
+                    "authenticated": request.user.is_authenticated,
+                },
+            )
             return Response(response_serializer.data)
 
-        except Exception as e:
+        except Exception as exc:
+            logger.exception(
+                "Failed to generate Superset embed token",
+                extra={
+                    "event": "superset_integration.embed_token.failed",
+                    "dashboard_id": str(dashboard_id),
+                },
+            )
             return Response(
-                {"error": f"Failed to generate embed token: {str(e)}"},
+                {"error": f"Failed to generate embed token: {str(exc)}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -1506,6 +1740,14 @@ class DashboardEmbedView(APIView):
             "language",
         )
         serializer = DashboardProviderConfigSerializer(configs, many=True)
+        logger.info(
+            "Dashboard embed providers retrieved",
+            extra={
+                "event": "superset_integration.dashboard_embed.providers.retrieved",
+                "dashboard_id": str(dashboard.id),
+                "providers_count": len(serializer.data),
+            },
+        )
         return Response({"providers": serializer.data})
 
 
@@ -1524,6 +1766,14 @@ class DatasetConfigurationCreateView(APIView):
 
         # Create the configuration
         config = serializer.save()
+        logger.info(
+            "Dataset configuration created",
+            extra={
+                "event": "superset_integration.dataset_configuration.created",
+                "dataset_configuration_id": str(config.id),
+                "dataset_id": str(config.dataset_id),
+            },
+        )
         audit_log(
             actor=request.user,
             action="created",
@@ -1561,6 +1811,14 @@ class DatasetConfigurationRetrieveView(APIView):
 
             # Validate that dataset is published
             if not dataset.is_published:
+                logger.warning(
+                    "Dataset configuration data fetch blocked: dataset not published",
+                    extra={
+                        "event": "superset_integration.dataset_configuration.data.blocked.dataset_unpublished",
+                        "dataset_configuration_id": str(config.id),
+                        "dataset_id": str(dataset.id),
+                    },
+                )
                 return Response(
                     {"error": "Dataset is not published."},
                     status=status.HTTP_400_BAD_REQUEST,
@@ -1570,6 +1828,14 @@ class DatasetConfigurationRetrieveView(APIView):
             try:
                 superset_id = int(dataset.superset_dataset_id)
             except (ValueError, TypeError) as e:
+                logger.warning(
+                    "Dataset configuration data fetch failed: invalid Superset dataset ID",
+                    extra={
+                        "event": "superset_integration.dataset_configuration.data.failed.invalid_superset_id",
+                        "dataset_configuration_id": str(config.id),
+                        "dataset_id": str(dataset.id),
+                    },
+                )
                 return Response(
                     {"error": f"Invalid Superset dataset ID: {str(e)}"},
                     status=status.HTTP_400_BAD_REQUEST,
@@ -1630,9 +1896,28 @@ class DatasetConfigurationRetrieveView(APIView):
                 "data": mapped_data,
             }
 
+            result_size = len(mapped_data) if isinstance(mapped_data, list) else 1
+            logger.info(
+                "Dataset configuration data retrieved",
+                extra={
+                    "event": "superset_integration.dataset_configuration.data.retrieved",
+                    "dataset_configuration_id": str(config.id),
+                    "dataset_id": str(dataset.id),
+                    "limit": limit,
+                    "offset": offset,
+                    "result_size": result_size,
+                },
+            )
             return Response(response_data)
 
         except Exception as e:
+            logger.exception(
+                "Failed to fetch dataset configuration data",
+                extra={
+                    "event": "superset_integration.dataset_configuration.data.failed",
+                    "dataset_configuration_id": str(config_id),
+                },
+            )
             return Response(
                 {"error": f"Failed to fetch dataset data: {str(e)}"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,

@@ -1,5 +1,7 @@
 """Views for config app API endpoints."""
 
+import logging
+
 from rest_framework import status
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import AllowAny
@@ -14,6 +16,8 @@ from identity.permissions import HasPermissionWithContext
 
 from .models import PopulationGlobalVariables
 from .serializers import PopulationGlobalVariablesSerializer
+
+logger = logging.getLogger(__name__)
 
 
 class PopulationGlobalVariablesListView(ListAPIView):
@@ -33,7 +37,22 @@ class PopulationGlobalVariablesListView(ListAPIView):
         """Return the single PopulationGlobalVariables instance as a list."""
         instance = PopulationGlobalVariables.objects.first()
         if instance:
+            logger.info(
+                "Population global variables retrieved",
+                extra={
+                    "event": "config.population_global_variables.retrieved",
+                    "exists": True,
+                    "population_global_variables_id": str(instance.id),
+                },
+            )
             return [instance]
+        logger.info(
+            "Population global variables retrieved",
+            extra={
+                "event": "config.population_global_variables.retrieved",
+                "exists": False,
+            },
+        )
         return []
 
 
@@ -64,6 +83,7 @@ class PopulationGlobalVariablesCreateUpdateView(APIView):
     ) -> Response:
         """Create or update the PopulationGlobalVariables record (upsert)."""
         instance = PopulationGlobalVariables.objects.first()
+        action = "created" if not instance else "updated"
         serializer = self.serializer_class(
             instance,
             data=request.data,
@@ -79,10 +99,19 @@ class PopulationGlobalVariablesCreateUpdateView(APIView):
             _db, _da = diff_snapshots(_snapshot_before, build_audit_snapshot(_saved))
         else:
             _db, _da = {}, build_audit_snapshot(_saved)
+        logger.info(
+            "Population global variables upsert completed",
+            extra={
+                "event": "config.population_global_variables.upsert.completed",
+                "action": action,
+                "population_global_variables_id": str(_saved.id),
+                "changed_fields_count": len(_da),
+            },
+        )
 
         audit_log(
             actor=request.user,
-            action="created" if not instance else "updated",
+            action=action,
             module=AuditModuleChoices.POPULATION_CLOCK,
             request=request,
             data_before=_db,

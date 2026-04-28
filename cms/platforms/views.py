@@ -1,5 +1,7 @@
 """Views for CMS platforms endpoints."""
 
+import logging
+
 from rest_framework import status
 from rest_framework.generics import ListAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.permissions import AllowAny, BasePermission
@@ -13,6 +15,8 @@ from audit.services import log as audit_log
 from cms.platforms.models import Platform
 from cms.platforms.serializers import PlatformAdminSerializer, PlatformSerializer
 from identity.permissions import HasPermissionWithContext
+
+logger = logging.getLogger(__name__)
 
 
 class PlatformListView(ListAPIView):
@@ -47,6 +51,13 @@ class PlatformAdminListCreateView(APIView):
         """List all platforms (admin)."""
         qs = Platform.objects.all().order_by("-created_at")
         data = self.serializer_class(qs, many=True).data
+        logger.info(
+            "Platform list retrieved",
+            extra={
+                "event": "cms.platform.list.retrieved",
+                "result_count": len(data),
+            },
+        )
         return Response(data)
 
     def post(self: "PlatformAdminListCreateView", request: Request) -> Response:
@@ -57,6 +68,13 @@ class PlatformAdminListCreateView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         obj = serializer.save()
+        logger.info(
+            "Platform created",
+            extra={
+                "event": "cms.platform.created",
+                "platform_id": str(obj.id),
+            },
+        )
 
         audit_log(
             actor=request.user,
@@ -99,6 +117,14 @@ class PlatformAdminDetailView(RetrieveUpdateDestroyAPIView):
             _snapshot_before,
             build_audit_snapshot(serializer.instance),
         )
+        logger.info(
+            "Platform updated",
+            extra={
+                "event": "cms.platform.updated",
+                "platform_id": str(serializer.instance.id),
+                "changed_fields_count": len(_da),
+            },
+        )
         audit_log(
             actor=self.request.user,
             action="updated",
@@ -112,6 +138,13 @@ class PlatformAdminDetailView(RetrieveUpdateDestroyAPIView):
     def perform_destroy(self: "PlatformAdminDetailView", instance: Platform) -> None:
         """Delete platform and log audit event."""
         _snapshot_before = build_audit_snapshot(instance)
+        logger.info(
+            "Platform deleted",
+            extra={
+                "event": "cms.platform.deleted",
+                "platform_id": str(instance.id),
+            },
+        )
         audit_log(
             actor=self.request.user,
             action="deleted",

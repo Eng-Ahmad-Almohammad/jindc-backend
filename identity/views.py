@@ -80,6 +80,14 @@ class TokenObtainPairView(BaseTokenObtainPairView):
         is_locked_out = locked_until and locked_until > time.time()
         if is_locked_out:
             retry_after = max(1, int(locked_until - time.time()))
+            logger.warning(
+                "Login blocked due to lockout",
+                extra={
+                    "event": "identity.login.blocked.lockout",
+                    "retry_after_seconds": retry_after,
+                    "lockout_key": lockout_key,
+                },
+            )
             return Response(
                 {
                     "errors": [
@@ -170,6 +178,10 @@ class TokenObtainPairView(BaseTokenObtainPairView):
                 "User %s authenticated but does not have LOCAL identity account. "
                 "Email/password login requires LOCAL provider.",
                 authenticated_user.email,
+                extra={
+                    "event": "identity.login.failed.missing_local_identity",
+                    "user_id": str(authenticated_user.id),
+                },
             )
             return Response(
                 {
@@ -192,6 +204,14 @@ class TokenObtainPairView(BaseTokenObtainPairView):
         otp_sent = send_login_otp(authenticated_user)
 
         if otp_sent or settings.MASTER_OTP_ENABLED:
+            logger.info(
+                "Login credentials accepted, OTP challenge issued",
+                extra={
+                    "event": "identity.login.otp_challenge_issued",
+                    "user_id": str(authenticated_user.id),
+                    "master_otp_enabled": bool(settings.MASTER_OTP_ENABLED),
+                },
+            )
             return Response(
                 {
                     "message": _(
@@ -240,10 +260,26 @@ class TokenObtainPairView(BaseTokenObtainPairView):
         """
         failures = int(cache.get(failures_key, 0)) + 1
         cache.set(failures_key, failures, timeout=lockout_seconds * 2)
+        logger.warning(
+            "Login authentication failed",
+            extra={
+                "event": "identity.login.failed.invalid_credentials",
+                "username": username,
+                "failures_count": failures,
+            },
+        )
 
         if failures >= max_attempts:
             locked_until = time.time() + lockout_seconds
             cache.set(lockout_key, locked_until, timeout=lockout_seconds)
+            logger.warning(
+                "Login lockout activated",
+                extra={
+                    "event": "identity.login.lockout.activated",
+                    "username": username,
+                    "lockout_seconds": lockout_seconds,
+                },
+            )
             return Response(
                 {
                     "errors": [
@@ -824,7 +860,15 @@ class CitizenRegistrationView(APIView):
         serializer = CitizenRegistrationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        serializer.save()
+        user = serializer.save()
+        logger.info(
+            "Citizen registration completed",
+            extra={
+                "event": "identity.registration.completed",
+                "user_id": str(user.id),
+                "email": user.email,
+            },
+        )
 
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
@@ -958,6 +1002,14 @@ class VerifyOTPView(APIView):
         # Get user and validate requirements
         user, error_response = self._get_user_for_purpose(email, purpose)
         if error_response:
+            logger.warning(
+                "OTP verification precheck failed",
+                extra={
+                    "event": "identity.otp.verify.precheck_failed",
+                    "purpose": purpose,
+                    "email": email,
+                },
+            )
             return error_response
 
         # Verify OTP based on purpose
@@ -967,6 +1019,14 @@ class VerifyOTPView(APIView):
             is_valid, message = verify_registration_otp(user, code)
 
             if is_valid and user.is_verified:
+                logger.info(
+                    "OTP verification succeeded",
+                    extra={
+                        "event": "identity.otp.verify.succeeded",
+                        "purpose": purpose,
+                        "user_id": str(user.id),
+                    },
+                )
                 return Response(
                     {
                         "success": True,
@@ -983,6 +1043,14 @@ class VerifyOTPView(APIView):
                 )
 
             if not is_valid:
+                logger.warning(
+                    "OTP verification failed",
+                    extra={
+                        "event": "identity.otp.verify.failed",
+                        "purpose": purpose,
+                        "user_id": str(user.id),
+                    },
+                )
                 return Response(
                     {
                         "errors": [
@@ -1009,6 +1077,14 @@ class VerifyOTPView(APIView):
             is_valid, message = verify_login_otp(user, code)
 
             if not is_valid:
+                logger.warning(
+                    "OTP verification failed",
+                    extra={
+                        "event": "identity.otp.verify.failed",
+                        "purpose": purpose,
+                        "user_id": str(user.id),
+                    },
+                )
                 return Response(
                     {
                         "errors": [
@@ -1052,6 +1128,13 @@ class VerifyOTPView(APIView):
             # Generate tokens using the custom serializer
             refresh_token = CustomTokenObtainPairSerializer.get_token(user)
             access_token = refresh_token.access_token
+            logger.info(
+                "Login OTP verified, JWT tokens issued",
+                extra={
+                    "event": "identity.login.tokens_issued",
+                    "user_id": str(user.id),
+                },
+            )
 
             return Response(
                 {
@@ -1067,6 +1150,14 @@ class VerifyOTPView(APIView):
             is_valid, message = verify_password_reset_otp(user, code)
 
             if not is_valid:
+                logger.warning(
+                    "OTP verification failed",
+                    extra={
+                        "event": "identity.otp.verify.failed",
+                        "purpose": purpose,
+                        "user_id": str(user.id),
+                    },
+                )
                 return Response(
                     {
                         "errors": [
@@ -1081,6 +1172,13 @@ class VerifyOTPView(APIView):
 
             # OTP verified successfully - generate password reset token
             reset_token = generate_password_reset_token(user)
+            logger.info(
+                "Password reset OTP verified, reset token issued",
+                extra={
+                    "event": "identity.password_reset.token_issued",
+                    "user_id": str(user.id),
+                },
+            )
 
             return Response(
                 {

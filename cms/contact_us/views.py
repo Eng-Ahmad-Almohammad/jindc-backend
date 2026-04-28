@@ -1,5 +1,7 @@
 """Views for contact_us app API endpoints."""
 
+import logging
+
 from rest_framework import status
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import AllowAny
@@ -13,6 +15,8 @@ from audit.services import log as audit_log
 from cms.contact_us.models import ContactUs
 from cms.contact_us.serializers import ContactUsSerializer
 from identity.permissions import HasPermissionWithContext
+
+logger = logging.getLogger(__name__)
 
 
 class ContactUsListView(ListAPIView):
@@ -56,6 +60,7 @@ class ContactUsCreateUpdateView(APIView):
     def post(self: "ContactUsCreateUpdateView", request: Request) -> Response:
         """Create or update the ContactUs record (upsert)."""
         instance = ContactUs.objects.first()
+        action = "updated" if instance else "created"
         serializer = self.serializer_class(
             instance,
             data=request.data,
@@ -71,10 +76,19 @@ class ContactUsCreateUpdateView(APIView):
             _db, _da = diff_snapshots(_snapshot_before, build_audit_snapshot(_saved))
         else:
             _db, _da = {}, build_audit_snapshot(_saved)
+        logger.info(
+            "Contact us upsert completed",
+            extra={
+                "event": "cms.contact_us.upsert.completed",
+                "action": action,
+                "contact_us_id": str(_saved.id),
+                "changed_fields_count": len(_da),
+            },
+        )
 
         audit_log(
             actor=request.user,
-            action="updated" if instance else "created",
+            action=action,
             module=AuditModuleChoices.CONTACT_US,
             request=request,
             data_before=_db,

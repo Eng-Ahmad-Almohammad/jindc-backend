@@ -65,5 +65,15 @@ def log(
             additional_data=additional_data or {},
         )
     except Exception:
-        logger.exception("Failed to write audit log entry")
+        logger.exception(
+            "Failed to write audit log entry",
+            extra={
+                "event": "audit.log.write.failed",
+                "module": module,
+                "action": action,
+                "result": result,
+                "has_actor": actor is not None,
+                "has_content_object": content_object is not None,
+            },
+        )
         return None
