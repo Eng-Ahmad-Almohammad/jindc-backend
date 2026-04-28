@@ -115,7 +115,13 @@ def build_audit_snapshot(
 
         return snapshot
     except Exception:
-        logger.exception("Failed to build audit snapshot")
+        logger.exception(
+            "Failed to build audit snapshot",
+            extra={
+                "event": "audit.snapshot.build.failed",
+                "model": instance.__class__.__name__,
+            },
+        )
         return {}
 
 
@@ -144,5 +150,12 @@ def diff_snapshots(
 
         return data_before, data_after
     except Exception:
-        logger.exception("Failed to diff audit snapshots")
+        logger.exception(
+            "Failed to diff audit snapshots",
+            extra={
+                "event": "audit.snapshot.diff.failed",
+                "before_keys_count": len(before),
+                "after_keys_count": len(after),
+            },
+        )
         return {}, {}

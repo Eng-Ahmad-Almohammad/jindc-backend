@@ -1,5 +1,7 @@
 """Views for right_to_access_information app API endpoints."""
 
+import logging
+
 from rest_framework import status
 from rest_framework.generics import ListAPIView
 from rest_framework.permissions import AllowAny
@@ -13,6 +15,8 @@ from audit.services import log as audit_log
 from cms.right_to_access_information.models import RightToAccessInformation
 from cms.right_to_access_information.serializers import RightToAccessInformationSerializer
 from identity.permissions import HasPermissionWithContext
+
+logger = logging.getLogger(__name__)
 
 
 class RightToAccessInformationListView(ListAPIView):
@@ -63,6 +67,7 @@ class RightToAccessInformationCreateUpdateView(APIView):
     ) -> Response:
         """Create or update the RightToAccessInformation record (upsert)."""
         instance = RightToAccessInformation.objects.first()
+        action = "updated" if instance else "created"
         serializer = self.serializer_class(
             instance,
             data=request.data,
@@ -78,10 +83,19 @@ class RightToAccessInformationCreateUpdateView(APIView):
             _db, _da = diff_snapshots(_snapshot_before, build_audit_snapshot(_saved))
         else:
             _db, _da = {}, build_audit_snapshot(_saved)
+        logger.info(
+            "Right to access information upsert completed",
+            extra={
+                "event": "cms.right_to_access_information.upsert.completed",
+                "action": action,
+                "right_to_access_information_id": str(_saved.id),
+                "changed_fields_count": len(_da),
+            },
+        )
 
         audit_log(
             actor=request.user,
-            action="updated" if instance else "created",
+            action=action,
             module=AuditModuleChoices.RIGHT_TO_ACCESS_INFORMATION,
             request=request,
             data_before=_db,

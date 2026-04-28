@@ -119,12 +119,15 @@ def _create_workflow_notification(
                 metadata=metadata or {},
                 template_context={"workflow_instance": workflow_instance},
             )
-    except Exception as exc:  # noqa: BLE001
-        logger.error(
-            "Failed to create workflow notification for %s: %s",
-            workflow_instance.id,
-            exc,
-            exc_info=True,
+    except Exception:  # noqa: BLE001
+        logger.exception(
+            "Failed to create workflow notification",
+            extra={
+                "event": "workflow.notification.create.failed",
+                "workflow_instance_id": str(workflow_instance.id),
+                "notification_type": notification_type,
+                "target_users_count": len(target_users),
+            },
         )
 
 
@@ -214,11 +217,27 @@ def submit_content_to_workflow(  # noqa: C901
     """
     workflow = _get_workflow_for_content_object(content_object)
     if not workflow:
+        logger.warning(
+            "Workflow submit failed: no workflow mapping for content object",
+            extra={
+                "event": "workflow.submit.failed.workflow_not_configured",
+                "content_type": content_object.__class__.__name__,
+                "content_object_id": str(getattr(content_object, "id", "")),
+            },
+        )
         raise ValidationError(
             _("No workflow mapping found for content type."),
             code="workflow_not_configured",
         )
     if not workflow.active:
+        logger.warning(
+            "Workflow submit failed: workflow is inactive",
+            extra={
+                "event": "workflow.submit.failed.workflow_inactive",
+                "workflow_id": str(workflow.id),
+                "content_object_id": str(getattr(content_object, "id", "")),
+            },
+        )
         raise ValidationError(
             _("Workflow is inactive."),
             code="workflow_inactive",
@@ -246,6 +265,14 @@ def submit_content_to_workflow(  # noqa: C901
             return resubmit_from_submitter(existing_instance, user)
         else:
             # Existing instance in other state - cannot submit
+            logger.warning(
+                "Workflow submit failed: duplicate workflow instance",
+                extra={
+                    "event": "workflow.submit.failed.duplicate_instance",
+                    "existing_workflow_instance_id": str(existing_instance.id),
+                    "content_object_id": str(content_object.id),
+                },
+            )
             raise ValidationError(
                 _("Workflow instance already exists for this content."),
                 code="duplicate_workflow_instance",
@@ -257,6 +284,13 @@ def submit_content_to_workflow(  # noqa: C901
 
     initial_step = workflow.steps.filter(is_initial=True).first()
     if not initial_step:
+        logger.warning(
+            "Workflow submit failed: initial step missing",
+            extra={
+                "event": "workflow.submit.failed.no_initial_step",
+                "workflow_id": str(workflow.id),
+            },
+        )
         raise ValidationError(
             _("Workflow has no initial step."),
             code="no_initial_step",
@@ -369,6 +403,19 @@ def submit_content_to_workflow(  # noqa: C901
             metadata={"workflow_status": workflow_instance.status},
         )
 
+    logger.info(
+        "Workflow submitted successfully",
+        extra={
+            "event": "workflow.submit.succeeded",
+            "workflow_instance_id": str(workflow_instance.id),
+            "workflow_id": str(workflow.id),
+            "content_object_id": str(content_object.id),
+            "submitted_by": str(user.id),
+            "initial_step_execution_id": (
+                str(initial_step_execution.id) if initial_step_execution else None
+            ),
+        },
+    )
     return workflow_instance
 
 
@@ -461,12 +508,33 @@ def unclaim_workflow_item(
 ) -> WorkflowInstance:
     """Unclaim a workflow instance, returning it to the pool."""
     if workflow_instance.assignment_status != "assigned":
+        logger.warning(
+            "Workflow unclaim failed: instance not assigned",
+            extra={
+                "event": "workflow.unclaim.failed.not_assigned",
+                "workflow_instance_id": str(workflow_instance.id),
+                "actor_id": str(user.id),
+            },
+        )
         raise ValidationError(
             _("Workflow instance is not assigned."),
             code="not_assigned",
         )
 
     if workflow_instance.assigned_to_id != user.id:
+        logger.warning(
+            "Workflow unclaim failed: actor is not assigned reviewer",
+            extra={
+                "event": "workflow.unclaim.failed.not_assigned_reviewer",
+                "workflow_instance_id": str(workflow_instance.id),
+                "actor_id": str(user.id),
+                "assigned_to_id": (
+                    str(workflow_instance.assigned_to_id)
+                    if workflow_instance.assigned_to_id
+                    else None
+                ),
+            },
+        )
         raise ValidationError(
             _("Only the assigned reviewer can unclaim."),
             code="not_assigned_reviewer",
@@ -476,6 +544,14 @@ def unclaim_workflow_item(
         WorkflowExecutionStatusChoices.SUBMITTED,
         WorkflowExecutionStatusChoices.ACTIVE,
     ]:
+        logger.warning(
+            "Workflow unclaim failed: invalid workflow status",
+            extra={
+                "event": "workflow.unclaim.failed.invalid_status",
+                "workflow_instance_id": str(workflow_instance.id),
+                "status": workflow_instance.status,
+            },
+        )
         raise ValidationError(
             _("Cannot unclaim a completed workflow instance."),
             code="cannot_unclaim",
@@ -506,6 +582,14 @@ def unclaim_workflow_item(
         data_after={"assigned_to": None},
     )
 
+    logger.info(
+        "Workflow unclaimed successfully",
+        extra={
+            "event": "workflow.unclaim.succeeded",
+            "workflow_instance_id": str(workflow_instance.id),
+            "actor_id": str(user.id),
+        },
+    )
     return workflow_instance
 
 
@@ -517,6 +601,14 @@ def claim_workflow_item(
 ) -> WorkflowInstance:
     """Claim a workflow instance for review."""
     if workflow_instance.assignment_status != "unassigned":
+        logger.warning(
+            "Workflow claim failed: instance already assigned",
+            extra={
+                "event": "workflow.claim.failed.already_assigned",
+                "workflow_instance_id": str(workflow_instance.id),
+                "actor_id": str(user.id),
+            },
+        )
         raise ValidationError(
             _("Workflow instance is already assigned."),
             code="already_assigned",
@@ -533,6 +625,19 @@ def claim_workflow_item(
             workflow_instance.submitted_by_id
             and workflow_instance.submitted_by_id != user.id
         ):
+            logger.warning(
+                "Workflow claim failed: actor is not submitter for submitter step",
+                extra={
+                    "event": "workflow.claim.failed.not_submitter",
+                    "workflow_instance_id": str(workflow_instance.id),
+                    "actor_id": str(user.id),
+                    "submitted_by_id": (
+                        str(workflow_instance.submitted_by_id)
+                        if workflow_instance.submitted_by_id
+                        else None
+                    ),
+                },
+            )
             raise ValidationError(
                 _("Only the submitter can claim this item."),
                 code="not_submitter",
@@ -545,6 +650,20 @@ def claim_workflow_item(
             not workflow_instance.current_step
             or workflow_instance.current_step.role_id not in role_ids
         ):
+            logger.warning(
+                "Workflow claim failed: actor lacks required role",
+                extra={
+                    "event": "workflow.claim.failed.insufficient_role",
+                    "workflow_instance_id": str(workflow_instance.id),
+                    "actor_id": str(user.id),
+                    "required_role_id": (
+                        str(workflow_instance.current_step.role_id)
+                        if workflow_instance.current_step
+                        and workflow_instance.current_step.role_id
+                        else None
+                    ),
+                },
+            )
             raise ValidationError(
                 _("User does not have the required role for this step."),
                 code="insufficient_role",
@@ -587,6 +706,15 @@ def claim_workflow_item(
     #     metadata={"workflow_status": workflow_instance.status},
     # )
 
+    logger.info(
+        "Workflow claimed successfully",
+        extra={
+            "event": "workflow.claim.succeeded",
+            "workflow_instance_id": str(workflow_instance.id),
+            "actor_id": str(user.id),
+            "new_status": workflow_instance.status,
+        },
+    )
     return workflow_instance
 
 
@@ -658,6 +786,14 @@ def resubmit_from_submitter(
         not workflow_instance.current_step
         or not workflow_instance.current_step.is_submitter_step
     ):
+        logger.warning(
+            "Workflow resubmit failed: not in submitter step",
+            extra={
+                "event": "workflow.resubmit.failed.not_in_submitter_step",
+                "workflow_instance_id": str(workflow_instance.id),
+                "actor_id": str(user.id),
+            },
+        )
         raise ValidationError(
             _("Workflow is not in submitter step. Cannot resubmit."),
             code="not_in_submitter_step",
@@ -682,6 +818,14 @@ def resubmit_from_submitter(
     ).first()
 
     if not initial_step_execution:
+        logger.warning(
+            "Workflow resubmit failed: initial step execution missing",
+            extra={
+                "event": "workflow.resubmit.failed.initial_step_not_found",
+                "workflow_instance_id": str(workflow_instance.id),
+                "actor_id": str(user.id),
+            },
+        )
         raise ValidationError(
             _("Initial step execution not found. Cannot resubmit."),
             code="initial_step_not_found",
@@ -740,6 +884,15 @@ def resubmit_from_submitter(
             metadata={"workflow_status": workflow_instance.status},
         )
 
+    logger.info(
+        "Workflow resubmitted successfully",
+        extra={
+            "event": "workflow.resubmit.succeeded",
+            "workflow_instance_id": str(workflow_instance.id),
+            "actor_id": str(user.id),
+            "initial_step_execution_id": str(initial_step_execution.id),
+        },
+    )
     return workflow_instance
 
 
@@ -1026,6 +1179,15 @@ def take_workflow_action(  # noqa: C901
         Updated workflow instance
     """
     if workflow_instance.assigned_to_id != user.id:
+        logger.warning(
+            "Workflow action failed: actor is not assigned reviewer",
+            extra={
+                "event": "workflow.action.failed.not_assigned_reviewer",
+                "workflow_instance_id": str(workflow_instance.id),
+                "action_execution_id": str(action_id),
+                "actor_id": str(user.id),
+            },
+        )
         raise ValidationError(
             _("Only the assigned reviewer can take action."),
             code="not_assigned_reviewer",
@@ -1043,6 +1205,14 @@ def take_workflow_action(  # noqa: C901
     )
 
     if not action_execution:
+        logger.warning(
+            "Workflow action failed: action not found for current step",
+            extra={
+                "event": "workflow.action.failed.action_not_found",
+                "workflow_instance_id": str(workflow_instance.id),
+                "action_execution_id": str(action_id),
+            },
+        )
         raise ValidationError(
             _("Action not found for current step."),
             code="action_not_found",
@@ -1050,6 +1220,14 @@ def take_workflow_action(  # noqa: C901
 
     current_execution = workflow_instance.current_step
     if not current_execution:
+        logger.warning(
+            "Workflow action failed: current step execution missing",
+            extra={
+                "event": "workflow.action.failed.step_execution_not_found",
+                "workflow_instance_id": str(workflow_instance.id),
+                "action_execution_id": str(action_id),
+            },
+        )
         raise ValidationError(
             _("Current step execution not found."),
             code="step_execution_not_found",
@@ -1161,6 +1339,15 @@ def take_workflow_action(  # noqa: C901
                 metadata={"workflow_status": workflow_instance.status},
             )
     else:
+        logger.warning(
+            "Workflow action failed: unsupported action type",
+            extra={
+                "event": "workflow.action.failed.unsupported_action_type",
+                "workflow_instance_id": str(workflow_instance.id),
+                "action_execution_id": str(action_execution.id),
+                "action_type": action_execution.action_type,
+            },
+        )
         raise ValidationError(
             _("Unsupported action type."),
             code="unsupported_action_type",
@@ -1206,6 +1393,23 @@ def take_workflow_action(  # noqa: C901
         },
     )
 
+    logger.info(
+        "Workflow action executed successfully",
+        extra={
+            "event": "workflow.action.succeeded",
+            "workflow_instance_id": str(workflow_instance.id),
+            "action_execution_id": str(action_execution.id),
+            "action_type": action_execution.action_type,
+            "action_status": action_execution.action_status,
+            "actor_id": str(user.id),
+            "workflow_status": workflow_instance.status,
+            "current_step_execution_id": (
+                str(workflow_instance.current_step_id)
+                if workflow_instance.current_step_id
+                else None
+            ),
+        },
+    )
     return workflow_instance
 
 
@@ -2365,6 +2569,14 @@ def reopen_application_workflow(
         WorkflowExecutionStatusChoices.COMPLETED,
         WorkflowExecutionStatusChoices.REJECTED,
     ):
+        logger.warning(
+            "Workflow reopen failed: invalid status",
+            extra={
+                "event": "workflow.reopen.failed.invalid_status",
+                "workflow_instance_id": str(workflow_instance.id),
+                "status": workflow_instance.status,
+            },
+        )
         raise ValidationError(
             _("Only completed or rejected workflows can be reopened."),
             code="invalid_status_for_reopen",
@@ -2373,6 +2585,16 @@ def reopen_application_workflow(
     # --- guard: applications only ---
     content_object = workflow_instance.content_object
     if not isinstance(content_object, (ResearcherApplication, RequestDataApplication)):
+        logger.warning(
+            "Workflow reopen failed: unsupported content type",
+            extra={
+                "event": "workflow.reopen.failed.content_type_not_supported",
+                "workflow_instance_id": str(workflow_instance.id),
+                "content_type": (
+                    content_object.__class__.__name__ if content_object else None
+                ),
+            },
+        )
         raise ValidationError(
             _("Reopen is only supported for application workflows."),
             code="content_type_not_supported",
@@ -2385,12 +2607,28 @@ def reopen_application_workflow(
             workflow_instance=workflow_instance,
         )
     except StepExecution.DoesNotExist:
+        logger.warning(
+            "Workflow reopen failed: target step not found",
+            extra={
+                "event": "workflow.reopen.failed.target_step_not_found",
+                "workflow_instance_id": str(workflow_instance.id),
+                "target_step_execution_id": str(target_step_execution_id),
+            },
+        )
         raise ValidationError(
             _("Target step execution not found for this workflow instance."),
             code="target_step_not_found",
         )
 
     if target_step.is_submitter_step:
+        logger.warning(
+            "Workflow reopen failed: submitter step is not allowed",
+            extra={
+                "event": "workflow.reopen.failed.submitter_step_not_allowed",
+                "workflow_instance_id": str(workflow_instance.id),
+                "target_step_execution_id": str(target_step.id),
+            },
+        )
         raise ValidationError(
             _("Cannot reopen to the submitter step."),
             code="submitter_step_not_allowed",
@@ -2497,6 +2735,17 @@ def reopen_application_workflow(
             },
         )
 
+    logger.info(
+        "Workflow reopened successfully",
+        extra={
+            "event": "workflow.reopen.succeeded",
+            "workflow_instance_id": str(workflow_instance.id),
+            "actor_id": str(user.id),
+            "target_step_execution_id": str(target_step.id),
+            "previous_status": previous_status,
+            "new_status": workflow_instance.status,
+        },
+    )
     return workflow_instance
 
 

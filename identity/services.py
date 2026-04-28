@@ -268,6 +268,14 @@ def resend_otp(user: User, purpose: str) -> tuple[bool, str]:
 
     # Check if there's already a valid OTP
     if has_valid_otp(user, purpose):
+        logger.info(
+            "OTP resend skipped because active OTP exists",
+            extra={
+                "event": "identity.otp.resend.skipped.active_exists",
+                "user_id": str(user.id),
+                "purpose": purpose,
+            },
+        )
         return False, _(
             "A valid OTP code has already been sent. "
             "Please check your messages or wait for it to expire before requesting a new one.",
@@ -288,6 +296,15 @@ def resend_otp(user: User, purpose: str) -> tuple[bool, str]:
         _("OTP sent successfully.")
         if sent
         else _("Failed to send OTP. Please try again later.")
+    )
+    logger.info(
+        "OTP resend attempted",
+        extra={
+            "event": "identity.otp.resend.attempted",
+            "user_id": str(user.id),
+            "purpose": purpose,
+            "sent": bool(sent),
+        },
     )
     return sent, message
 
@@ -383,5 +400,13 @@ def generate_password_reset_token(user: User) -> str:
     _, raw_token = PasswordResetToken.create_token(
         user=user,
         expires_in_minutes=expires_in,
+    )
+    logger.info(
+        "Password reset token generated",
+        extra={
+            "event": "identity.password_reset.token_generated",
+            "user_id": str(user.id),
+            "expires_in_minutes": expires_in,
+        },
     )
     return raw_token

@@ -1,6 +1,7 @@
 """CMS views."""
 
 import csv
+import logging
 from collections.abc import Iterator
 
 from django.conf import settings
@@ -30,6 +31,8 @@ from cms.feedback.serializers import (
 )
 from cms.feedback.utils import send_feedback_reply_email
 from identity.permissions import HasPermissionWithContext
+
+logger = logging.getLogger(__name__)
 
 
 class FeedbackSubmitThrottle(AnonRateThrottle):
@@ -67,6 +70,15 @@ class FeedbackPublicCreateView(CreateAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         feedback = serializer.save()
+        logger.info(
+            "Feedback submitted",
+            extra={
+                "event": "cms.feedback.submitted",
+                "feedback_id": str(feedback.id),
+                "reference_number": feedback.reference_number,
+                "category_id": str(feedback.category_id) if feedback.category_id else None,
+            },
+        )
 
         # Notify all users with create_feedback permission
         try:
@@ -111,9 +123,6 @@ class FeedbackPublicCreateView(CreateAPIView):
                 )
         except Exception as exc:  # noqa: BLE001
             # Log error but don't fail feedback creation
-            import logging
-
-            logger = logging.getLogger(__name__)
             logger.error(
                 "Failed to send feedback notifications: %s",
                 exc,
@@ -356,6 +365,13 @@ class FeedbackReplyView(UpdateAPIView):
 
         if not email_sent:
             # If email failed, return error response
+            logger.warning(
+                "Feedback reply email failed; update aborted",
+                extra={
+                    "event": "cms.feedback.reply.email_failed",
+                    "feedback_id": str(instance.id),
+                },
+            )
             return Response(
                 {
                     "error": "Failed to send email notification. Please try again.",
@@ -368,6 +384,15 @@ class FeedbackReplyView(UpdateAPIView):
         instance.save()
 
         _db, _da = diff_snapshots(_snapshot_before, build_audit_snapshot(instance))
+        logger.info(
+            "Feedback replied and closed",
+            extra={
+                "event": "cms.feedback.reply.saved",
+                "feedback_id": str(instance.id),
+                "employee_id": str(getattr(request.user, "id", "")),
+                "changed_fields_count": len(_da),
+            },
+        )
         audit_log(
             actor=request.user,
             action="updated",

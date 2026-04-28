@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from django.conf import settings
@@ -19,6 +20,8 @@ from notifications.models import (
 )
 from notifications.tasks import send_notification_async, send_notification_batch_async
 from notifications.templates import build_notification_content
+
+logger = logging.getLogger(__name__)
 
 _TEMPLATE_METADATA_WHITELIST = {"otp_code", "sms_body"}
 
@@ -141,15 +144,41 @@ def create_notification(
         related_object=related_object,
         metadata=merged_metadata,
     )
+    logger.info(
+        "Notification created",
+        extra={
+            "event": "notifications.notification.created",
+            "notification_id": str(notification.id),
+            "user_id": str(user.id),
+            "notification_type": notification_type,
+            "requested_channels_count": len(requested_channels),
+            "resolved_channels_count": len(resolved_channels),
+        },
+    )
 
     if resolved_channels:
         # Enqueue async delivery only after the transaction commits
         transaction.on_commit(
             lambda: send_notification_async.delay(str(notification.id)),
         )
+        logger.info(
+            "Notification async delivery enqueued",
+            extra={
+                "event": "notifications.notification.delivery_enqueued",
+                "notification_id": str(notification.id),
+                "channels": resolved_channels,
+            },
+        )
     else:
         notification.sent_at = timezone.now()
         notification.save(update_fields=["sent_at", "updated_at"])
+        logger.info(
+            "Notification marked sent without delivery channels",
+            extra={
+                "event": "notifications.notification.marked_sent.no_channels",
+                "notification_id": str(notification.id),
+            },
+        )
     return notification
 
 
@@ -162,6 +191,14 @@ def create_bulk_notifications(
     template_context: dict[str, Any] | None = None,
 ) -> list[Notification]:
     """Create notifications in bulk and dispatch in batches."""
+    logger.info(
+        "Bulk notification creation started",
+        extra={
+            "event": "notifications.bulk_creation.started",
+            "users_count": len(users),
+            "notification_type": notification_type,
+        },
+    )
     # Bulk fetch preferences to avoid N+1
     user_ids = [user.id for user in users]
 
@@ -251,6 +288,15 @@ def create_bulk_notifications(
     created = Notification.objects.bulk_create(notifications)
     notification_ids = [str(item.id) for item in created if item.channels]
     batch_size = getattr(settings, "NOTIFICATION_BATCH_SIZE", 10)
+    logger.info(
+        "Bulk notifications created",
+        extra={
+            "event": "notifications.bulk_creation.completed",
+            "created_count": len(created),
+            "dispatchable_count": len(notification_ids),
+            "batch_size": batch_size,
+        },
+    )
 
     # Enqueue async delivery for all created notifications only after commit
     if notification_ids:
@@ -262,5 +308,13 @@ def create_bulk_notifications(
                 )
 
         transaction.on_commit(_enqueue_batches)
+        logger.info(
+            "Bulk notification batch dispatch enqueued",
+            extra={
+                "event": "notifications.bulk_creation.dispatch_enqueued",
+                "dispatchable_count": len(notification_ids),
+                "batch_size": batch_size,
+            },
+        )
 
     return created

@@ -30,21 +30,41 @@ def get_s3_client() -> boto3.client:
 def generate_presigned_put_url(bucket: str, key: str, expires_in: int = 600) -> str:
     """Generate a presigned URL for uploading a file (PUT)."""
     s3 = get_s3_client()
-    return s3.generate_presigned_url(
+    url = s3.generate_presigned_url(
         "put_object",
         Params={"Bucket": bucket, "Key": key},
         ExpiresIn=expires_in,
     )
+    logger.info(
+        "Generated presigned PUT URL",
+        extra={
+            "event": "storage_utils.presigned_url.generated.put",
+            "bucket": bucket,
+            "key": key,
+            "expires_in": expires_in,
+        },
+    )
+    return url
 
 
 def generate_presigned_get_url(bucket: str, key: str, expires_in: int = 900) -> str:
     """Generate a presigned URL for downloading a file (GET)."""
     s3 = get_s3_client()
-    return s3.generate_presigned_url(
+    url = s3.generate_presigned_url(
         "get_object",
         Params={"Bucket": bucket, "Key": key},
         ExpiresIn=expires_in,
     )
+    logger.info(
+        "Generated presigned GET URL",
+        extra={
+            "event": "storage_utils.presigned_url.generated.get",
+            "bucket": bucket,
+            "key": key,
+            "expires_in": expires_in,
+        },
+    )
+    return url
 
 
 # ===========================
@@ -66,12 +86,32 @@ def delete_file_from_storage(
         Exception: If file deletion fails (caller should handle retries).
     """
     if not file_path:
-        logger.warning("No file path provided for deletion")
+        logger.warning(
+            "Storage delete skipped: empty file path",
+            extra={
+                "event": "storage_utils.delete.skipped.empty_path",
+                "storage_class": storage_class.__name__,
+            },
+        )
         return
 
     storage = storage_class()
     if storage.exists(file_path):
         storage.delete(file_path)
-        logger.info(f"Successfully deleted file from storage: {file_path}")
+        logger.info(
+            "File deleted from storage",
+            extra={
+                "event": "storage_utils.delete.succeeded",
+                "file_path": file_path,
+                "storage_class": storage_class.__name__,
+            },
+        )
     else:
-        logger.warning(f"File does not exist in storage: {file_path}")
+        logger.warning(
+            "Storage delete skipped: file does not exist",
+            extra={
+                "event": "storage_utils.delete.skipped.not_found",
+                "file_path": file_path,
+                "storage_class": storage_class.__name__,
+            },
+        )

@@ -1,5 +1,7 @@
 """Views for CMS social media endpoints."""
 
+import logging
+
 from rest_framework import status
 from rest_framework.generics import ListAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.permissions import AllowAny, BasePermission
@@ -13,6 +15,8 @@ from audit.services import log as audit_log
 from cms.social_media.models import SocialMedia
 from cms.social_media.serializers import SocialMediaAdminSerializer, SocialMediaSerializer
 from identity.permissions import HasPermissionWithContext
+
+logger = logging.getLogger(__name__)
 
 
 class SocialMediaListView(ListAPIView):
@@ -47,6 +51,13 @@ class SocialMediaAdminListCreateView(APIView):
         """List all social media (admin)."""
         qs = SocialMedia.objects.all().order_by("-created_at")
         data = self.serializer_class(qs, many=True).data
+        logger.info(
+            "Social media list retrieved",
+            extra={
+                "event": "cms.social_media.list.retrieved",
+                "result_count": len(data),
+            },
+        )
         return Response(data)
 
     def post(self: "SocialMediaAdminListCreateView", request: Request) -> Response:
@@ -57,6 +68,13 @@ class SocialMediaAdminListCreateView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         obj = serializer.save()
+        logger.info(
+            "Social media created",
+            extra={
+                "event": "cms.social_media.created",
+                "social_media_id": str(obj.id),
+            },
+        )
 
         audit_log(
             actor=request.user,
@@ -99,6 +117,14 @@ class SocialMediaAdminDetailView(RetrieveUpdateDestroyAPIView):
             _snapshot_before,
             build_audit_snapshot(serializer.instance),
         )
+        logger.info(
+            "Social media updated",
+            extra={
+                "event": "cms.social_media.updated",
+                "social_media_id": str(serializer.instance.id),
+                "changed_fields_count": len(_da),
+            },
+        )
         audit_log(
             actor=self.request.user,
             action="updated",
@@ -115,6 +141,13 @@ class SocialMediaAdminDetailView(RetrieveUpdateDestroyAPIView):
     ) -> None:
         """Delete social media and log audit event."""
         _snapshot_before = build_audit_snapshot(instance)
+        logger.info(
+            "Social media deleted",
+            extra={
+                "event": "cms.social_media.deleted",
+                "social_media_id": str(instance.id),
+            },
+        )
         audit_log(
             actor=self.request.user,
             action="deleted",

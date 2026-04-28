@@ -1,6 +1,10 @@
 """Custom storage backend that proxies MinIO files through Django."""
 
+import logging
+
 from storages.backends.s3boto3 import S3Boto3Storage
+
+logger = logging.getLogger(__name__)
 
 
 class ProxiedS3MediaStorage(S3Boto3Storage):
@@ -37,6 +41,13 @@ class ProxiedS3MediaStorage(S3Boto3Storage):
         try:
             return super()._normalize_name(name)
         except Exception:
+            logger.warning(
+                "Storage name normalization fallback used for media",
+                extra={
+                    "event": "storage_utils.media.normalize_name.fallback",
+                    "name": name,
+                },
+            )
             return name.lstrip("/")
 
 
@@ -74,6 +85,13 @@ class ProxiedS3DownloadStorage(S3Boto3Storage):
         try:
             return super()._normalize_name(name)
         except Exception:
+            logger.warning(
+                "Storage name normalization fallback used for download",
+                extra={
+                    "event": "storage_utils.download.normalize_name.fallback",
+                    "name": name,
+                },
+            )
             return name.lstrip("/")
 
 

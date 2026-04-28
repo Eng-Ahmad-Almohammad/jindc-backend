@@ -184,6 +184,15 @@ class KPIAdminListCreateView(ListCreateAPIView):
         )
         serializer.is_valid(raise_exception=True)
         kpi = serializer.save()
+        logger.info(
+            "KPI created",
+            extra={
+                "event": "kpi.kpi.created",
+                "kpi_id": str(kpi.id),
+                "superset_chart_id": kpi.superset_chart_id,
+                "refresh_period": kpi.refresh_period,
+            },
+        )
 
         audit_log(
             actor=request.user,
@@ -251,6 +260,15 @@ class GovernorateKPIAdminListCreateView(ListCreateAPIView):
         )
         serializer.is_valid(raise_exception=True)
         governorate_kpi = serializer.save()
+        logger.info(
+            "Governorate KPI created",
+            extra={
+                "event": "kpi.governorate_kpi.created",
+                "governorate_kpi_id": str(governorate_kpi.id),
+                "superset_chart_id": governorate_kpi.superset_chart_id,
+                "refresh_period": governorate_kpi.refresh_period,
+            },
+        )
 
         audit_log(
             actor=request.user,
@@ -333,6 +351,14 @@ class KPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                     serializer.validated_data,
                     request=request,
                 )
+                logger.info(
+                    "KPI version created from published KPI update",
+                    extra={
+                        "event": "kpi.kpi.version_created_for_update",
+                        "source_kpi_id": str(instance.id),
+                        "new_kpi_id": str(new_kpi.id),
+                    },
+                )
                 detail_serializer = KPIAdminDetailSerializer(new_kpi)
                 return Response(detail_serializer.data, status=status.HTTP_200_OK)
 
@@ -341,6 +367,14 @@ class KPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                 WorkflowExecutionStatusChoices.ACTIVE,
                 WorkflowExecutionStatusChoices.PAUSED,
             ]:
+                logger.warning(
+                    "KPI update blocked by active workflow",
+                    extra={
+                        "event": "kpi.kpi.update.blocked.workflow_active",
+                        "kpi_id": str(instance.id),
+                        "workflow_status": workflow_instance.status,
+                    },
+                )
                 raise ValidationError(
                     {
                         "detail": _(
@@ -363,6 +397,14 @@ class KPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
         _db, _da = diff_snapshots(
             _snapshot_before,
             build_audit_snapshot(updated_instance),
+        )
+        logger.info(
+            "KPI updated",
+            extra={
+                "event": "kpi.kpi.updated",
+                "kpi_id": str(updated_instance.id),
+                "changed_fields_count": len(_da),
+            },
         )
 
         audit_log(
@@ -397,6 +439,14 @@ class KPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
             WorkflowExecutionStatusChoices.ACTIVE,
             WorkflowExecutionStatusChoices.PAUSED,
         ]:
+            logger.warning(
+                "KPI delete blocked by active workflow",
+                extra={
+                    "event": "kpi.kpi.delete.blocked.workflow_active",
+                    "kpi_id": str(instance.id),
+                    "workflow_status": workflow_instance.status,
+                },
+            )
             raise ValidationError(
                 _(
                     "Cannot delete KPI while it is in workflow review. "
@@ -412,6 +462,13 @@ class KPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
         ):
             blocking_instance = check_active_workflow_in_version_chain(instance)
             if blocking_instance:
+                logger.warning(
+                    "KPI delete blocked by active newer version in workflow",
+                    extra={
+                        "event": "kpi.kpi.delete.blocked.active_version_in_chain",
+                        "kpi_id": str(instance.id),
+                    },
+                )
                 raise ValidationError(
                     _(
                         "Cannot delete published KPI version while a newer version "
@@ -427,6 +484,13 @@ class KPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
             request=request,
             content_object=instance,
             data_before=build_audit_snapshot(instance),
+        )
+        logger.info(
+            "KPI deleted",
+            extra={
+                "event": "kpi.kpi.deleted",
+                "kpi_id": str(instance.id),
+            },
         )
         return super().destroy(request, *args, **kwargs)
 
@@ -491,6 +555,14 @@ class GovernorateKPIAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView)
             _snapshot_before,
             build_audit_snapshot(updated_instance),
         )
+        logger.info(
+            "Governorate KPI updated",
+            extra={
+                "event": "kpi.governorate_kpi.updated",
+                "governorate_kpi_id": str(updated_instance.id),
+                "changed_fields_count": len(_da),
+            },
+        )
 
         audit_log(
             actor=request.user,
@@ -521,6 +593,13 @@ class KPISubmitToWorkflowView(APIView):
         """Submit a KPI to workflow."""
         kpi = KPI.objects.filter(id=id).first()
         if not kpi:
+            logger.warning(
+                "KPI workflow submit failed: KPI not found",
+                extra={
+                    "event": "kpi.kpi.workflow_submit.failed.not_found",
+                    "kpi_id": str(id),
+                },
+            )
             raise ValidationError(
                 {"id": [_("KPI not found.")]},
                 code="not_found",
@@ -530,6 +609,13 @@ class KPISubmitToWorkflowView(APIView):
         self.check_object_permissions(request, kpi)
 
         submit_content_to_workflow(kpi, request.user, request=request)
+        logger.info(
+            "KPI submitted to workflow",
+            extra={
+                "event": "kpi.kpi.workflow_submitted",
+                "kpi_id": str(kpi.id),
+            },
+        )
         audit_log(
             actor=request.user,
             action="submitted_to_workflow",
@@ -566,6 +652,13 @@ class KPIWithTrendsSubmitToWorkflowView(APIView):
         """Submit a KPI With Trends to workflow."""
         kpi_with_trends = KPIWithTrends.objects.filter(id=id).first()
         if not kpi_with_trends:
+            logger.warning(
+                "KPI With Trends workflow submit failed: object not found",
+                extra={
+                    "event": "kpi.kpi_with_trends.workflow_submit.failed.not_found",
+                    "kpi_with_trends_id": str(id),
+                },
+            )
             raise ValidationError(
                 {"id": [_("KPI With Trends not found.")]},
                 code="not_found",
@@ -575,6 +668,13 @@ class KPIWithTrendsSubmitToWorkflowView(APIView):
         self.check_object_permissions(request, kpi_with_trends)
 
         submit_content_to_workflow(kpi_with_trends, request.user, request=request)
+        logger.info(
+            "KPI With Trends submitted to workflow",
+            extra={
+                "event": "kpi.kpi_with_trends.workflow_submitted",
+                "kpi_with_trends_id": str(kpi_with_trends.id),
+            },
+        )
         audit_log(
             actor=request.user,
             action="submitted_to_workflow",
@@ -1015,6 +1115,14 @@ class KPIWithTrendsAdminListCreateView(ListCreateAPIView):
         )
         serializer.is_valid(raise_exception=True)
         kpi_with_trends = serializer.save()
+        logger.info(
+            "KPI With Trends created",
+            extra={
+                "event": "kpi.kpi_with_trends.created",
+                "kpi_with_trends_id": str(kpi_with_trends.id),
+                "superset_chart_id": kpi_with_trends.superset_chart_id,
+            },
+        )
 
         audit_log(
             actor=request.user,
@@ -1110,6 +1218,14 @@ class KPIWithTrendsAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                     serializer.validated_data,
                     request=request,
                 )
+                logger.info(
+                    "KPI With Trends version created from published update",
+                    extra={
+                        "event": "kpi.kpi_with_trends.version_created_for_update",
+                        "source_kpi_with_trends_id": str(instance.id),
+                        "new_kpi_with_trends_id": str(new_kpi_with_trends.id),
+                    },
+                )
                 detail_serializer = KPIWithTrendsDetailSerializer(
                     new_kpi_with_trends,
                 )
@@ -1123,6 +1239,14 @@ class KPIWithTrendsAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
                 WorkflowExecutionStatusChoices.ACTIVE,
                 WorkflowExecutionStatusChoices.PAUSED,
             ]:
+                logger.warning(
+                    "KPI With Trends update blocked by active workflow",
+                    extra={
+                        "event": "kpi.kpi_with_trends.update.blocked.workflow_active",
+                        "kpi_with_trends_id": str(instance.id),
+                        "workflow_status": workflow_instance.status,
+                    },
+                )
                 raise ValidationError(
                     {
                         "detail": _(
@@ -1145,6 +1269,14 @@ class KPIWithTrendsAdminRetrieveUpdateDestroyView(RetrieveUpdateDestroyAPIView):
         _db, _da = diff_snapshots(
             _snapshot_before,
             build_audit_snapshot(updated_instance),
+        )
+        logger.info(
+            "KPI With Trends updated",
+            extra={
+                "event": "kpi.kpi_with_trends.updated",
+                "kpi_with_trends_id": str(updated_instance.id),
+                "changed_fields_count": len(_da),
+            },
         )
 
         audit_log(

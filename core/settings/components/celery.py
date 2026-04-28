@@ -25,6 +25,10 @@ CELERY_BROKER_URL = env("CELERY_BROKER_URL")
 # Set to None to save Redis memory (results are stored in KPIRefreshJob model)
 CELERY_RESULT_BACKEND = None
 
+# Do not replace Django's root logger / dictConfig with Celery's plain-text
+# worker formatter. Structured JSON logs (Loki) come from core.settings LOGGING.
+CELERY_WORKER_HIJACK_ROOT_LOGGER = False
+
 # Additional broker connection settings
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_BROKER_CONNECTION_RETRY = True

@@ -1,5 +1,7 @@
 """Views for CMS help center endpoints."""
 
+import logging
+
 from rest_framework import status
 from rest_framework.generics import ListAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.pagination import LimitOffsetPagination
@@ -15,6 +17,8 @@ from cms.help_center.models import HelpCenter
 from cms.help_center.serializers import HelpCenterAdminSerializer, HelpCenterSerializer
 from cms.help_center.tasks import delete_file_from_storage
 from identity.permissions import HasPermissionWithContext
+
+logger = logging.getLogger(__name__)
 
 
 class HelpCenterListView(ListAPIView):
@@ -50,6 +54,13 @@ class HelpCenterAdminListCreateView(APIView):
         """List all help center entries (admin)."""
         qs = HelpCenter.objects.all().order_by("-created_at")
         data = self.serializer_class(qs, many=True).data
+        logger.info(
+            "Help center list retrieved",
+            extra={
+                "event": "cms.help_center.list.retrieved",
+                "result_count": len(data),
+            },
+        )
         return Response(data)
 
     def post(self: "HelpCenterAdminListCreateView", request: Request) -> Response:
@@ -60,6 +71,13 @@ class HelpCenterAdminListCreateView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         obj = serializer.save()
+        logger.info(
+            "Help center entry created",
+            extra={
+                "event": "cms.help_center.created",
+                "help_center_id": str(obj.id),
+            },
+        )
 
         audit_log(
             actor=request.user,
@@ -133,6 +151,16 @@ class HelpCenterAdminDetailView(RetrieveUpdateDestroyAPIView):
             if old_file_path != new_file_path:
                 delete_file_from_storage.delay(old_file_path)
 
+        logger.info(
+            "Help center entry updated",
+            extra={
+                "event": "cms.help_center.updated",
+                "help_center_id": str(instance.id),
+                "changed_fields_count": len(_da),
+                "file_updated": bool(is_updating_file),
+            },
+        )
+
         return response
 
     def destroy(
@@ -161,5 +189,14 @@ class HelpCenterAdminDetailView(RetrieveUpdateDestroyAPIView):
         # Delete the file asynchronously
         if file_path:
             delete_file_from_storage.delay(file_path)
+
+        logger.info(
+            "Help center entry deleted",
+            extra={
+                "event": "cms.help_center.deleted",
+                "help_center_id": str(instance.id),
+                "had_file": bool(file_path),
+            },
+        )
 
         return response

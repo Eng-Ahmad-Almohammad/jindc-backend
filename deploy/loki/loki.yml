@@ -1,0 +1,83 @@
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  grpc_listen_port: 9096
+  log_level: warn
+
+# Ingester: keeps recent chunks in memory before flushing to storage
+ingester:
+  wal:
+    enabled: true
+    dir: /loki/wal
+  lifecycler:
+    address: 127.0.0.1
+    ring:
+      kvstore:
+        store: inmemory
+      replication_factor: 1
+    final_sleep: 0s
+  chunk_idle_period: 5m
+  chunk_retain_period: 30s
+
+schema_config:
+  configs:
+    - from: "2024-01-01"
+      store: boltdb-shipper
+      object_store: filesystem
+      schema: v12
+      index:
+        prefix: index_
+        period: 24h
+
+storage_config:
+  boltdb_shipper:
+    active_index_directory: /loki/boltdb-shipper-active
+    cache_location: /loki/boltdb-shipper-cache
+    cache_ttl: 24h
+  filesystem:
+    directory: /loki/chunks
+
+limits_config:
+  # Loki 3 defaults expect TSDB v13+ for structured metadata; keep false until schema migration.
+  allow_structured_metadata: false
+
+  # Reject streams with more than 15 unique label combinations.
+  # Enforces the low-cardinality label policy defined in core/logging/__init__.py
+  max_streams_per_user: 0
+  max_label_names_per_series: 15
+  max_label_value_length: 2048
+
+  # Retention periods — adjust per compliance requirements.
+  # Hot retention: recent logs on fast storage
+  retention_period: 720h   # 30 days default
+
+  # Rate limits for ingestion
+  ingestion_rate_mb: 10
+  ingestion_burst_size_mb: 20
+
+  # Query limits
+  max_query_length: 721h
+
+compactor:
+  working_directory: /loki/boltdb-shipper-compactor
+  delete_request_store: filesystem
+  compaction_interval: 10m
+  retention_enabled: true
+  retention_delete_delay: 2h
+
+table_manager:
+  retention_deletes_enabled: false
+  retention_period: 0s
+
+ruler:
+  storage:
+    type: local
+    local:
+      directory: /loki/rules
+  rule_path: /loki/rules-temp
+  alertmanager_url: http://alertmanager:9093
+  ring:
+    kvstore:
+      store: inmemory
+  enable_api: true

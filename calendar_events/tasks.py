@@ -29,8 +29,22 @@ def delete_file_from_storage(self: "delete_file_from_storage", file_path: str) -
     """
     try:
         delete_file(file_path, ProxiedS3MediaStorage)
+        logger.info(
+            "Calendar event file deleted from storage",
+            extra={
+                "event": "calendar_events.file.deleted",
+                "file_path": file_path,
+            },
+        )
     except Exception as exc:
-        logger.error(f"Error deleting file {file_path}: {str(exc)}")
+        logger.error(
+            "Error deleting calendar event file from storage",
+            extra={
+                "event": "calendar_events.file.delete_failed",
+                "file_path": file_path,
+            },
+            exc_info=True,
+        )
         # Retry the task if it fails
         raise self.retry(exc=exc, countdown=60)  # Retry after 60 seconds
 
@@ -58,6 +72,13 @@ def send_calendar_event_reminders() -> None:
         "user",
         "calendar_event",
     ).all()
+    logger.info(
+        "Calendar event reminder dispatch started",
+        extra={
+            "event": "calendar_events.reminder.dispatch.started",
+            "reminders_count": reminders.count(),
+        },
+    )
 
     sent_count = 0
     for reminder in reminders:
@@ -82,8 +103,10 @@ def send_calendar_event_reminders() -> None:
             )
             sent_count += 1
 
-    if sent_count:
-        logger.info(
-            "Sent %d calendar event reminder(s)",
-            sent_count,
-        )
+    logger.info(
+        "Calendar event reminder dispatch completed",
+        extra={
+            "event": "calendar_events.reminder.dispatch.completed",
+            "sent_count": sent_count,
+        },
+    )

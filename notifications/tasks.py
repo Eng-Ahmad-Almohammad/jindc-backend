@@ -32,7 +32,13 @@ def send_notification_async(self: object, notification_id: str) -> None:
             id=notification_id,
         )
     except Notification.DoesNotExist:
-        logger.warning("Notification %s not found", notification_id)
+        logger.warning(
+            "Notification delivery skipped: notification not found",
+            extra={
+                "event": "notifications.delivery.skipped.not_found",
+                "notification_id": str(notification_id),
+            },
+        )
         return
 
     backends = get_channel_backends()
@@ -44,25 +50,45 @@ def send_notification_async(self: object, notification_id: str) -> None:
             if not backend:
                 failed_channels.append(channel)
                 logger.warning(
-                    "No backend configured for channel %s on notification %s",
-                    channel,
-                    notification.id,
+                    "Notification delivery skipped: backend not configured",
+                    extra={
+                        "event": "notifications.delivery.channel_skipped.no_backend",
+                        "notification_id": str(notification.id),
+                        "channel": channel,
+                    },
                 )
                 continue
 
             delivered = backend.send(notification)  # type: ignore[attr-defined]
             if delivered:
                 sent_channels.append(channel)
+                logger.info(
+                    "Notification channel delivered",
+                    extra={
+                        "event": "notifications.delivery.channel_delivered",
+                        "notification_id": str(notification.id),
+                        "channel": channel,
+                    },
+                )
             else:
                 failed_channels.append(channel)
+                logger.warning(
+                    "Notification channel delivery failed",
+                    extra={
+                        "event": "notifications.delivery.channel_failed",
+                        "notification_id": str(notification.id),
+                        "channel": channel,
+                    },
+                )
         except Exception as exc:  # noqa: BLE001
             failed_channels.append(channel)
-            logger.error(
-                "Failed to send notification %s via %s: %s",
-                notification.id,
-                channel,
-                exc,
-                exc_info=True,
+            logger.exception(
+                "Notification channel delivery raised exception",
+                extra={
+                    "event": "notifications.delivery.channel_failed.exception",
+                    "notification_id": str(notification.id),
+                    "channel": channel,
+                },
             )
 
     notification.sent_channels = sorted(set(sent_channels))
@@ -71,13 +97,36 @@ def send_notification_async(self: object, notification_id: str) -> None:
     notification.save(
         update_fields=["sent_channels", "failed_channels", "sent_at", "updated_at"],
     )
+    logger.info(
+        "Notification delivery completed",
+        extra={
+            "event": "notifications.delivery.completed",
+            "notification_id": str(notification.id),
+            "sent_channels_count": len(notification.sent_channels or []),
+            "failed_channels_count": len(notification.failed_channels or []),
+        },
+    )
 
 
 @shared_task(bind=True, max_retries=3, ignore_result=True)
 def send_notification_batch_async(self: object, notification_ids: list[str]) -> None:
     """Send a batch of notifications."""
+    logger.info(
+        "Notification batch dispatch started",
+        extra={
+            "event": "notifications.delivery.batch.started",
+            "batch_size": len(notification_ids),
+        },
+    )
     for notification_id in notification_ids:
         send_notification_async.delay(notification_id)
+    logger.info(
+        "Notification batch dispatch enqueued",
+        extra={
+            "event": "notifications.delivery.batch.enqueued",
+            "batch_size": len(notification_ids),
+        },
+    )
 
 
 @shared_task(bind=True, max_retries=3, ignore_result=True)
@@ -108,9 +157,12 @@ def send_topic_follow_notifications_async(
         content_object = content_type.get_object_for_this_type(id=object_id)
     except (ContentType.DoesNotExist, content_type.model_class().DoesNotExist):
         logger.warning(
-            "Content object not found: content_type_id=%s, object_id=%s",
-            content_type_id,
-            object_id,
+            "Topic follow notifications skipped: content object not found",
+            extra={
+                "event": "notifications.topic_follow.skipped.content_not_found",
+                "content_type_id": content_type_id,
+                "object_id": str(object_id),
+            },
         )
         return
 
@@ -122,10 +174,22 @@ def send_topic_follow_notifications_async(
             followers = get_topic_followers(topic)
             all_followers.update(followers)
         except ContentNode.DoesNotExist:
-            logger.warning("Topic not found: topic_id=%s", topic_id)
+            logger.warning(
+                "Topic follow notifications skipped for missing topic",
+                extra={
+                    "event": "notifications.topic_follow.skipped.topic_not_found",
+                    "topic_id": str(topic_id),
+                },
+            )
             continue
     if not all_followers:
-        logger.debug("No followers found for topics: %s", topic_ids)
+        logger.info(
+            "Topic follow notifications skipped: no followers found",
+            extra={
+                "event": "notifications.topic_follow.skipped.no_followers",
+                "topics_count": len(topic_ids),
+            },
+        )
         return
 
     # Build template context with content info
@@ -142,8 +206,11 @@ def send_topic_follow_notifications_async(
     )
 
     logger.info(
-        "Sent topic follow notifications: notification_type=%s, followers=%d, topics=%s",
-        notification_type,
-        len(all_followers),
-        topic_ids,
+        "Topic follow notifications created",
+        extra={
+            "event": "notifications.topic_follow.created",
+            "notification_type": notification_type,
+            "followers_count": len(all_followers),
+            "topics_count": len(topic_ids),
+        },
     )

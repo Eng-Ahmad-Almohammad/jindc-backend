@@ -33,6 +33,13 @@ def check_workflow_step_deadlines() -> None:
     from workflow.utils import business_days_between
 
     now = timezone.now()
+    logger.info(
+        "Workflow step deadline check started",
+        extra={
+            "event": "workflow.deadline_check.started",
+            "checked_at": now.isoformat(),
+        },
+    )
 
     configs = WorkflowStepDeadlineConfig.objects.select_related(
         "workflow",
@@ -40,6 +47,12 @@ def check_workflow_step_deadlines() -> None:
     ).all()
 
     if not configs.exists():
+        logger.info(
+            "Workflow step deadline check skipped: no configuration",
+            extra={
+                "event": "workflow.deadline_check.skipped.no_config",
+            },
+        )
         return
 
     config_lookup: dict[tuple[str, str], WorkflowStepDeadlineConfig] = {
@@ -83,8 +96,12 @@ def check_workflow_step_deadlines() -> None:
 
         if role is None:
             logger.warning(
-                "Step execution %s has no role; skipping escalation.",
-                se.id,
+                "Step escalation skipped: step execution has no role",
+                extra={
+                    "event": "workflow.deadline_check.escalation_skipped.no_role",
+                    "step_execution_id": str(se.id),
+                    "workflow_instance_id": str(wi.id),
+                },
             )
             continue
 
@@ -96,9 +113,13 @@ def check_workflow_step_deadlines() -> None:
         )
         if not recipients:
             logger.info(
-                "No active users with role %s for escalation of step execution %s.",
-                role.id,
-                se.id,
+                "Step escalation skipped: no active recipients for role",
+                extra={
+                    "event": "workflow.deadline_check.escalation_skipped.no_recipients",
+                    "step_execution_id": str(se.id),
+                    "workflow_instance_id": str(wi.id),
+                    "role_id": str(role.id),
+                },
             )
             continue
 
@@ -159,18 +180,23 @@ def check_workflow_step_deadlines() -> None:
 
         escalated += 1
         logger.info(
-            "Escalated step execution %s (overdue by %d business days). "
-            "Notified %d recipient(s).",
-            se.id,
-            overdue_by,
-            len(recipients),
+            "Step deadline escalated",
+            extra={
+                "event": "workflow.deadline_check.escalated",
+                "step_execution_id": str(se.id),
+                "workflow_instance_id": str(wi.id),
+                "overdue_by_days": overdue_by,
+                "recipients_count": len(recipients),
+            },
         )
 
-    if escalated:
-        logger.info(
-            "Deadline check complete: %d step execution(s) escalated.",
-            escalated,
-        )
+    logger.info(
+        "Workflow step deadline check completed",
+        extra={
+            "event": "workflow.deadline_check.completed",
+            "escalated_count": escalated,
+        },
+    )
 
 
 @shared_task(
@@ -191,9 +217,26 @@ def export_external_entity_excel_parquet_async(
         application = ExternalEntityExcelApplication.objects.get(id=application_id)
     except ExternalEntityExcelApplication.DoesNotExist:
         logger.warning(
-            "ExternalEntityExcelApplication %s not found for parquet export task.",
-            application_id,
+            "Parquet export task skipped: application not found",
+            extra={
+                "event": "workflow.parquet_export.task.skipped.application_not_found",
+                "application_id": str(application_id),
+            },
         )
         return
 
+    logger.info(
+        "Parquet export task started",
+        extra={
+            "event": "workflow.parquet_export.task.started",
+            "application_id": str(application_id),
+        },
+    )
     export_external_entity_excel_to_parquet(application)
+    logger.info(
+        "Parquet export task completed",
+        extra={
+            "event": "workflow.parquet_export.task.completed",
+            "application_id": str(application_id),
+        },
+    )
