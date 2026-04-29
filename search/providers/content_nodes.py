@@ -206,7 +206,9 @@ class ContentNodeSearchProvider(BaseSearchProvider):
                 token for token in fallback_query_ar.split() if len(token) >= 2
             ]
             for token in meaningful_tokens:
-                token_q &= Q(name_ar__icontains=token) | Q(description_ar__icontains=token)
+                token_q &= Q(name_ar__icontains=token) | Q(
+                    description_ar__icontains=token,
+                )
             if meaningful_tokens:
                 filter_q |= token_q
 

@@ -114,7 +114,10 @@ class WorkflowListCreateView(ListCreateAPIView):
             ),
         ]
 
-    def perform_create(self: "WorkflowListCreateView", serializer: WorkflowSerializer) -> None:
+    def perform_create(
+        self: "WorkflowListCreateView",
+        serializer: WorkflowSerializer,
+    ) -> None:
         """Create workflow and emit lifecycle log."""
         workflow = serializer.save()
         logger.info(
@@ -362,7 +365,10 @@ class ActionListCreateView(ListCreateAPIView):
             ]
         return [IsSuperUser()]
 
-    def perform_create(self: "ActionListCreateView", serializer: ActionSerializer) -> None:
+    def perform_create(
+        self: "ActionListCreateView",
+        serializer: ActionSerializer,
+    ) -> None:
         """Create action and emit lifecycle log."""
         action = serializer.save()
         logger.info(

@@ -772,7 +772,11 @@ class ExternalEntityExcelApplicationListCreateView(ListCreateAPIView):
             },
         )
         try:
-            submit_content_to_workflow(application, self.request.user, request=self.request)
+            submit_content_to_workflow(
+                application,
+                self.request.user,
+                request=self.request,
+            )
             logger.info(
                 "External excel application workflow submitted",
                 extra={

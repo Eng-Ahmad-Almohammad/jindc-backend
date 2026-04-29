@@ -1,7 +1,7 @@
 """Views for calendar event endpoints."""
 
-from datetime import datetime
 import logging
+from datetime import datetime
 from typing import Any, Dict, List
 
 from django.db.models import Exists, OuterRef, QuerySet

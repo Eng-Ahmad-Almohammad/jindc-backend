@@ -80,7 +80,7 @@ def send_notification_async(self: object, notification_id: str) -> None:
                         "channel": channel,
                     },
                 )
-        except Exception as exc:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             failed_channels.append(channel)
             logger.exception(
                 "Notification channel delivery raised exception",

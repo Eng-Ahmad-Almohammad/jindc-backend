@@ -11,12 +11,7 @@ from django.db.models.query import QuerySet
 
 from content.models import Governorate, Region
 
-from ..utils import (
-    build_language_queries,
-    contains_arabic,
-    is_short_arabic_query,
-    sanitize_search_text,
-)
+from ..utils import build_language_queries, contains_arabic, is_short_arabic_query, sanitize_search_text
 from .base import BaseSearchProvider
 
 
@@ -158,7 +153,9 @@ class RegionSearchProvider(BaseSearchProvider):
             tokens = [token for token in fallback_query_ar.split() if len(token) >= 2]
             token_q = Q()
             for token in tokens:
-                token_q &= Q(name_ar__icontains=token) | Q(description_ar__icontains=token)
+                token_q &= Q(name_ar__icontains=token) | Q(
+                    description_ar__icontains=token,
+                )
             if tokens:
                 fallback_q |= token_q
             filter_q |= fallback_q

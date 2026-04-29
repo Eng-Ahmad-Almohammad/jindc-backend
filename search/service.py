@@ -74,7 +74,7 @@ class SearchService:
 
         return results
 
-    def autocomplete(
+    def autocomplete(  # noqa: C901
         self: "SearchService",
         query: str,
         limit: int = 5,
@@ -164,12 +164,12 @@ class SearchService:
                         and query_lower in title_en.lower()
                     ):
                         completions.add(title_en)
-                    if (
-                        title_ar
-                        and (
-                            (is_arabic_query and normalized_query_ar in normalize_arabic(title_ar))
-                            or (not is_arabic_query and query in title_ar)
+                    if title_ar and (
+                        (
+                            is_arabic_query
+                            and normalized_query_ar in normalize_arabic(title_ar)
                         )
+                        or (not is_arabic_query and query in title_ar)
                     ):
                         completions.add(title_ar)
 

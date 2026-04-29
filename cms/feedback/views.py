@@ -76,7 +76,9 @@ class FeedbackPublicCreateView(CreateAPIView):
                 "event": "cms.feedback.submitted",
                 "feedback_id": str(feedback.id),
                 "reference_number": feedback.reference_number,
-                "category_id": str(feedback.category_id) if feedback.category_id else None,
+                "category_id": (
+                    str(feedback.category_id) if feedback.category_id else None
+                ),
             },
         )
 

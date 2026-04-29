@@ -33,7 +33,9 @@ class _ContainsArabicCalled(Exception):
     ],
 )
 @pytest.mark.django_db
-def test_all_providers_use_shared_build_language_queries(provider, module_path, monkeypatch):
+def test_all_providers_use_shared_build_language_queries(
+    provider, module_path, monkeypatch
+):
     def _raise_build_call(_query):
         raise _BuildHelperCalled()
 
@@ -69,7 +71,9 @@ def test_all_providers_use_shared_contains_arabic(provider, module_path, monkeyp
     monkeypatch.setattr(f"{module_path}.contains_arabic", _raise_contains_call)
 
     if module_path == "search.providers.dataset" and connection.vendor != "postgresql":
-        pytest.skip("Dataset _search_postgres uses JSONPath only supported on PostgreSQL")
+        pytest.skip(
+            "Dataset _search_postgres uses JSONPath only supported on PostgreSQL"
+        )
 
     with pytest.raises(_ContainsArabicCalled):
         provider._search_postgres("abc")

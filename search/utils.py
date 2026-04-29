@@ -47,7 +47,9 @@ def build_raw_tsquery(text: str, *, min_prefix_len: int) -> str:
     terms = text.split()
     if not terms:
         return ""
-    return " & ".join(f"{term}:*" if len(term) >= min_prefix_len else term for term in terms)
+    return " & ".join(
+        f"{term}:*" if len(term) >= min_prefix_len else term for term in terms
+    )
 
 
 def build_language_queries(query: str) -> tuple[str, str, str, str]:

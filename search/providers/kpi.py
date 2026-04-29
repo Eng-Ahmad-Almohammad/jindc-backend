@@ -232,12 +232,20 @@ class KPISearchProvider(BaseSearchProvider):
         search_query_en = SearchQuery(raw_query_en, config="english", search_type="raw")
         search_query_ar = SearchQuery(raw_query_ar, config="arabic", search_type="raw")
 
-        search_vector_en = SearchVector("name_en", weight="A", config="english") + SearchVector(
+        search_vector_en = SearchVector(
+            "name_en",
+            weight="A",
+            config="english",
+        ) + SearchVector(
             "description_en",
             weight="B",
             config="english",
         )
-        search_vector_ar = SearchVector("name_ar", weight="A", config="arabic") + SearchVector(
+        search_vector_ar = SearchVector(
+            "name_ar",
+            weight="A",
+            config="arabic",
+        ) + SearchVector(
             "description_ar",
             weight="B",
             config="arabic",
@@ -298,7 +306,9 @@ class KPISearchProvider(BaseSearchProvider):
             tokens = [token for token in fallback_query_ar.split() if len(token) >= 2]
             token_q = Q()
             for token in tokens:
-                token_q &= Q(name_ar__icontains=token) | Q(description_ar__icontains=token)
+                token_q &= Q(name_ar__icontains=token) | Q(
+                    description_ar__icontains=token,
+                )
             if tokens:
                 fallback_q |= token_q
             filter_q |= fallback_q
