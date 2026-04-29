@@ -1,6 +1,7 @@
 server:
   http_listen_port: 9080
   grpc_listen_port: 0
+  # Keep this at info so Promtail doesn't spam debug output while we debug ingestion.
   log_level: warn
 
 positions:
@@ -10,7 +11,7 @@ clients:
   - url: ${LOKI_URL:-http://loki:3100}/loki/api/v1/push
     # Batch and timeout settings for reliable delivery
     batchwait: 1s
-    batchsize: 102400   # 100 KB
+    batchsize: 102400 # 100 KB
     timeout: 10s
     backoff_config:
       min_period: 500ms
@@ -25,21 +26,29 @@ scrape_configs:
     docker_sd_configs:
       - host: unix:///var/run/docker.sock
         refresh_interval: 10s
-        filters:
-          # Only scrape containers belonging to the jindc stack
-          - name: label
-            values:
-              - com.docker.compose.project=jindc-backend-valid
+        # Discover all docker containers and filter down in relabel_configs.
+        # This avoids missing targets due to differences in compose metadata
+        # across environments.
 
     relabel_configs:
-      # Use the Docker Compose service name as the Loki "service" label
-      - source_labels: [__meta_docker_container_label_com_docker_compose_service]
-        target_label: service
+      # Keep only backend-related docker-compose services.
+      - source_labels:
+          [__meta_docker_container_label_com_docker_compose_service]
+        regex: "^(backend|celery-worker|celery-beat)$"
+        action: keep
+
+      # Ensure Loki always receives at least one label pair per stream.
+      # If JSON parsing fails on a line and our extracted labels are missing,
+      # Loki would otherwise reject the push batch.
+      - target_label: job
+        replacement: jindc_backend_docker
+        action: replace
 
       # Record the container name for multi-replica identification
       - source_labels: [__meta_docker_container_name]
-        regex: "/(.*)"
+        regex: "/?(.*)"
         target_label: container
+        action: replace
 
       # Drop containers that have opted out of log scraping
       - source_labels: [__meta_docker_container_label_promtail_scrape]
@@ -95,7 +104,7 @@ scrape_configs:
         labels:
           job: jindc_backend
           service: jindc-backend
-          env: ${ENV:-production}
+          env: ${ENV}
           __path__: /var/log/jindc/*.log
 
     pipeline_stages:
