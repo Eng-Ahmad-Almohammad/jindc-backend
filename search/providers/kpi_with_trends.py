@@ -322,7 +322,12 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
                 ),
             )
         else:
-            qs = qs.prefetch_related(Prefetch("placements", queryset=KPIWithTrendsPlacement.objects.select_related("topic")))
+            qs = qs.prefetch_related(
+                Prefetch(
+                    "placements",
+                    queryset=KPIWithTrendsPlacement.objects.select_related("topic"),
+                ),
+            )
         return qs.order_by("-total_rank")[:limit]
 
     # -------------------------------------------------------
@@ -361,7 +366,12 @@ class KPIWithTrendsSearchProvider(BaseSearchProvider):
                 ),
             )
         else:
-            qs = qs.prefetch_related(Prefetch("placements", queryset=KPIWithTrendsPlacement.objects.select_related("topic")))
+            qs = qs.prefetch_related(
+                Prefetch(
+                    "placements",
+                    queryset=KPIWithTrendsPlacement.objects.select_related("topic"),
+                ),
+            )
         return qs.order_by("-updated_at")[:limit]
 
     # -------------------------------------------------------

@@ -53,7 +53,9 @@ class AuditLogListView(ListAPIView):
             extra={
                 "event": "audit.log.list.retrieved",
                 "result_count": len(results),
-                "has_next_page": bool(payload.get("next")) if isinstance(payload, dict) else False,
+                "has_next_page": (
+                    bool(payload.get("next")) if isinstance(payload, dict) else False
+                ),
                 "module_filter": request.query_params.get("module"),
                 "action_filter": request.query_params.get("action"),
                 "search_filter": request.query_params.get("search"),

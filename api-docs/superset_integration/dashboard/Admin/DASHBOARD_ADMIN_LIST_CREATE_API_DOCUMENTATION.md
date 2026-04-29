@@ -291,6 +291,13 @@ Create a new Dashboard with a section placement and one or more provider configu
     - `required`: "Entity ID is required for creating a dashboard"
     - `invalid`: "ContentNode with id '{entity_id}' is not a section" or "ContentNode with id '{entity_id}' not found" or "Cannot create a dashboard under an unpublished section. The section must be published first."
 
+- `providers` (Array)
+
+  - Must be provided for create (POST)
+  - Must contain at least one provider config object
+  - Error codes:
+    - `required`: "At least one provider config is required to create a dashboard."
+
 #### Optional Fields:
 
 - `name_en` (String)
@@ -317,7 +324,7 @@ Create a new Dashboard with a section placement and one or more provider configu
 
 - `providers` (Array)
 
-  - Optional - list of provider config objects (see below)
+  - Required for create (POST) - list of provider config objects (see below)
   - Each item must have:
     - `provider` (String, required): One of `"superset"`, `"flourish"`, `"metabase"`, `"power_bi"`
     - `language` (String, required): Language code: `"en"`, `"ar"`, or `"multi"`
@@ -400,6 +407,24 @@ Create a new Dashboard with a section placement and one or more provider configu
         "attr": "entity_id",
         "code": "required",
         "detail": "Entity ID is required for creating a dashboard"
+      }
+    ]
+  }
+}
+```
+
+#### 400 Bad Request - Missing providers:
+
+```json
+{
+  "success": false,
+  "error": {
+    "type": "validation_error",
+    "errors": [
+      {
+        "attr": "providers",
+        "code": "required",
+        "detail": "At least one provider config is required to create a dashboard."
       }
     ]
   }
@@ -637,8 +662,9 @@ fetch("/api/v1/superset/admin/dashboards/", {
 3. The endpoint requires `EMPLOYEE` access context
 4. Permissions: `read_dashboard` for GET, `write_dashboard` for POST
 5. `providers` array in the response shows **only active** configs (`is_active=true`)
-6. Provider configs are created and validated atomically with the dashboard in a single transaction
-7. **Flourish security**: script `src` attributes must come from an approved Flourish domain. Subdomain tricks (e.g. `public.flourish.studio.evil.com`) are rejected
-8. **Superset**: the system calls Superset's API to validate the dashboard and enable embedding; the resulting `embed_uuid` is stored in `embed_payload`
-9. Response format uses limit/offset pagination
-10. All responses are wrapped: `{success: true, data: ...}` or `{success: false, error: ...}`
+6. `providers` is required on create (POST) and must include at least one provider config
+7. Provider configs are created and validated atomically with the dashboard in a single transaction
+8. **Flourish security**: script `src` attributes must come from an approved Flourish domain. Subdomain tricks (e.g. `public.flourish.studio.evil.com`) are rejected
+9. **Superset**: the system calls Superset's API to validate the dashboard and enable embedding; the resulting `embed_uuid` is stored in `embed_payload`
+10. Response format uses limit/offset pagination
+11. All responses are wrapped: `{success: true, data: ...}` or `{success: false, error: ...}`

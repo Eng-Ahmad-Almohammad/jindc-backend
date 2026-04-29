@@ -1093,6 +1093,21 @@ class DashboardCreateUpdateSerializer(serializers.ModelSerializer):
                 {"entity_id": [_(f"ContentNode with id '{entity_id}' not found")]},
             )
 
+        # Enforce that create requests include at least one provider configuration.
+        # We intentionally do not require `providers` for PATCH updates.
+        if is_create:
+            providers = attrs.get("providers")
+            if not providers:
+                raise serializers.ValidationError(
+                    {
+                        "providers": [
+                            _(
+                                "At least one provider config is required to create a dashboard.",
+                            ),
+                        ],
+                    },
+                )
+
         content_type = ContentType.objects.get_for_model(ContentNode)
         attrs["_entity"] = entity
         attrs["_content_type"] = content_type
