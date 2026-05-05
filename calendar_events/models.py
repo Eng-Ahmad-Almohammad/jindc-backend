@@ -31,6 +31,12 @@ class RecurrenceChoices(models.TextChoices):
 class CalendarEvent(BaseModel):
     """Calendar event model with recurrence support."""
 
+    url = models.URLField(
+        _("URL"),
+        help_text=_("URL for the calendar event"),
+        blank=True,
+        null=True,
+    )
     event_date = models.DateTimeField(
         _("Event Date"),
         help_text=_("Date and time when the event starts"),
