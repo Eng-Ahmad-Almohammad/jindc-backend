@@ -897,9 +897,6 @@ def resubmit_from_submitter(
     workflow_instance.status = WorkflowExecutionStatusChoices.SUBMITTED
     workflow_instance.reset_assignment()
     workflow_instance.save()
-    workflow_instance = _auto_assign_current_step_when_single_reviewer(
-        workflow_instance,
-    )
 
     # Create audit log
     WorkflowAudit.objects.create(
@@ -912,6 +909,9 @@ def resubmit_from_submitter(
             "from_step": "submitter",
             "to_step": "initial",
         },
+    )
+    workflow_instance = _auto_assign_current_step_when_single_reviewer(
+        workflow_instance,
     )
 
     # Notify the submitter that their request was resubmitted successfully
