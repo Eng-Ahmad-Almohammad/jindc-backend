@@ -10,6 +10,7 @@ from django.utils import timezone
 from rest_framework import status
 
 from calendar_events.models import CalendarEvent, RecurrenceChoices
+from calendar_events.serializers import CalendarEventAdminSerializer
 from content.models import ContentNode
 from tests.mock_storage import MockStorage
 
@@ -65,6 +66,7 @@ def non_recurring_event(topic):
     image = ContentFile(b"fake image content", name="test.jpg")
     return CalendarEvent.objects.create(
         event_date=event_date,
+        url="https://example.com/non-recurring",
         name_en="Non-Recurring Event",
         name_ar="حدث غير متكرر",
         topic=topic,
@@ -166,6 +168,56 @@ class TestCalendarEventListView:
         for event_data in data:
             assert "occurrence_date" in event_data
             assert event_data["occurrence_date"] == event_data["event_date"]
+
+    def test_list_includes_url(self, api_client, non_recurring_event):
+        """Test list endpoint includes the optional URL field."""
+        resp = api_client.get("/api/v1/calendar/events/")
+        assert resp.status_code == status.HTTP_200_OK
+        data = resp.json()["data"]
+        matching_event = next(
+            item for item in data if item["id"] == str(non_recurring_event.id)
+        )
+        assert "url" in matching_event
+        assert matching_event["url"] == "https://example.com/non-recurring"
+
+    def test_detail_includes_url(self, api_client, non_recurring_event):
+        """Test detail endpoint includes the optional URL field."""
+        resp = api_client.get(f"/api/v1/calendar/events/{non_recurring_event.id}/")
+        assert resp.status_code == status.HTTP_200_OK
+        data = resp.json()["data"]
+        assert data["url"] == "https://example.com/non-recurring"
+
+    def test_admin_serializer_accepts_url_on_create(self, topic):
+        """Admin serializer should accept URL on create."""
+        payload = {
+            "event_date": (timezone.now() + timedelta(days=7)).isoformat(),
+            "url": "https://example.com/create-event",
+            "name_en": "Create Event",
+            "name_ar": "إنشاء حدث",
+            "topic": str(topic.id),
+            "description_en": "Create event description",
+            "description_ar": "وصف إنشاء الحدث",
+            "place_en": "Create place",
+            "place_ar": "مكان الإنشاء",
+            "recurrence": RecurrenceChoices.NO_REPEAT,
+            "event_color": "#10b981",
+        }
+
+        serializer = CalendarEventAdminSerializer(data=payload)
+        assert serializer.is_valid(), serializer.errors
+        created = serializer.save()
+        assert created.url == "https://example.com/create-event"
+
+    def test_admin_serializer_accepts_url_on_update(self, non_recurring_event):
+        """Admin serializer should accept URL on update."""
+        serializer = CalendarEventAdminSerializer(
+            non_recurring_event,
+            data={"url": "https://example.com/updated-event"},
+            partial=True,
+        )
+        assert serializer.is_valid(), serializer.errors
+        updated = serializer.save()
+        assert updated.url == "https://example.com/updated-event"
 
     def test_list_with_date_range_no_recurring(self, api_client, non_recurring_event):
         """Test list endpoint with date range for non-recurring event."""

@@ -43,6 +43,7 @@ class CalendarEventSerializer(serializers.ModelSerializer):
             "event_date",
             "occurrence_date",
             "is_reminder",
+            "url",
             "name_ar",
             "name_en",
             "topic",
@@ -83,6 +84,7 @@ class CalendarEventAdminSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "event_date",
+            "url",
             "name_ar",
             "name_en",
             "topic",
