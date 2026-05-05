@@ -106,6 +106,8 @@ class CalendarEvent(BaseModel):
         storage=ProxiedS3MediaStorage(),
         upload_to=calendar_event_image_upload_path,
         help_text=_("Event image (PNG, JPG, JPEG - max 5MB)"),
+        blank=True,
+        null=True,
     )
 
     class Meta:
