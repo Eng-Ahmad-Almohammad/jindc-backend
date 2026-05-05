@@ -343,7 +343,6 @@ class CalendarEventAdminListCreateView(ListCreateAPIView):
             extra={
                 "event": "calendar_events.admin.created",
                 "calendar_event_id": str(event.id),
-                "is_recurring": bool(event.is_recurring),
                 "recurrence": event.recurrence,
             },
         )
