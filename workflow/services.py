@@ -205,6 +205,57 @@ def _raise_linear_evolution_error(workflow_instance: WorkflowInstance) -> None:
     )
 
 
+def _auto_assign_current_step_when_single_reviewer(
+    workflow_instance: WorkflowInstance,
+    *,
+    request: Any | None = None,
+) -> WorkflowInstance:
+    """Auto-assign current step when its role has exactly one active user."""
+    current_step = workflow_instance.current_step
+    if not current_step or not current_step.role_id:
+        return workflow_instance
+
+    if current_step.is_submitter_step:
+        return workflow_instance
+
+    reviewers = list(
+        User.objects.filter(
+            user_roles__role_id=current_step.role_id,
+            is_active=True,
+        )
+        .distinct()
+        .only("id"),
+    )
+    if len(reviewers) != 1:
+        return workflow_instance
+
+    reviewer = reviewers[0]
+    if workflow_instance.assignment_status != "unassigned":
+        return workflow_instance
+
+    try:
+        return claim_workflow_item(
+            workflow_instance=workflow_instance,
+            user=reviewer,
+            request=request,
+        )
+    except ValidationError:
+        logger.exception(
+            "Workflow auto-assignment failed",
+            extra={
+                "event": "workflow.auto_assign.failed",
+                "workflow_instance_id": str(workflow_instance.id),
+                "current_step_execution_id": (
+                    str(workflow_instance.current_step_id)
+                    if workflow_instance.current_step_id
+                    else None
+                ),
+                "reviewer_id": str(reviewer.id),
+            },
+        )
+        return workflow_instance
+
+
 def submit_content_to_workflow(  # noqa: C901
     content_object: Any,
     user: Any,
@@ -381,7 +432,10 @@ def submit_content_to_workflow(  # noqa: C901
         content_object=content_object,
         data_after=build_audit_snapshot(content_object),
     )
-
+    workflow_instance = _auto_assign_current_step_when_single_reviewer(
+        workflow_instance,
+        request=request,
+    )
     # Notify the submitter that their request was submitted successfully
     _create_workflow_notification(
         user=user,
@@ -843,6 +897,9 @@ def resubmit_from_submitter(
     workflow_instance.status = WorkflowExecutionStatusChoices.SUBMITTED
     workflow_instance.reset_assignment()
     workflow_instance.save()
+    workflow_instance = _auto_assign_current_step_when_single_reviewer(
+        workflow_instance,
+    )
 
     # Create audit log
     WorkflowAudit.objects.create(
@@ -1264,6 +1321,10 @@ def take_workflow_action(  # noqa: C901
         workflow_instance.status = WorkflowExecutionStatusChoices.ACTIVE
         workflow_instance.reset_assignment()
         workflow_instance.save()
+        workflow_instance = _auto_assign_current_step_when_single_reviewer(
+            workflow_instance,
+            request=request,
+        )
 
         # Same as submit_workflow / resubmit: tell everyone with the next step's
         # role that an item is waiting in the review pool.
