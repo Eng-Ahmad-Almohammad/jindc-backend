@@ -814,9 +814,12 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
             raise ValidationError(
                 {
                     "detail": _(
-                        f"Cannot delete ContentNode while child '{child_name}' is in workflow review. "
+                        "Cannot delete ContentNode while child '%(child_name)s' is in workflow review. "
                         "Cancel or withdraw the child's workflow first.",
-                    ),
+                    )
+                    % {
+                        "child_name": child_name,
+                    },
                 },
                 code="child_in_workflow",
             )
@@ -850,9 +853,13 @@ class ContentNodeAdminRetrieveUpdateDestroyView(
                 {
                     "detail": _(
                         "Cannot delete ContentNode while related content "
-                        f"'{related_label}' (workflow for {related_blocking_instance.content_type.model}) "
+                        "'%(related_label)s' (workflow for %(content_type)s) "
                         "is in workflow review. Cancel or withdraw that workflow first.",
-                    ),
+                    )
+                    % {
+                        "related_label": related_label,
+                        "content_type": related_blocking_instance.content_type.model,
+                    },
                 },
                 code="related_content_in_workflow",
             )
