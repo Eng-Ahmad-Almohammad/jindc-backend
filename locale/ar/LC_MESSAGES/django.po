@@ -1763,9 +1763,25 @@ msgstr ""
 msgid "Cancel or withdraw the child's workflow first."
 msgstr "يرجى إلغاء أو سحب سير عمل العنصر الفرعي أولاً."
 
-#: content/views.py:765
-msgid "Cannot delete ContentNode while related content "
-msgstr "لا يمكن حذف عقدة المحتوى بينما يوجد محتوى مرتبط "
+#: content/views.py:816
+#, python-format
+msgid ""
+"Cannot delete ContentNode while child '%(child_name)s' is in workflow "
+"review. Cancel or withdraw the child's workflow first."
+msgstr ""
+"لا يمكن حذف عقدة المحتوى بينما العنصر الفرعي '%(child_name)s' قيد مراجعة "
+"سير العمل. يرجى إلغاء أو سحب سير عمل العنصر الفرعي أولاً."
+
+#: content/views.py:855
+#, python-format
+msgid ""
+"Cannot delete ContentNode while related content '%(related_label)s' "
+"(workflow for %(content_type)s) is in workflow review. Cancel or withdraw "
+"that workflow first."
+msgstr ""
+"لا يمكن حذف عقدة المحتوى بينما المحتوى المرتبط '%(related_label)s' (سير "
+"العمل لـ %(content_type)s) قيد مراجعة سير العمل. يرجى إلغاء أو سحب ذلك "
+"سير العمل أولاً."
 
 #: content/views.py:836
 msgid "Content node submitted to workflow successfully."
